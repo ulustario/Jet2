@@ -2,7 +2,7 @@
 from native32_math import one
 
 def apply_core_fixups(rel, data):
-    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp","JSRF/Mission/CModel.cpp"):
+    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp","JSRF/Mission/CModel.cpp","JSRF/Actor/ThrownPickup.cpp","JSRF/Stage/CStageObjectSet.cpp"):
         return data
     text=data.decode("latin-1").replace("\r\n","\n")
     if rel == "JSRF/Core/GameHelpers.cpp":
@@ -13,6 +13,14 @@ def apply_core_fixups(rel, data):
         text=one(text,"void __cdecl operator delete(void * ptr) {\n\tfree(ptr);\n}","// operator delete fornito dal CRT nativo")
     elif rel == "JSRF/Core/KeyframeAnimation.cpp":
         text=one(text,"void * __cdecl operator new(unsigned size);","#include <new>")
+    elif rel == "JSRF/Actor/ThrownPickup.cpp":
+        # La dichiarazione effettiva di PopMatrix è già in MMatrix.hpp.
+        text=one(text,"void __fastcall PopMatrix() throw();","// PopMatrix dichiarata da MMatrix.hpp")
+    elif rel == "JSRF/Stage/CStageObjectSet.cpp":
+        # La ricostruzione esplicita che il campo dopo childActions riceve l\'ID della factory.
+        # Non scrivere fuori limite in C++: assegnare direttamente il campo a 32 bit.
+        text=one(text,"this->items[i].childActions[k] = MakeStageObjects(this, type, spawns, childCount);",
+                 "this->items[i].collisionFile = reinterpret_cast<CollisionTreeNode *>(static_cast<std::uintptr_t>(MakeStageObjects(this, type, spawns, childCount)));")
     elif rel == "JSRF/Jet2.cpp":
         text=one(text,"void main(void) {","int main(void) {")
         text=one(text,"\tg_lpActMan->RunMainLoop();\n\tdelete g_lpActMan;","\tint result = g_lpActMan->RunMainLoop();\n\tdelete g_lpActMan;\n\tg_lpActMan = NULL;\n\treturn result;")

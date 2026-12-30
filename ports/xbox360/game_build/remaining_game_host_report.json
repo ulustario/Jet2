@@ -1,0 +1,933 @@
+{
+  "result": "77 audited, 57 individually passing with real declarations; 50 integrated, 284/284 full rebuilt host, ld-r unique, archive and 5 markers PASS; native_data 54 staged PPC only, not verified PPC",
+  "units": [
+    {
+      "path": "JSRF/Actor/Ball.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Actor/Ball.cpp:119:36: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Actor/CPeopleList.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Actor/ChainAttack.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Actor/ThrownPickup.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Core/CLastStage.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Core/TickRate.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Effect/CLensFlare.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Effect/CLensFlare.cpp:516:81: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:517:84: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:518:102: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:524:81: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:525:84: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:526:102: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:537:73: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:538:76: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Effect/CLensFlare.cpp:281:40: error: invalid conversion from ‘UINT’ {aka ‘unsigned int’} to ‘void*’ [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:282:40: error: invalid conversion from ‘UINT’ {aka ‘unsigned int’} to ‘void*’ [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:486:87: error: invalid conversion from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:487:90: error: invalid conversion from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:488:108: error: invalid conversion from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:494:87: error: invalid conversion from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:495:90: error: invalid conversion from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} [-fpermissive]",
+            "JSRF/Effect/CLensFlare.cpp:496:108: error: invalid conversion from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Effect/CParticleSystem.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Effect/FixedLightDirections.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Effect/RibbonTrail.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Event/CEventCamera.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Event/CEventPlayer.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Event/CEventPlayer.cpp:204:56: error: cast from ‘void*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Event/CEventPlayer.cpp:250:33: error: ‘HostSkipEvent’ was not declared in this scope"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Event/Event.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Event/FadeManagerExec.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Event/PlayerCamera.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Event/PlayerCameraModes.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Event/PlayerCameraModes.cpp:238:81: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Event/PlayerCameraModes.cpp:239:84: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Event/PlayerCameraModes.cpp:240:102: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/CFlagList.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/EffectModels.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/EffectTables.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/Europe.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/EventFiles.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Files/EventFiles.cpp:600:29: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/EventFiles.cpp:651:29: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Files/EventFiles.cpp:605:29: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/EventFiles.cpp:656:29: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/FileManagerEnemies.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Files/FileManagerEnemies.cpp:119:112: error: cast from ‘CollisionTreeNode*’ to ‘int’ loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/MarkDefaultFiles.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Files/MarkDefaultFiles.cpp:76:63: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]",
+            "JSRF/Files/MarkDefaultFiles.cpp:98:63: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/MotionFile.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Files/MotionFile.cpp:20:22: error: cast from ‘ModelNode*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/MotionFile.cpp:24:71: error: cast from ‘MeshDescription*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/MotionFile.cpp:27:51: error: cast from ‘WORD*’ {aka ‘short unsigned int*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/MotionFile.cpp:30:61: error: cast from ‘PackedMaterial*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/MotionFile.cpp:33:53: error: cast from ‘ModelNode*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/MotionFile.cpp:36:55: error: cast from ‘ModelNode*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/MotionFile.cpp:39:57: error: cast from ‘ModelMeshPart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Files/MotionFile.cpp:47:66: error: cast from ‘D3DVECTOR4*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Files/TalkEventFiles.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Input/CPlayerInput.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Input/ClearScreenInput.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Input/PauseScreenInput.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Input/PlayerRumble.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Input/PlayerRumble.cpp:23:26: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Input/PlayerRumble.cpp:30:45: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Input/RoboyMenuInput.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Input/VersusModeSelectInput.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CCharacterSelectOverlay.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CCityMap.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CClearScreen.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/CClearScreen.cpp:443:9: error: ‘SYSTEMTIME’ was not declared in this scope",
+            "JSRF/Menu/CClearScreen.cpp:445:23: error: ‘time’ was not declared in this scope",
+            "JSRF/Menu/CClearScreen.cpp:445:9: error: ‘GetLocalTime’ was not declared in this scope"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CCopSpawnView.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CEndingPictures.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/CEndingPictures.cpp:132:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CItemPicture.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CLogoScreen.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/CLogoScreen.cpp:39:29: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]",
+            "JSRF/Menu/CLogoScreen.cpp:40:29: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CSaveMenu.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/CSaveMenu.cpp:143:75: error: cast from ‘WCHAR*’ {aka ‘short unsigned int*’} to ‘int’ loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/CharacterGridMenu.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/CharacterGridMenu.cpp:732:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Menu/CharacterGridMenu.cpp:827:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/GarageMusicPage.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/GridCursor.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/MenuKeys.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/MissionStartWindow.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/MissionStartWindow.cpp:257:22: error: cast from ‘BOOL*’ {aka ‘int*’} to ‘int’ loses precision [-fpermissive]",
+            "JSRF/Menu/MissionStartWindow.cpp:257:39: error: cast from ‘BOOL*’ {aka ‘int*’} to ‘int’ loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/OptionsPage.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/OptionsPage.cpp:33:15: error: ‘struct COptionsPage’ has no member named ‘unused_0xC8’; did you mean ‘unused_0xA8’?"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/PauseMapItems.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/PauseScreen.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/PauseSettings.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/RoboyMenuFull.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/SaveMenu.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/SaveMenu.cpp:41:69: error: cast from ‘char*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Menu/SaveMenu.cpp:206:60: error: cast from ‘char*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/VersusModeSelect.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/VersusModeSelect.cpp:588:83: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Menu/VersusModeSelect.cpp:623:63: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Menu/VersusModeSelect.cpp:627:63: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Menu/VersusModeSelect.cpp:774:67: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Menu/VersusModeSelect.cpp:871:67: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Menu/VersusTagDraw.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Menu/VersusTagDraw.cpp:341:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Menu/VersusTagDraw.cpp:370:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Menu/VersusTagDraw.cpp:429:75: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/CMission.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Mission/CMission.cpp:841:100: error: cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Mission/CMission.cpp:1050:100: error: cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Mission/CMission.cpp:1146:57: error: cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Mission/CMission.cpp:1311:55: error: cast from ‘Portal*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Mission/CMission.cpp:1678:83: error: cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Mission/CMission.cpp:1800:99: error: cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Mission/CMission.cpp:1921:99: error: cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Mission/CMission.cpp:2020:83: error: cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Mission/CMission.cpp:247:22: error: call of overloaded ‘FileCheck(eFILETYPE, BOOL&)’ is ambiguous",
+            "JSRF/Mission/CMission.cpp:251:42: error: call of overloaded ‘FileQueue(eFILETYPE, BOOL&)’ is ambiguous",
+            "JSRF/Mission/CMission.cpp:258:22: error: call of overloaded ‘FileCheck(eFILETYPE, BOOL&)’ is ambiguous",
+            "JSRF/Mission/CMission.cpp:781:45: error: ‘struct CActMan’ has no member named ‘SetGlobalPointer’",
+            "JSRF/Mission/CMission.cpp:975:45: error: ‘struct CActMan’ has no member named ‘SetGlobalPointer’",
+            "JSRF/Mission/CMission.cpp:1059:21: error: ‘struct CActMan’ has no member named ‘SetGlobalPointer’",
+            "JSRF/Mission/CMission.cpp:1212:44: error: cannot convert ‘Portal**’ to ‘DWORD*’ {aka ‘unsigned int*’} in assignment",
+            "JSRF/Mission/CMission.cpp:1215:80: error: invalid conversion from ‘Portal*’ to ‘DWORD’ {aka ‘unsigned int’} [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/CNoiseTank.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/CTalkEvent.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/Countdown.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/MissionClock.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Mission/MissionClock.cpp:39:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/MissionMachine.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/MissionObjectManager.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/MissionOverlay.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/MissionOverlayObjects.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/MissionWindowInterface.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/MissionWindowParts.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/NoiseTankGroup.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Mission/TalkCharLive.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Mission/TalkCharLive.cpp:62:104: error: cast from ‘TalkCharRecord*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/SharedTables.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/data_001CC118.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/data_001F97B4.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/data_0020CC6C.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/data_0021C9E0.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/data_0021D5D0.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/data_00227AD0.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiMenuTypes.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiTagSave.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Graffiti/GraffitiTagSave.cpp:938:74: error: cast from ‘DWORD*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CTextRenderer.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Hud/CTextRenderer.cpp:49:92: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Hud/CTextRenderer.cpp:51:92: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+            "JSRF/Hud/CTextRenderer.cpp:923:11: error: conflicting declaration ‘FontWidth g_latinWidths [156]’"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Stage/CStageObjectSet.cpp",
+      "tries": [
+        {
+          "method": "original",
+          "compiled": false,
+          "diagnostics": [
+            "JSRF/Stage/CStageObjectSet.cpp:256:85: error: ‘k’ was not declared in this scope"
+          ]
+        },
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    },
+    {
+      "path": "JSRF/Hud/GangWar.cpp",
+      "tries": [
+        {
+          "method": "selected",
+          "compiled": true,
+          "diagnostics": []
+        }
+      ]
+    }
+  ]
+}

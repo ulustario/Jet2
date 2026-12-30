@@ -200,3 +200,25 @@ template<class T,class U> inline T InterlockedExchange(volatile T* value,U desir
 #endif
     return __atomic_exchange_n(value,static_cast<T>(desired),__ATOMIC_SEQ_CST);
 }
+
+// Thread e operazioni file: contratti degli adattatori nativi esistenti.
+using LPTHREAD_START_ROUTINE = DWORD (*)(void*);
+extern "C" HANDLE CreateThread(void*,DWORD,LPTHREAD_START_ROUTINE,void*,DWORD,DWORD*);
+extern "C" [[noreturn]] void ExitThread(DWORD);
+extern "C" DWORD ResumeThread(HANDLE);
+extern "C" DWORD SuspendThread(HANDLE);
+extern "C" BOOL SetThreadPriority(HANDLE,int);
+extern "C" DWORD WaitForSingleObject(HANDLE,DWORD);
+extern "C" BOOL SetFileAttributesA(const char*,DWORD);
+extern "C" BOOL CopyFileA(const char*,const char*,BOOL);
+#define SetFileAttributes SetFileAttributesA
+#define CopyFile CopyFileA
+struct LAUNCH_DATA { BYTE Data[3072]; };
+struct LD_LAUNCH_DASHBOARD { DWORD dwReason,dwContext,dwParameter1,dwParameter2; BYTE Reserved[3072-16]; };
+static_assert(sizeof(LAUNCH_DATA)==3072 && sizeof(LD_LAUNCH_DASHBOARD)==3072, "ABI dashboard");
+extern "C" DWORD XLaunchNewImageA(const char*,LAUNCH_DATA*);
+#define XLaunchNewImage XLaunchNewImageA
+
+struct SYSTEMTIME { WORD wYear,wMonth,wDayOfWeek,wDay,wHour,wMinute,wSecond,wMilliseconds; };
+static_assert(sizeof(SYSTEMTIME)==16,"ABI SYSTEMTIME");
+extern "C" void GetLocalTime(SYSTEMTIME*);

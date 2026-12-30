@@ -35,7 +35,7 @@ if(JET2_USE_REAL_MATH)
     "${SOURCE}/MUSASHI/MMath.cpp" "${SOURCE}/MUSASHI/MMatrix.cpp"
     "${SOURCE}/MUSASHI/CollisionPlane.cpp" "${SOURCE}/MUSASHI/MatrixStack.cpp"
     "${SOURCE}/MUSASHI/MatrixQuaternions.cpp")
-  target_include_directories(jet2_game_core PRIVATE "${JET2_MATH_ROOT}/xbox360" "${JET2_MATH_ROOT}/include" "${SOURCE}/MUSASHI")
+  target_include_directories(jet2_game_core PUBLIC "${JET2_MATH_ROOT}/xbox360" "${JET2_MATH_ROOT}/include" "${SOURCE}/MUSASHI")
   target_compile_definitions(jet2_game_core PUBLIC JET2_REAL_MATH)
   target_compile_options(jet2_game_core PRIVATE -frounding-math -fno-fast-math)
   if(JET2_CORE_HOST)

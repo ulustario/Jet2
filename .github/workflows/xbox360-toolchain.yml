@@ -1,4 +1,4 @@
-name: Xbox 360 - prova piattaforma e Xenia
+name: Xbox 360 - piattaforma e render offscreen
 on:
   push:
     branches: [xbox360-port]
@@ -24,6 +24,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/xsdk-gcc
           key: xsdk-ubuntu24-x64-6fc921789543ca47eb869419dfef9fac35912999-v1
+      - name: Cache librerie SDK e Vulkan statiche
+        id: libs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/jet2-native-libs
+          key: jet2-native-libs-ubuntu24-xsdk-6fc921789543ca47eb869419dfef9fac35912999-v4x-077b5e2a6e1d2944922e1402c712b5e50bcc3740-v1
       - name: Toolchain PowerPC e SDK
         shell: bash
         run: |
@@ -36,14 +42,31 @@ jobs:
           fi
           du -sh "$RUNNER_TEMP/xsdk-gcc"
           "$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-g++" --version
-          make -j4 TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-" build/libxsdk.a
+          libcache="$RUNNER_TEMP/jet2-native-libs"
+          mkdir -p "$libcache" build
+          if [ -f "$libcache/libxsdk.a" ] && "$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-ar" t "$libcache/libxsdk.a" >/dev/null; then
+            cp "$libcache/libxsdk.a" build/libxsdk.a
+            echo "Cache libxsdk.a riutilizzata"
+          else
+            make -j4 TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-" build/libxsdk.a
+            cp build/libxsdk.a "$libcache/libxsdk.a"
+          fi
       - name: Compila Vulkan4Xenon 1.0
         shell: bash
         run: |
           set -euxo pipefail
           git clone https://github.com/xenosworks/vulkan4xenon.git "$RUNNER_TEMP/v4x"
           git -C "$RUNNER_TEMP/v4x" checkout --detach 077b5e2a6e1d2944922e1402c712b5e50bcc3740
-          make -C "$RUNNER_TEMP/v4x" -j4 XSDK="$RUNNER_TEMP/xsdk" TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-" build/libvulkan4xenon.a
+          libcache="$RUNNER_TEMP/jet2-native-libs"
+          mkdir -p "$libcache" "$RUNNER_TEMP/v4x/build"
+          if [ -f "$libcache/libvulkan4xenon.a" ] && "$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-ar" t "$libcache/libvulkan4xenon.a" >/dev/null; then
+            cp "$libcache/libvulkan4xenon.a" "$RUNNER_TEMP/v4x/build/libvulkan4xenon.a"
+            echo "Cache libvulkan4xenon.a riutilizzata"
+          else
+            make -C "$RUNNER_TEMP/v4x" -j4 XSDK="$RUNNER_TEMP/xsdk" TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-" build/libvulkan4xenon.a
+            cp "$RUNNER_TEMP/v4x/build/libvulkan4xenon.a" "$libcache/libvulkan4xenon.a"
+          fi
+          du -sh "$libcache"
       - name: Compila il programma di prova
         shell: bash
         run: |
@@ -52,6 +75,33 @@ jobs:
           cmake --build "$RUNNER_TEMP/jet2-probe"
           readelf -h "$RUNNER_TEMP/jet2-probe/jet2_360_probe"
           python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); assert p.read_bytes()[:4] == b"XEX2"; print("XEX2 verificato:", p.stat().st_size, "byte")' "$RUNNER_TEMP/jet2-probe/jet2_360_probe.xex"
+      - name: Compila XEX offscreen Vulkan4Xenon
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -S ports/xbox360/gpu -B "$RUNNER_TEMP/jet2-offscreen" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DV4X_ROOT="$RUNNER_TEMP/v4x" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/jet2-offscreen"
+          python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); assert p.read_bytes()[:4] == b"XEX2"; print("Offscreen XEX2:", p.stat().st_size,"byte")' "$RUNNER_TEMP/jet2-offscreen/jet2_xenos_offscreen.xex"
+      - name: Conserva XEX offscreen
+        uses: actions/upload-artifact@v4
+        with:
+          name: jet2-xenos-offscreen
+          path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_offscreen.xex
+          retention-days: 7
+          if-no-files-found: error
+      - name: Misura solo le librerie statiche validate dal link
+        id: libs-size
+        shell: bash
+        run: |
+          bytes=$(du -sb "$RUNNER_TEMP/jet2-native-libs" | cut -f1)
+          echo "Dimensione cache librerie: $bytes byte"
+          if [ "$bytes" -le 104857600 ]; then echo "cacheable=true" >> "$GITHUB_OUTPUT"; else echo "cacheable=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Conserva cache delle librerie se piccola
+        if: steps.libs-cache.outputs.cache-hit != 'true' && steps.libs-size.outputs.cacheable == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/jet2-native-libs
+          key: ${{ steps.libs-cache.outputs.cache-primary-key }}
       - name: Conserva XEX di prova
         uses: actions/upload-artifact@v4
         with:
@@ -145,6 +195,96 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: xenia-smoke-logs
+          path: ${{ runner.temp }}/xenia-logs
+          retention-days: 7
+          if-no-files-found: warn
+  xenia-offscreen:
+    needs: xsdk-probe
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jet2-xenos-offscreen
+          path: probe
+      - name: Cache archivio Xenia Canary
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xenia-download
+          key: xenia-canary-win64-1abdb0b-43204eb2
+      - name: Installa Xenia Canary verificato
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $download = Join-Path $env:RUNNER_TEMP 'xenia-download'
+          New-Item -ItemType Directory -Force $download | Out-Null
+          $archive = Join-Path $download 'xenia_canary_windows.7z'
+          if (!(Test-Path $archive)) {
+            Invoke-WebRequest 'https://github.com/ulustario/Jet2/releases/download/tools-xenia-canary-1abdb0b/xenia_canary_windows.7z' -OutFile $archive
+          }
+          $expected = '43204eb2fcf12c8e0ffaca3c2fa9f399f4f00bc8ef689b8c30f1d4d5ab18c3b3'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expected) {
+            Remove-Item $archive -Force
+            throw 'SHA256 Xenia non corrispondente'
+          }
+          $dest = Join-Path $env:RUNNER_TEMP 'xenia'
+          & 'C:\Program Files\7-Zip\7z.exe' x $archive "-o$dest" -y
+          if ($LASTEXITCODE -ne 0) { throw 'Estrazione Xenia fallita' }
+      - name: Configurazione primo avvio su runner effimero
+        shell: pwsh
+        run: |
+          # Il messaggio iniziale propone di aprire la guida (sì/no).
+          # Nel CI senza utente si usa solo il nostro XEX sintetico e non si apre il browser.
+          # Xenia 1abdb0b, emulator.h: EmulatorFlagDisclaimerAcknowledged = 1 << 0.
+          # emulator.cc salva il bit in HKCU:SOFTWARE\\Xenia\\XEFLAGS dopo la risposta.
+          $key = 'HKCU:\Software\Xenia'
+          New-Item -Path $key -Force | Out-Null
+          $old = (Get-ItemProperty -Path $key -Name XEFLAGS -ErrorAction SilentlyContinue).XEFLAGS
+          New-ItemProperty -Path $key -Name XEFLAGS -PropertyType QWord -Value ([long]$old -bor 1) -Force | Out-Null
+          Get-ItemProperty -Path $key -Name XEFLAGS
+      - name: Avvio XEX e verifica del log guest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'xenia'
+          $exe = Get-ChildItem $dest -Recurse -Filter 'xenia_canary.exe' | Select-Object -First 1
+          if (!$exe) { throw 'Eseguibile Xenia assente' }
+          $title = (Resolve-Path 'probe/jet2_xenos_offscreen.xex').Path
+          New-Item -ItemType File -Force 'probe/dbgprint.txt' | Out-Null
+          New-Item -ItemType File -Force (Join-Path $exe.DirectoryName 'portable.txt') | Out-Null
+          $logs = Join-Path $env:RUNNER_TEMP 'xenia-logs'
+          New-Item -ItemType Directory -Force $logs | Out-Null
+          $hostLog = Join-Path $logs 'xenia.log'
+          $argsList = @('"' + $title + '"', '--headless=true', '--gpu=d3d12', '--d3d12_adapter=-2', '--readback_resolve=full', '--async_shader_compilation=false', '--flush_log=true', '--mount_cache=true', '--allow_game_relative_writes=true', '--log_file="' + $hostLog + '"')
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList $argsList -WorkingDirectory $exe.DirectoryName -PassThru
+          $marker = 'XENON_GPU PASS: Vulkan device + graphics queue (offscreen)'
+          $passed = $false
+          $deadline = (Get-Date).AddSeconds(150)
+          try {
+            do {
+              Start-Sleep -Seconds 2
+              $candidates = @(Get-ChildItem $dest,'probe',$logs -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
+              foreach ($file in $candidates) {
+                try { $body = Get-Content $file.FullName -Raw -ErrorAction Stop } catch { continue }
+                if ($body -and $body.Contains($marker) -and $body.Contains('XENON_GPU PASS: 8192 BGRA pixels, two render-pass clear resolves and readback') -and $body -match 'exit: status 0(?:\D|$)') { $passed = $true; break }
+              }
+              $p.Refresh()
+            } while (!$passed -and !$p.HasExited -and (Get-Date) -lt $deadline)
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            Get-ChildItem $dest,'probe' -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+              Copy-Item $_.FullName (Join-Path $logs $_.Name) -Force -ErrorAction SilentlyContinue
+            }
+            Get-ChildItem $dest,'probe' -Recurse -File -Filter '*.ppm' -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $logs $_.Name) -Force -ErrorAction SilentlyContinue }
+            Get-ChildItem $logs -File -Filter '*.log' | ForEach-Object { Write-Host "=== $($_.Name) ==="; Get-Content $_.FullName -Tail 80 }
+          }
+          if (!$passed) { throw 'Xenia: log guest con marker e uscita 0 non verificato' }
+          Write-Host 'PASS: XEX eseguito in Xenia, marker guest e uscita 0 verificati.'
+      - name: Conserva diagnostica Xenia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xenia-offscreen-logs
           path: ${{ runner.temp }}/xenia-logs
           retention-days: 7
           if-no-files-found: warn

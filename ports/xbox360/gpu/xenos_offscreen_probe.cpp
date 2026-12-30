@@ -1,0 +1,299 @@
+// Prova reale Vulkan4Xenon (no SDL, no surface/swapchain, no asset o shader).
+#include "xenos_device.hpp"
+#include "xsdk/log.h"
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <cstdio>
+
+namespace {
+using namespace jet2::xbox360::graphics;
+constexpr std::uint32_t side=64;
+constexpr VkDeviceSize frame_bytes=side*side*4;
+constexpr VkDeviceSize buffer_bytes=2*frame_bytes;
+constexpr auto format=VK_FORMAT_B8G8R8A8_UNORM;
+struct Resources {
+    VkInstance instance=VK_NULL_HANDLE;
+    Device device{};
+    VkImage image=VK_NULL_HANDLE;
+    VkDeviceMemory image_memory=VK_NULL_HANDLE;
+    VkImageView view=VK_NULL_HANDLE;
+    VkBuffer buffer=VK_NULL_HANDLE;
+    VkDeviceMemory buffer_memory=VK_NULL_HANDLE;
+    VkRenderPass pass=VK_NULL_HANDLE;
+    VkFramebuffer framebuffer=VK_NULL_HANDLE;
+    VkCommandPool pool=VK_NULL_HANDLE;
+    VkCommandBuffer cmd=VK_NULL_HANDLE;
+    VkFence fence=VK_NULL_HANDLE;
+    bool submission_uncertain=false;
+
+    ~Resources() {
+        const VkDevice d=device.handle;
+        // Non liberare risorse con comandi ancora in volo; il probe isolato
+        // termina in errore se neppure l'attesa idle limitata dal layer riesce.
+        if (d && submission_uncertain && vkDeviceWaitIdle(d)!=VK_SUCCESS) {
+            xsdk_log_write("XENON_GPU FAIL: device non idle; risorse ancora in uso");
+            return;
+        }
+        if (d) {
+            if (fence) vkDestroyFence(d,fence,nullptr);
+            if (pool) vkDestroyCommandPool(d,pool,nullptr);
+            if (framebuffer) vkDestroyFramebuffer(d,framebuffer,nullptr);
+            if (pass) vkDestroyRenderPass(d,pass,nullptr);
+            if (buffer) vkDestroyBuffer(d,buffer,nullptr);
+            if (buffer_memory) vkFreeMemory(d,buffer_memory,nullptr);
+            if (view) vkDestroyImageView(d,view,nullptr);
+            if (image) vkDestroyImage(d,image,nullptr);
+            if (image_memory) vkFreeMemory(d,image_memory,nullptr);
+            vkDestroyDevice(d,nullptr);
+        }
+        if (instance) vkDestroyInstance(instance,nullptr);
+    }
+};
+bool ok(const char* operation, VkResult r) {
+    if (r==VK_SUCCESS) return true;
+    xsdk_log_write("XENON_GPU FAIL: %s (%d)",operation,static_cast<int>(r));
+    return false;
+}
+bool make_resources(Resources& s, VkPhysicalDevice physical) {
+    const auto d=s.device.handle;
+    VkPhysicalDeviceMemoryProperties memories{};
+    vkGetPhysicalDeviceMemoryProperties(physical,&memories);
+    VkFormatProperties props{};
+    vkGetPhysicalDeviceFormatProperties(physical,format,&props);
+    if (!(props.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT)) {
+        xsdk_log_write("XENON_GPU FAIL: BGRA8 attachment non supportato");
+        return false;
+    }
+    VkImageCreateInfo image{};
+    image.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    image.imageType=VK_IMAGE_TYPE_2D;
+    image.format=format;
+    image.extent={side,side,1};
+    image.mipLevels=1;
+    image.arrayLayers=1;
+    image.samples=VK_SAMPLE_COUNT_1_BIT;
+    image.tiling=VK_IMAGE_TILING_OPTIMAL;
+    image.usage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    image.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
+    image.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED;
+    if (!ok("create image",vkCreateImage(d,&image,nullptr,&s.image))) return false;
+    VkMemoryRequirements req{};
+    vkGetImageMemoryRequirements(d,s.image,&req);
+    auto type=memory_type(memories,req.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (type==UINT32_MAX) {
+        xsdk_log_write("XENON_GPU FAIL: tipo memoria immagine");
+        return false;
+    }
+    VkMemoryAllocateInfo alloc{};
+    alloc.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    alloc.allocationSize=req.size;
+    alloc.memoryTypeIndex=type;
+    if (!ok("alloc image",vkAllocateMemory(d,&alloc,nullptr,&s.image_memory)) ||
+        !ok("bind image",vkBindImageMemory(d,s.image,s.image_memory,0))) return false;
+    VkImageViewCreateInfo view{};
+    view.sType=VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    view.image=s.image;
+    view.viewType=VK_IMAGE_VIEW_TYPE_2D;
+    view.format=format;
+    view.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    if (!ok("create view",vkCreateImageView(d,&view,nullptr,&s.view))) return false;
+    VkBufferCreateInfo buffer{};
+    buffer.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    buffer.size=buffer_bytes;
+    buffer.usage=VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    buffer.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
+    if (!ok("create readback",vkCreateBuffer(d,&buffer,nullptr,&s.buffer))) return false;
+    vkGetBufferMemoryRequirements(d,s.buffer,&req);
+    type=memory_type(memories,req.memoryTypeBits,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
+    if (type==UINT32_MAX) {
+        xsdk_log_write("XENON_GPU FAIL: tipo memoria readback");
+        return false;
+    }
+    alloc.allocationSize=req.size;
+    alloc.memoryTypeIndex=type;
+    if (!ok("alloc readback",vkAllocateMemory(d,&alloc,nullptr,&s.buffer_memory)) ||
+        !ok("bind readback",vkBindBufferMemory(d,s.buffer,s.buffer_memory,0))) return false;
+    void* initial=nullptr;
+    if (!ok("map readback initial",vkMapMemory(d,s.buffer_memory,0,buffer_bytes,0,&initial))) return false;
+    if (!initial) {
+        xsdk_log_write("XENON_GPU FAIL: map nullo");
+        return false;
+    }
+    std::memset(initial,0xA5,buffer_bytes);
+    vkUnmapMemory(d,s.buffer_memory);
+
+    VkAttachmentDescription attachment{};
+    attachment.format=format;
+    attachment.samples=VK_SAMPLE_COUNT_1_BIT;
+    attachment.loadOp=VK_ATTACHMENT_LOAD_OP_CLEAR;
+    attachment.storeOp=VK_ATTACHMENT_STORE_OP_STORE;
+    attachment.stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment.stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachment.initialLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    attachment.finalLayout=VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    VkAttachmentReference color{0,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint=VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount=1;
+    subpass.pColorAttachments=&color;
+    VkSubpassDependency dependency{};
+    dependency.srcSubpass=0;
+    dependency.dstSubpass=VK_SUBPASS_EXTERNAL;
+    dependency.srcStageMask=VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    dependency.dstStageMask=VK_PIPELINE_STAGE_TRANSFER_BIT;
+    dependency.srcAccessMask=VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    dependency.dstAccessMask=VK_ACCESS_TRANSFER_READ_BIT;
+    VkRenderPassCreateInfo pass{};
+    pass.sType=VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    pass.attachmentCount=1;
+    pass.pAttachments=&attachment;
+    pass.subpassCount=1;
+    pass.pSubpasses=&subpass;
+    pass.dependencyCount=1;
+    pass.pDependencies=&dependency;
+    if (!ok("render pass",vkCreateRenderPass(d,&pass,nullptr,&s.pass))) return false;
+    VkFramebufferCreateInfo fb{};
+    fb.sType=VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+    fb.renderPass=s.pass;
+    fb.attachmentCount=1;
+    fb.pAttachments=&s.view;
+    fb.width=side;
+    fb.height=side;
+    fb.layers=1;
+    if (!ok("framebuffer",vkCreateFramebuffer(d,&fb,nullptr,&s.framebuffer))) return false;
+    VkCommandPoolCreateInfo pool{};
+    pool.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    pool.queueFamilyIndex=s.device.family;
+    if (!ok("command pool",vkCreateCommandPool(d,&pool,nullptr,&s.pool))) return false;
+    VkCommandBufferAllocateInfo ca{};
+    ca.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    ca.commandPool=s.pool;
+    ca.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    ca.commandBufferCount=1;
+    if (!ok("allocate commands",vkAllocateCommandBuffers(d,&ca,&s.cmd))) return false;
+    VkFenceCreateInfo fence{};
+    fence.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    return ok("fence",vkCreateFence(d,&fence,nullptr,&s.fence));
+}
+void prepare_attachment(const Resources& s, bool previous) {
+    VkImageMemoryBarrier barrier{};
+    barrier.sType=VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.srcAccessMask=previous?VK_ACCESS_TRANSFER_READ_BIT:0;
+    barrier.dstAccessMask=VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    barrier.oldLayout=previous?VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.newLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    barrier.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+    barrier.image=s.image;
+    barrier.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    vkCmdPipelineBarrier(s.cmd,previous?VK_PIPELINE_STAGE_TRANSFER_BIT:VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,0,0,nullptr,0,nullptr,1,&barrier);
+}
+void record_clear(const Resources& s, unsigned frame, float red, float green, float blue) {
+    prepare_attachment(s,frame!=0);
+    VkClearValue clear{};
+    clear.color.float32[0]=red;
+    clear.color.float32[1]=green;
+    clear.color.float32[2]=blue;
+    clear.color.float32[3]=1.0f;
+    VkRenderPassBeginInfo pass{};
+    pass.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    pass.renderPass=s.pass;
+    pass.framebuffer=s.framebuffer;
+    pass.renderArea={{0,0},{side,side}};
+    pass.clearValueCount=1;
+    pass.pClearValues=&clear;
+    vkCmdBeginRenderPass(s.cmd,&pass,VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdEndRenderPass(s.cmd);
+    VkBufferImageCopy copy{};
+    copy.bufferOffset=frame*frame_bytes;
+    copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
+    copy.imageExtent={side,side,1};
+    vkCmdCopyImageToBuffer(s.cmd,s.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,s.buffer,1,&copy);
+}
+bool render(Resources& s) {
+    VkCommandBufferBeginInfo begin{};
+    begin.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    if (!ok("begin commands",vkBeginCommandBuffer(s.cmd,&begin))) return false;
+    // Due resolve reali con colori differenti. Non è vkCmdClearColorImage (CPU).
+    record_clear(s,0,1,0,0); // rosso: BGRA 00 00 FF FF
+    record_clear(s,1,0,1,1); // ciano: BGRA FF FF 00 FF
+    VkBufferMemoryBarrier barrier{};
+    barrier.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    barrier.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
+    barrier.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+    barrier.buffer=s.buffer;
+    barrier.offset=0;
+    barrier.size=buffer_bytes;
+    vkCmdPipelineBarrier(s.cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,
+        0,0,nullptr,1,&barrier,0,nullptr);
+    if (!ok("end commands",vkEndCommandBuffer(s.cmd))) return false;
+    VkSubmitInfo submit{};
+    submit.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submit.commandBufferCount=1;
+    submit.pCommandBuffers=&s.cmd;
+    s.submission_uncertain=true;
+    if (!ok("queue submit",vkQueueSubmit(s.device.queue,1,&submit,s.fence))) return false;
+    if (!ok("fence",vkWaitForFences(s.device.handle,1,&s.fence,VK_TRUE,UINT64_C(1000000000)))) return false;
+    s.submission_uncertain=false;
+    return true;
+}
+bool verify(Resources& s) {
+    void* mapped=nullptr;
+    if (!ok("map readback",vkMapMemory(s.device.handle,s.buffer_memory,0,buffer_bytes,0,&mapped))) return false;
+    const auto* bytes=static_cast<const std::uint8_t*>(mapped);
+    const std::uint8_t patterns[2][4]={{0,0,255,255},{255,255,0,255}};
+    unsigned mismatches=0;
+    if (!bytes) return false;
+    for (unsigned f=0;f<2;++f) for (unsigned p=0;p<side*side;++p) {
+        const auto* found=bytes+f*frame_bytes+p*4;
+        if (std::memcmp(found,patterns[f],4)!=0) {
+            if (mismatches<4) xsdk_log_write("XENON_GPU mismatch frame=%u pixel=%u BGRA=%02X %02X %02X %02X",
+                f,p,unsigned(found[0]),unsigned(found[1]),unsigned(found[2]),unsigned(found[3]));
+            ++mismatches;
+        }
+    }
+    // Esporta i pixel effettivamente letti dal render target (non un'immagine sintetica).
+    FILE* ppm=std::fopen("game:\\jet2_gpu_readback.ppm","wb");
+    if (ppm) {
+        bool written=std::fprintf(ppm,"P6\n128 64\n255\n")>0;
+        std::uint8_t row[side*2*3]{};
+        for (unsigned y=0;y<side;++y) {
+            for (unsigned f=0;f<2;++f) for (unsigned x=0;x<side;++x) {
+                const auto* pixel=bytes+f*frame_bytes+(y*side+x)*4;
+                auto* rgb=row+(f*side+x)*3;
+                rgb[0]=pixel[2];rgb[1]=pixel[1];rgb[2]=pixel[0];
+            }
+            if (std::fwrite(row,1,sizeof(row),ppm)!=sizeof(row)) written=false;
+        }
+        if (std::fclose(ppm)!=0) written=false;
+        xsdk_log_write(written?"XENON_GPU IMAGE: jet2_gpu_readback.ppm":"XENON_GPU IMAGE FAIL: write");
+    } else {
+        xsdk_log_write("XENON_GPU IMAGE FAIL: open");
+    }
+    vkUnmapMemory(s.device.handle,s.buffer_memory);
+    if (mismatches) xsdk_log_write("XENON_GPU FAIL: %u pixel errati",mismatches);
+    return mismatches==0;
+}
+} // namespace
+
+int run_xenos_offscreen_probe() {
+    Resources r;
+    if (!ok("instance",create_instance(vkGetInstanceProcAddr,false,r.instance))) return 1;
+    VkPhysicalDevice physical=VK_NULL_HANDLE;
+    if (!ok("physical",physical_device(vkGetInstanceProcAddr,r.instance,physical))) return 1;
+    if (!ok("device+queue",create_device(vkGetInstanceProcAddr,r.instance,physical,VK_NULL_HANDLE,{},r.device))) return 1;
+    xsdk_log_write("XENON_GPU PASS: Vulkan device + graphics queue (offscreen)");
+    if (!make_resources(r,physical) || !render(r) || !verify(r)) return 1;
+    xsdk_log_write("XENON_GPU PASS: 8192 BGRA pixels, two render-pass clear resolves and readback");
+    return 0;
+}
+#ifndef JET2_INTEGRATED_GPU_PROBE
+int main() { return run_xenos_offscreen_probe(); }
+#endif

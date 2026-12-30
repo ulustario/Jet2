@@ -3,8 +3,21 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <type_traits>
 
 namespace jet2::xbox360::disc {
+enum class Order { Little, Big };
+template<class T>
+using Unsigned = std::make_unsigned_t<T>;
+
+template<class T> constexpr void require_integer() {
+    static_assert(std::is_integral_v<T> && !std::is_same_v<T,bool>);
+    static_assert(sizeof(T)==1 || sizeof(T)==2 || sizeof(T)==4 || sizeof(T)==8);
+    static_assert(!std::is_signed_v<T> ||
+        (std::numeric_limits<T>::min)() == -(std::numeric_limits<T>::max)()-1,
+        "Serve rappresentazione signed in complemento a due");
+}
+
 // Letture da disco: rispettano l'ordine dei byte anche su PowerPC e non richiedono allineamento.
 class View {
     const std::uint8_t* bytes_;
@@ -14,28 +27,79 @@ public:
     bool fits(std::size_t offset, std::size_t length) const {
         return bytes_ && offset <= size_ && length <= size_ - offset;
     }
+    template<class T>
+    bool integer(std::size_t offset, Order order, T& value) const {
+        require_integer<T>();
+        if (!fits(offset, sizeof(T))) return false;
+        Unsigned<T> bits=0;
+        for (std::size_t i=0; i<sizeof(T); ++i) {
+            const auto idx=order==Order::Big ? i : sizeof(T)-1-i;
+            bits=static_cast<Unsigned<T>>((bits << 8) | bytes_[offset+idx]);
+        }
+        // Copia il pattern nativo, senza cast signed fuori range e senza accessi disallineati.
+        std::memcpy(&value,&bits,sizeof(T)); return true;
+    }
     bool u8(std::size_t offset, std::uint8_t& value) const {
-        if (!fits(offset, 1)) return false;
-        value = bytes_[offset]; return true;
+        return integer(offset, Order::Little, value);
     }
     bool le16(std::size_t offset, std::uint16_t& value) const {
-        if (!fits(offset, 2)) return false;
-        const auto* p = bytes_ + offset;
-        value = std::uint16_t(p[0]) | (std::uint16_t(p[1]) << 8); return true;
+        return integer(offset, Order::Little, value);
     }
     bool le32(std::size_t offset, std::uint32_t& value) const {
-        if (!fits(offset, 4)) return false;
-        const auto* p = bytes_ + offset;
-        value = std::uint32_t(p[0]) | (std::uint32_t(p[1]) << 8) | (std::uint32_t(p[2]) << 16) | (std::uint32_t(p[3]) << 24); return true;
+        return integer(offset, Order::Little, value);
+    }
+    bool le64(std::size_t offset, std::uint64_t& value) const {
+        return integer(offset, Order::Little, value);
+    }
+    bool be16(std::size_t offset, std::uint16_t& value) const {
+        return integer(offset, Order::Big, value);
+    }
+    bool be32(std::size_t offset, std::uint32_t& value) const {
+        return integer(offset, Order::Big, value);
+    }
+    bool be64(std::size_t offset, std::uint64_t& value) const {
+        return integer(offset, Order::Big, value);
+    }
+    template<class T> bool floating(std::size_t offset, Order order, T& value) const {
+        static_assert(std::is_same_v<T,float> || std::is_same_v<T,double>);
+        static_assert(std::numeric_limits<T>::is_iec559 && (sizeof(T)==4 || sizeof(T)==8));
+        using Bits=std::conditional_t<sizeof(T)==4,std::uint32_t,std::uint64_t>;
+        Bits bits{};
+        if (!integer(offset,order,bits)) return false;
+        std::memcpy(&value,&bits,sizeof(value)); return true;
     }
     bool f32(std::size_t offset, float& value) const {
-        static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559, "Serve IEEE754 binary32");
-        std::uint32_t bits = 0;
-        if (!le32(offset, bits)) return false;
-        std::memcpy(&value, &bits, sizeof(value)); return true;
+        return floating(offset,Order::Little,value);
     }
     bool array(std::size_t offset, std::size_t count, std::size_t stride) const {
-        return stride != 0 && count <= std::numeric_limits<std::size_t>::max() / stride && fits(offset, count * stride);
+        return stride != 0 && count <= (std::numeric_limits<std::size_t>::max)() / stride && fits(offset, count * stride);
+    }
+};
+// Scritture solo in un buffer di destinazione esplicito, non nei dati originali.
+class Writer {
+    std::uint8_t* bytes_;
+    std::size_t size_;
+public:
+    Writer(void* bytes, std::size_t size):bytes_(static_cast<std::uint8_t*>(bytes)),size_(size) {}
+    template<class T> bool integer(std::size_t offset, Order order, T value) {
+        require_integer<T>();
+        if (!View(bytes_,size_).fits(offset,sizeof(T))) return false;
+        Unsigned<T> bits{};
+        std::memcpy(&bits,&value,sizeof(T));
+        for(std::size_t i=0; i<sizeof(T); ++i) {
+            const auto idx=order==Order::Little ? i : sizeof(T)-1-i;
+            bytes_[offset+idx]=static_cast<std::uint8_t>(bits & 0xFF);
+            bits=static_cast<Unsigned<T>>(bits >> 8);
+        }
+        return true;
+    }
+    template<class T> bool floating(std::size_t offset, Order order, T value) {
+        static_assert(std::is_same_v<T,float> || std::is_same_v<T,double>);
+        static_assert(std::numeric_limits<T>::is_iec559 && (sizeof(T)==4 || sizeof(T)==8));
+        using Bits=std::conditional_t<sizeof(T)==4,std::uint32_t,std::uint64_t>;
+        Bits bits{};
+        std::memcpy(&bits,&value,sizeof(T));
+        return integer(offset,order,bits);
     }
 };
 // Layout dei campi già documentato da Jet2 in src/JSRF/Files/WideFiles.hpp.

@@ -5,7 +5,7 @@ on:
     paths: ['.github/workflows/xenia-artifact.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   package:
     runs-on: windows-2022
@@ -31,3 +31,27 @@ jobs:
             SHA256.txt
           retention-days: 7
           if-no-files-found: error
+      - name: Conserva Xenia nella Release degli strumenti
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'tools-xenia-canary-1abdb0b'
+          # Conserva la licenza originale insieme all'archivio invariato.
+          Invoke-WebRequest 'https://raw.githubusercontent.com/xenia-canary/xenia-canary/1abdb0b/LICENSE' -OutFile Xenia-LICENSE.txt
+          if ((Get-Item Xenia-LICENSE.txt).Length -lt 100) { throw 'Licenza originale non disponibile' }
+          $notes = 'Pacchetto ufficiale Xenia Canary Windows, versione 1abdb0b, destinato alle prove del port Xbox 360. Archivio invariato e SHA-256 verificato. Sorgente e release originale: https://github.com/xenia-canary/xenia-canary/releases/tag/1abdb0b . Licenza originale allegata. Non contiene il gioco, dati di gioco o una versione giocabile di Jet2.'
+          $existing = & gh release view $tag --json tagName --repo $env:GH_REPO 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release già presente: $existing"
+            # Non sovrascrivere una release esistente: verificarne i contenuti.
+            $assets = & gh release view $tag --json assets --repo $env:GH_REPO | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or !($assets.assets.name -contains 'xenia_canary_windows.7z') -or !($assets.assets.name -contains 'SHA256.txt') -or !($assets.assets.name -contains 'Xenia-LICENSE.txt')) { throw 'Release esistente incompleta: verifica necessaria' }
+          } else {
+            & gh release create $tag xenia_canary_windows.7z SHA256.txt Xenia-LICENSE.txt --target $env:GITHUB_SHA --prerelease --title 'Strumenti Xbox 360 - Xenia Canary 1abdb0b' --notes $notes --repo $env:GH_REPO
+            if ($LASTEXITCODE -ne 0) { throw 'Pubblicazione release fallita' }
+          }
+          & gh release view $tag --json url,assets --repo $env:GH_REPO
+          if ($LASTEXITCODE -ne 0) { throw 'Verifica release fallita' }

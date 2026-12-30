@@ -1,0 +1,158 @@
+name: Xbox 360 - video software Windows e Linux
+on:
+  push:
+    branches: [xbox360-port]
+    paths: ['.github/workflows/xenia-video.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  warp:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jet2-360-probe
+          run-id: 52756262419
+          github-token: ${{ github.token }}
+          path: probe
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xenia-download
+          key: xenia-canary-win64-1abdb0b-43204eb2
+      - name: WARP e screenshot Windows
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $download = Join-Path $env:RUNNER_TEMP 'xenia-download'
+          New-Item -ItemType Directory -Force $download | Out-Null
+          $archive = Join-Path $download 'xenia_canary_windows.7z'
+          if (!(Test-Path $archive)) { Invoke-WebRequest -UseBasicParsing 'https://github.com/ulustario/Jet2/releases/download/tools-xenia-canary-1abdb0b/xenia_canary_windows.7z' -OutFile $archive }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '43204eb2fcf12c8e0ffaca3c2fa9f399f4f00bc8ef689b8c30f1d4d5ab18c3b3') { throw 'SHA-256 Xenia Windows errato' }
+          $dest = Join-Path $env:RUNNER_TEMP 'xenia-video'
+          & 'C:\Program Files\7-Zip\7z.exe' x $archive "-o$dest" -y
+          if ($LASTEXITCODE -ne 0) { throw 'Estrazione fallita' }
+          $exe = Get-ChildItem $dest -Recurse -Filter 'xenia_canary.exe' | Select-Object -First 1
+          if (!$exe) { throw 'Xenia assente' }
+          New-Item -ItemType File -Force (Join-Path $exe.DirectoryName 'portable.txt') | Out-Null
+          New-Item -ItemType File -Force 'probe/dbgprint.txt' | Out-Null
+          # Runner effimero: il messaggio iniziale non apre la guida; eseguiamo solo il nostro XEX sintetico.
+          $key = 'HKCU:\Software\Xenia'
+          New-Item -Path $key -Force | Out-Null
+          $old = (Get-ItemProperty -Path $key -Name XEFLAGS -ErrorAction SilentlyContinue).XEFLAGS
+          New-ItemProperty -Path $key -Name XEFLAGS -PropertyType QWord -Value ([long]$old -bor 1) -Force | Out-Null
+          $logs = Join-Path $env:RUNNER_TEMP 'video-windows'
+          New-Item -ItemType Directory -Force $logs | Out-Null
+          $title = (Resolve-Path 'probe/jet2_360_probe.xex').Path
+          $log = Join-Path $logs 'xenia.log'
+          $p = Start-Process $exe.FullName -ArgumentList @('"' + $title + '"','--headless=false','--gpu=d3d12','--d3d12_adapter=-2','--apu=nop','--flush_log=true','--mount_cache=true','--allow_game_relative_writes=true','--log_file="' + $log + '"') -WorkingDirectory $exe.DirectoryName -PassThru
+          try {
+            $deadline=(Get-Date).AddSeconds(90)
+            do {
+              Start-Sleep -Seconds 2
+              $p.Refresh()
+              $body = if (Test-Path $log) { Get-Content $log -Raw -ErrorAction SilentlyContinue } else { '' }
+              $guest = $body -match 'JET2_DATA_PROBE PASS:' -and $body -match 'exit: status 0'
+            } while (!$guest -and !$p.HasExited -and (Get-Date) -lt $deadline)
+            Add-Type -AssemblyName System.Drawing
+            Add-Type -AssemblyName System.Windows.Forms
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap($bounds.Width,$bounds.Height)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($bounds.Location,[System.Drawing.Point]::Empty,$bounds.Size)
+              $bitmap.Save((Join-Path $logs 'desktop.png'),[System.Drawing.Imaging.ImageFormat]::Png)
+              Write-Host "SCREENSHOT: $($bounds.Width)x$($bounds.Height), Xenia window $($p.MainWindowHandle)"
+            } finally { $graphics.Dispose(); $bitmap.Dispose() }
+            if (!$guest) { throw 'Nessun marker guest con WARP' }
+            if ($body -notmatch 'DXGI adapter:.*(Microsoft Basic Render Driver|WARP|Microsoft Basic)') { throw 'Adattatore software WARP non dimostrato dal log' }
+            Write-Host 'PASS: WARP e guest; screenshot desktop, non frame del gioco.'
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            if (Test-Path $log) { Get-Content $log -Tail 100 }
+            Get-ChildItem $dest,'probe' -Recurse -Filter '*.log' -File -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $logs $_.Name) -Force -ErrorAction SilentlyContinue }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xenia-warp-video
+          path: ${{ runner.temp }}/video-windows
+          retention-days: 7
+          if-no-files-found: warn
+  lavapipe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jet2-360-probe
+          run-id: 52756262419
+          github-token: ${{ github.token }}
+          path: probe
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xenia-linux-download
+          key: xenia-canary-linux-1abdb0b-89174937
+      - name: Installa Xvfb e Vulkan software
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth x11-utils imagemagick mesa-vulkan-drivers vulkan-tools libvulkan1 libgtk-3-0t64 libasound2t64
+      - name: Verifica AppImage e avvio Xenia con Lavapipe
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/xenia-linux-download" "$RUNNER_TEMP/xenia-linux" "$RUNNER_TEMP/video-linux"
+          archive="$RUNNER_TEMP/xenia-linux-download/xenia_canary_linux.AppImage"
+          if [ ! -f "$archive" ]; then
+            curl --fail --location --retry 2 -o "$archive" https://github.com/xenia-canary/xenia-canary/releases/download/1abdb0b/xenia_canary_linux.AppImage
+          fi
+          echo "891749372571841e3190d66449bb0674614c966e45cea4897d840f5de702f38e  $archive" | sha256sum -c
+          chmod +x "$archive"
+          cd "$RUNNER_TEMP/xenia-linux"
+          "$archive" --appimage-extract >/dev/null
+          export VK_DRIVER_FILES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n1)"
+          export VK_ICD_FILENAMES="$VK_DRIVER_FILES"
+          test -f "$VK_DRIVER_FILES"
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
+          mkdir -m 700 -p "$XDG_RUNTIME_DIR"
+          export SDL_AUDIODRIVER=dummy
+          export TITLE="$GITHUB_WORKSPACE/probe/jet2_360_probe.xex"
+          touch "$GITHUB_WORKSPACE/probe/dbgprint.txt"
+          export OUT="$RUNNER_TEMP/video-linux"
+          export XENIA="$RUNNER_TEMP/xenia-linux/squashfs-root/AppRun"
+          xvfb-run -a -s '-screen 0 1280x720x24' bash -c '
+            set -u
+            vulkaninfo --summary > "$OUT/vulkaninfo.txt" 2>&1 || exit 1
+            grep -iE "llvmpipe|lavapipe" "$OUT/vulkaninfo.txt" || exit 1
+            vkcube > "$OUT/vkcube.log" 2>&1 & cube=$!
+            sleep 4
+            if kill -0 "$cube" 2>/dev/null; then
+              import -window root "$OUT/vulkan-cube.png"
+              xwininfo -root -tree > "$OUT/cube-windows.txt"
+              kill "$cube" 2>/dev/null || true
+              wait "$cube" 2>/dev/null || true
+            fi
+            "$XENIA" "$TITLE" --headless=false --gpu=vulkan --apu=nop --flush_log=true --mount_cache=true --allow_game_relative_writes=true --log_file="$OUT/xenia.log" > "$OUT/xenia-console.txt" 2>&1 & pid=$!
+            for i in $(seq 1 45); do
+              sleep 2
+              if grep -q "JET2_DATA_PROBE PASS:" "$OUT/xenia.log" 2>/dev/null && grep -q "exit: status 0" "$OUT/xenia.log" 2>/dev/null; then break; fi
+              kill -0 "$pid" 2>/dev/null || break
+            done
+            xwininfo -root -tree > "$OUT/xenia-windows.txt" || true
+            import -window root "$OUT/xenia-desktop.png" || true
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            tail -n 100 "$OUT/xenia.log" 2>/dev/null || true
+            test -s "$OUT/vulkan-cube.png" && test -s "$OUT/xenia-desktop.png" &&
+              grep -q "JET2_DATA_PROBE PASS:" "$OUT/xenia.log" &&
+              grep -q "exit: status 0" "$OUT/xenia.log"
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xenia-lavapipe-video
+          path: ${{ runner.temp }}/video-linux
+          retention-days: 7
+          if-no-files-found: warn

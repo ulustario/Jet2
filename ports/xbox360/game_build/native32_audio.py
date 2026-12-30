@@ -1,0 +1,60 @@
+"""Fixups ABI nativi dei soli oggetti audio MUSASHI.
+Le classi C++ sono allocate/lette per tipo; i vecchi controlli di offset
+privati VC7 non sono un ABI file/hardware su GCC. Conserviamo le verifiche
+delle strutture che attraversano le API gioco/DirectSound.
+"""
+import re
+
+def one(text,old,new):
+    if text.count(old)!=1:
+        raise RuntimeError("Audio native32: source cambiata: "+repr(old))
+    return text.replace(old,new,1)
+
+def apply_audio_fixups(rel,data):
+    if rel not in (
+        "MUSASHI/CSoundBuffer.hpp","MUSASHI/CStreamSound.hpp",
+        "MUSASHI/CSoundBuffer.cpp","MUSASHI/CStreamSound.cpp"):
+        return data
+    text=data.decode("latin1").replace("\r\n","\n")
+    if rel=="MUSASHI/CSoundBuffer.hpp":
+        # Stesse correzioni di risultato già usate nel port Jet2 x64.
+        text=one(text,"GetVolumeFractionInline(int * out) {\n\t\tHRESULT hr;",
+                 "GetVolumeFractionInline(int * out) {\n\t\tHRESULT hr = S_OK;")
+        old=re.search(r"#define MEMBER_OFFSET\(type, member\).*?typedef char check_Effect\[[^\n]*\];",text,re.S)
+        if not old or len(re.findall(r"^typedef char check_",old.group(0),re.M))!=11:
+            raise RuntimeError("Audio native32: CSoundBuffer layout checks cambiati")
+        # Layout dopo vector/list è quello del compilatore; non forzare
+        # padding o reinterpretazioni di strutture STL originali VC7.
+        checks="""// Layout API PPC32. Nessun offset privato C++/STL del vecchio VC7.
+#define MEMBER_OFFSET(type, member) __builtin_offsetof(type, member)
+#if __SIZEOF_POINTER__ == 4
+static_assert(sizeof(SoundParameters) == 0x48, "SoundParameters PPC32");
+static_assert(sizeof(SoundDesc) == 0x23C, "SoundDesc PPC32");
+static_assert(sizeof(SoundBlock) == 0x254, "SoundBlock PPC32");
+static_assert(sizeof(EffectBlock) == 0x354, "DSP EffectBlock PPC32");
+static_assert(sizeof(Listener3DBlock) == 0x40 && sizeof(Buffer3DBlock) == 0x4C, "3D block ABI");
+static_assert(sizeof(DSBUFFERDESC) == 0x18 && sizeof(WAVEFORMATEX) == 18, "DSound ABI");
+static_assert(sizeof(NotifyDescription) == 0x18, "Notify ABI");
+#endif"""
+        text=text[:old.start()]+checks+text[old.end():]
+    elif rel=="MUSASHI/CStreamSound.hpp":
+        old=re.search(r"^typedef char check2_0x30\[.*?^typedef char check2_Desc\[[^\n]*\];",text,re.M|re.S)
+        if not old or len(re.findall(r"^typedef char check2_",old.group(0),re.M))!=8:
+            raise RuntimeError("Audio native32: CStreamSound layout checks cambiati")
+        checks="""// Il campo effectHeader e le coppie mixbin delimitano il blocco DSP.
+#if __SIZEOF_POINTER__ == 4
+static_assert(sizeof(SoundDesc) == 0x23C && sizeof(LockRegion) == 0x18, "Stream payload ABI");
+static_assert(MEMBER_OFFSET(CStreamSound, mixBinPairs) -
+              MEMBER_OFFSET(CStreamSound, effectHeader) == sizeof(EffectBlock),
+              "CStreamSound contiguous DSP block");
+#endif"""
+        text=text[:old.start()]+checks+text[old.end():]
+    else:
+        text=one(text,"\tHRESULT hr;\n\tif (this->directSoundBuffer != NULL) {\n\t\tif (out != NULL) {\n\t\t\t*out = this->frequency;",
+                 "\tHRESULT hr = S_OK;\n\tif (this->directSoundBuffer != NULL) {\n\t\tif (out != NULL) {\n\t\t\t*out = this->frequency;")
+        text=one(text,"\tHRESULT hr;\n\tif (this->directSoundBuffer != NULL) {\n\t\tint fraction;\n\t\tint level = this->volume;",
+                 "\tHRESULT hr = S_OK;\n\tif (this->directSoundBuffer != NULL) {\n\t\tint fraction;\n\t\tint level = this->volume;")
+        if rel=="MUSASHI/CStreamSound.cpp":
+            text=one(text,"\tHRESULT hr;\n\tif (this->stream != NULL) {\n\t\tif (position != NULL) {\n\t\t\tUINT index = 0;",
+                     "\tHRESULT hr = S_OK;\n\tif (this->stream != NULL) {\n\t\tif (position != NULL) {\n\t\t\tUINT index = 0;")
+    return text.encode("latin1")

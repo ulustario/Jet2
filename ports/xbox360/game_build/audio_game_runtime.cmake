@@ -24,7 +24,7 @@ function(jet2_add_game_audio_runtime target)
     MUSASHI/CMGameSound8.cpp MUSASHI/CSoundBuffer.cpp MUSASHI/CStreamSound.cpp
     MUSASHI/CWave.cpp MUSASHI/RiffEntryPoints.cpp MUSASHI/RiffFileFactory.cpp
     MUSASHI/RiffReader.cpp MUSASHI/SoundBufferPlayback.cpp MUSASHI/SoundFactoryFunctions.cpp
-    MUSASHI/SoundManager.cpp MUSASHI/SoundSystemFactory.cpp
+    MUSASHI/SoundManager.cpp MUSASHI/SoundSystemFactory.cpp MUSASHI/UninitCopySoundBlock.cpp
     MUSASHI/StreamSoundControl.cpp MUSASHI/StreamSoundOpen.cpp MUSASHI/StreamSoundRelease.cpp
     MUSASHI/CMGameInput8.cpp MUSASHI/CDirectInput8.cpp MUSASHI/CDirectInput8Factory.cpp
     MUSASHI/CGamepad.cpp MUSASHI/InputManager.cpp MUSASHI/InputManagerFactory.cpp

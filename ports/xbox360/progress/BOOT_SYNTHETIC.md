@@ -54,6 +54,8 @@ Artefatto da conservare: directory `$GAME_BUILD/synthetic-boot/` intera, con XEX
 
 **Batch 36 e 37.** [Spawn e contatto confermati](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188663) dopo la correzione degli offset del collider. Crash alla rimozione nelle curve cubiche. Il [batch 37](https://github.com/ulustario/Jet2/actions/runs/52865237621) verifica allineamento e rilascio, oltre a una nuova prova indipendente del ciclo video durante Init. Il superamento dei test di apertura dei file non certifica il contenuto di livelli o missioni.
 
+**Batch 37 e 38.** [CMD73 e CMD77](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933736) completati su PowerPC. Verificate le tre curve cubiche e le risorse rilasciate dopo la seconda attesa. Il [test WSI](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933651) fallisce nel riempimento della LUT su Xenia. Nel [batch 38](https://github.com/ulustario/Jet2/actions/runs/52866370265) sono distinti il test di ActionExec a cache vuota, quello di RunFrame con acquisizione e quello per Xbox 360 con interrupt reali.
+
 ## Progressione
 
 1. Font e costruttore reale fino a shader/RT/audio iniziali.

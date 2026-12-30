@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 31 dicembre 2026, 00:50 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 31 dicembre 2026, 00:58 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,9 +10,9 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-**Batch 37 in corso** · [codice 79f6eb7c](https://github.com/ulustario/Jet2/commit/79f6eb7c91c754d24ee8e499c7a27dae2e97f8b6) · [run 52865237621](https://github.com/ulustario/Jet2/actions/runs/52865237621). Nel [batch 36](https://github.com/ulustario/Jet2/actions/runs/52824094041) sono riusciti 34 job su 35. Il player si crea e raggiunge il pavimento. La rimozione ha provocato un crash in `ReleaseCurves`. Sono in prova l’allineamento dei punti e il rilascio delle tre curve.
+**Batch 38 in corso** · [codice 7439abeb](https://github.com/ulustario/Jet2/commit/7439abeb15549ea152d2520fcfcb31080d8fa29c) · [run 52866370265](https://github.com/ulustario/Jet2/actions/runs/52866370265). Nel [batch 37](https://github.com/ulustario/Jet2/actions/runs/52865237621) sono riusciti 35 job su 36. La rimozione dell'attore ora si conclude regolarmente dopo 59 frame osservati e 58 contatti col pavimento.
 
-Una verifica separata esegue `RunFrame` e conta le presentazioni durante Init con il backend video del candidato. Restano da verificare la copia locale e la console fisica.
+Il [display nativo](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933651) su Xenia si è fermato al riempimento della LUT prima del primo RunFrame. La nuova prova offscreen legge i pixel dopo la presentazione. Il test hardware separato richiede conferma dei flip. [Preparazione e percorsi locali](https://github.com/ulustario/Jet2/blob/7439abeb15549ea152d2520fcfcb31080d8fa29c/ports/xbox360/README.md).
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -22,8 +22,8 @@ Una verifica separata esegue `RunFrame` e conta le presentazioni durante Init co
 | Memoria / OS | Xenia: memoria, ownership, diagnostica, filesystem, lettura/scrittura, salvataggi, storage, ABI; servizi nativi e regressione pre-main PASS | vita dei file, pressione descriptor, I/O e handle verificati nei test di servizi nativi; integrazione completa residua |
 | CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
 | Grafica | [CStage su Xenia](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569), due catture offscreen 640×480 corrette. Catalogo Xenos verificato nella campagna 33. | Ulteriori stati di rendering, dati reali, uscita video e prestazioni sulla console |
-| Collisioni | [Pavimento CStage](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) verificato con due contatti e tre casi negativi. Vertici a passo 16 byte. | Contatto del player confermato su dati sintetici. Restano i livelli reali |
-| Attore sintetico | Slot 4 creato, contatto confermato ai frame 30 e 59. Crash del batch 36 in ReleaseCurves. | Verificare le tre curve, la rimozione e il rilascio su Xenia |
+| Collisioni | [Pavimento CStage](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) e contatti del player verificati con dati sintetici. | Livelli reali e interazioni dinamiche |
+| Attore sintetico | [CMD73 → CMD77 → rilascio](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933736) riuscito con tre curve, 59 frame e 58 contatti. | Comandi reali, camera e missioni su console |
 | Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | inizializzazione audio e controller legacy PASS in Xenia; integrazione del flusso reale e verifica con risorse originali residue |
 | Gioco completo | XEX completo candidato collegato, bootstrap/Init/missione sintetica provati; gioco completo non ancora verificato | avvio da copia locale, menu, ingresso in scena, gameplay e console reale |
 
@@ -211,9 +211,21 @@ Lo [staging PPC32](https://github.com/ulustario/Jet2/blob/79f6eb7c91c754d24ee8e4
 
 La [prova video](https://github.com/ulustario/Jet2/blob/79f6eb7c91c754d24ee8e499c7a27dae2e97f8b6/ports/xbox360/game_build/synthetic_sequence.cpp) riusa le risorse della sequenza sintetica, esegue RunFrame e misura separatamente tick logici e presentazioni. Il limite resta l’ingresso in StartBuildCache.
 
+### Esito del batch 37 — 31 dicembre 2026
+
+[35/36 job riusciti](https://github.com/ulustario/Jet2/actions/runs/52865237621). Nella [mappa di collegamento](https://github.com/ulustario/Jet2/actions/runs/52865237621/artifacts/18288018027) i tre array blend, unusedBlend e jump del test di spawn iniziano a `0x8274F100`, `0x8274F1B0`, `0x8274F260`. Anche le tre definizioni del [candidato](https://github.com/ulustario/Jet2/actions/runs/52865237621/artifacts/18288208848) e della prova display sono allineate a 16 byte. Lo [spawn](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933736) ha verificato le tre curve, la posa finita e i contatti in 58 dei 59 frame osservati. CMD77 rimuove le due azioni dopo 60 tick, contatore e pesi tornano ai valori iniziali, poi CMD59 e CMD66 rilasciano le risorse. Uscita 0 con chiusura pulita.
+
+La [prova del display](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933651) ha raggiunto il controllo positivo dei file. Il [log di Xenia](https://github.com/ulustario/Jet2/actions/runs/52865237621/artifacts/18288626062) riporta `display: the LUT autofill didn't finish: 0xC00000B5`, seguito dal fallimento di xsdk_present_open. L’inizializzazione si interrompe prima di RunFrame. Questo risultato riguarda Xenia con D3D12 WARP. Il comportamento della console rimane da misurare.
+
+### Batch 38 — 31 dicembre 2026, 00:58 CET
+
+I [test di sequenza e video](https://github.com/ulustario/Jet2/blob/7439abeb15549ea152d2520fcfcb31080d8fa29c/ports/xbox360/game_build/SYNTHETIC_SEQUENCE.md) usano pacchetti separati. La sequenza verifica la creazione di CCacheBuilder a cache vuota e segue il caricamento di due texture BC1 fino a WaitDestructLogos. Al rifiuto del formato o all’annullamento della lettura, il [lettore PPC32](https://github.com/ulustario/Jet2/blob/7439abeb15549ea152d2520fcfcb31080d8fa29c/ports/xbox360/native32_endian.py) libera il file. Verificati localmente i casi di successo, rifiuto, annullamento, nuovo tentativo e doppia pulizia, la decodifica e il troncamento dei sei nomi localizzati. ASan e UBSan attivi, LeakSanitizer disattivato nel contenitore locale. Il test di proprietà dei buffer conta esplicitamente le allocazioni e le liberazioni.
+
+La cattura automatica usa RunFrame e richiede un seriale coerente con le presentazioni e la lettura del buffer 640×480. La prova WSI per Xbox 360 rimane compilata a ogni run, richiede il completamento dei flip e può essere rieseguita anche su Xenia tramite `test_hardware_display_on_xenia`. Il percorso del candidato resta quello fisico.
+
 ## Verifiche ancora aperte
 
-- Confermare su Xenia il rilascio dopo CMD77 e il passaggio da RunFrame alla presentazione durante Init.
+- Confermare la sequenza a cache vuota e la cattura di RunFrame su Xenia. Verificare su console fisica i flip e i pixel del display.
 - Provare avvio da copia locale autorizzata, titolo, missioni, input, audio, salvataggi e stabilità. Il display fisico e le prestazioni richiedono una Xbox 360.
 
 ## Dossier per area

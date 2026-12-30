@@ -182,13 +182,14 @@ void __stdcall adxm_vsync_proc(void)
 {
 	while (ADX_RUNNING(adxm_vsync_loop)) {
 		D3DDevice_BlockUntilVerticalBlank();
-		adxm_vsync_cnt++;
-#ifdef JET2_XBOX360_TARGET
+		#ifdef JET2_XBOX360_TARGET
+        __atomic_add_fetch(&adxm_vsync_cnt,1,__ATOMIC_RELAXED);
         adxm_lock();
         SVM_ExecSvrVsync0();
         adxm_unlock();
         jet2_adx_wake_kick(&adxm_events);
 #else
+        adxm_vsync_cnt++;
 		EnterCriticalSection(&adxm_lock_section);   // see adxm_vsync_proc
 		SVM_ExecSvrVsync0();
 		LeaveCriticalSection(&adxm_lock_section);
@@ -206,13 +207,14 @@ void __stdcall adxm_vsync1_proc(void)
 {
 	while (ADX_RUNNING(adxm_vsync1_loop)) {
 		D3DDevice_BlockUntilVerticalBlank();
-		adxm_vsync_cnt++;
-#ifdef JET2_XBOX360_TARGET
+		#ifdef JET2_XBOX360_TARGET
+        __atomic_add_fetch(&adxm_vsync_cnt,1,__ATOMIC_RELAXED);
         adxm_lock();
         SVM_ExecSvrVsync1();
         adxm_unlock();
         jet2_adx_wake_kick(&adxm_events);
 #else
+        adxm_vsync_cnt++;
 		EnterCriticalSection(&adxm_lock_section);   // see adxm_vsync_proc
 		SVM_ExecSvrVsync1();
 		LeaveCriticalSection(&adxm_lock_section);
@@ -231,7 +233,7 @@ void __stdcall adxm_mwidle_proc(void)
 #ifdef JET2_XBOX360_TARGET
     jet2_adx_wake_wait(&adxm_events,100);
     while(ADX_RUNNING(adxm_mwidle_loop)) {
-        adxm_mwidle_cnt++;
+        __atomic_add_fetch(&adxm_mwidle_cnt,1,__ATOMIC_RELAXED);
         adxm_lock();
         Sint32 more=SVM_ExecSvrMwIdle();
         Sint32 border=__atomic_exchange_n(&adxm_goto_border_flag,0,__ATOMIC_ACQ_REL);

@@ -127,9 +127,13 @@ void *mwlDsSetupBuf(Sint32 nch, Sint32 size)
 		buf = 0;
 	}
 #ifdef JET2_XBOX360_TARGET
-	if (buf != 0) HostSoundPCMNative(buf);
-#endif
+	if (buf != 0) {
+        HostSoundPCMNative(buf);
+        IDirectSoundBuffer_SetHeadroom(buf, 0);
+    }
+#else
 	IDirectSoundBuffer_SetHeadroom(buf, 0);
+#endif
 	return buf;
 }
 

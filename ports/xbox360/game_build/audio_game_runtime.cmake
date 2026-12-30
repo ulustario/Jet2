@@ -1,7 +1,7 @@
 # Libreria audio/input del gioco originale. Richiede project(... C CXX),
 # staging --native-endian e host audio nativo; nessuna fixture.
 function(jet2_add_game_audio_runtime target)
-  cmake_parse_arguments(GAME_AUDIO "" "PREPARED;REPO;CORE" "EXISTING;RUNTIME" ${ARGN})
+  cmake_parse_arguments(GAME_AUDIO "" "PREPARED;REPO;CORE" "EXISTING;RUNTIME;INIT_RUNTIME" ${ARGN})
   if(NOT COMMAND xsdk_add_xex)
     message(FATAL_ERROR "Game audio: richiesto PPC32 xsdk")
   endif()
@@ -83,4 +83,22 @@ function(jet2_add_game_audio_runtime target)
   target_compile_definitions(${target} PRIVATE JET2_XBOX360_TARGET=1)
   target_compile_options(${target} PRIVATE -include xtl_calling.hpp -ffunction-sections -fdata-sections
       -Wno-write-strings -ffp-contract=off -fno-strict-aliasing)
+  # Gate opzionale con renderer/timer e servizi nativi reali. Nessun mock.
+  if(GAME_AUDIO_INIT_RUNTIME)
+    find_package(SDL3 CONFIG REQUIRED)
+    add_executable(${target}_init_probe
+        "${GAME_AUDIO_REPO}/ports/xbox360/audio_probe/game_audio_init_probe.cpp")
+    set_source_files_properties("${GAME_AUDIO_REPO}/ports/xbox360/audio_probe/game_audio_init_probe.cpp"
+      PROPERTIES COMPILE_OPTIONS "-include;xtl_calling.hpp")
+    target_include_directories(${target}_init_probe PRIVATE "${src}"
+      "${GAME_AUDIO_REPO}/host/posix" "${GAME_AUDIO_REPO}/host")
+    target_compile_definitions(${target}_init_probe PRIVATE JET2_XBOX360_TARGET=1 "__stdcall=" "__cdecl=")
+    target_compile_options(${target}_init_probe PRIVATE -ffunction-sections -fdata-sections)
+    target_link_libraries(${target}_init_probe PRIVATE -Wl,--start-group ${target}
+         ${target}_cri ${GAME_AUDIO_INIT_RUNTIME} ${GAME_AUDIO_RUNTIME} -Wl,--end-group)
+    target_link_options(${target}_init_probe PRIVATE -Wl,--gc-sections)
+    include("${GAME_AUDIO_REPO}/ports/xbox360/audio_runtime.cmake")
+    jet2_add_audio_runtime(${target}_init_probe "${GAME_AUDIO_REPO}")
+    xsdk_add_xex(${target}_init_probe NAME "Jet2 native sound init")
+  endif()
 endfunction()

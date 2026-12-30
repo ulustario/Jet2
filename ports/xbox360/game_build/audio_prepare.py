@@ -85,6 +85,44 @@ def transform(name, s):
         s='#include <stdio.h>\n'+s
         s=replace(s,"vsprintf(svmerr_msg, fmt, args);","vsnprintf(svmerr_msg, sizeof(svmerr_msg), fmt, args);")
         s=replace(s,"strncpy(svmerr_msg, msg, 255);","snprintf(svmerr_msg, sizeof(svmerr_msg), \"%s\", msg);")
+    # La ricostruzione x86 usava forwarder C senza parametri per ottenere
+    # jump che lasciavano gli argomenti sullo stack. In C/PPC quei wrapper
+    # perdono argomenti e ritorni: usare le firme reali di mw_rna.c.
+    if name == "adx_rnas.c":
+        s=replace(s,"extern void mwRnaCreate();","struct MWRNA;\nextern struct MWRNA *mwRnaCreate(SJ *, Sint32);")
+        for func in ("Stop","SetTransSw","SetPlaySw","GetTime","GetNumData","SetNumChan","SetSfreq","SetOutVol","SetOutPan","SetBitPerSmpl"):
+            signatures={"Stop":("void","struct MWRNA *"),"GetNumData":("Sint32","struct MWRNA *"),
+                        "GetTime":("void","struct MWRNA *, Sint32 *, Sint32 *"),
+                        "SetOutPan":("void","struct MWRNA *, Sint32, Sint32")}
+            ret, args=signatures.get(func,("void","struct MWRNA *, Sint32"))
+            s=replace(s,f"extern void mwRna{func}();",f"extern {ret} mwRna{func}({args});")
+        s=replace(s,"extern void mwRnaDestroy(ADXRNA rna);","extern void mwRnaDestroy(struct MWRNA *rna);")
+        s=replace(s,"extern void mwRnaSetStmHdInfo(ADXRNA rna, Sint32 b, Sint32 *out);","extern void mwRnaSetStmHdInfo(struct MWRNA *rna, Sint32 b, Sint32 *out);")
+        s=replace(s,"void ADXRNA_Create()\n{\n\tmwRnaCreate();\n}","ADXRNA ADXRNA_Create(SJ *sj, Sint32 maxnch)\n{\n\treturn mwRnaCreate(sj,maxnch);\n}")
+        s=replace(s,"mwRnaStop(rna);\n\tmwRnaDestroy(rna);","mwRnaStop((struct MWRNA*)rna);\n\tmwRnaDestroy((struct MWRNA*)rna);")
+        for func,args,call in (("Stop","",""),("SetTransSw",", Sint32 v",",v"),("SetPlaySw",", Sint32 v",",v"),
+                 ("GetTime",", Sint32 *a, Sint32 *b",",a,b"),("SetNumChan",", Sint32 v",",v"),
+                 ("SetSfreq",", Sint32 v",",v"),("SetOutVol",", Sint32 v",",v"),
+                 ("SetOutPan",", Sint32 ch, Sint32 pan",",ch,pan"),("SetBitPerSmpl",", Sint32 v",",v")):
+            s=replace(s,f"void ADXRNA_{func}()\n{{\n\tmwRna{func}();\n}}",f"void ADXRNA_{func}(ADXRNA rna{args})\n{{\n\tmwRna{func}((struct MWRNA*)rna{call});\n}}")
+        s=replace(s,"void ADXRNA_GetNumData()\n{\n\tmwRnaGetNumData();\n}","Sint32 ADXRNA_GetNumData(ADXRNA rna)\n{\n\treturn mwRnaGetNumData((struct MWRNA*)rna);\n}")
+        s=replace(s,"mwRnaSetStmHdInfo(rna, b, &r);","mwRnaSetStmHdInfo((struct MWRNA*)rna, b, &r);")
+    if name == "mw_rna.c":
+        s=replace(s,"typedef struct {\n\tSint8 used;\n\tunion {","typedef struct MWRNA {\n\tSint8 used;\n\tunion {")
+        s=replace(s,"extern void wxCrsLock(Sint32 *state);","extern void wxCrsLock(void);")
+        s=replace(s,"extern void wxCrsUnlock(Sint32 *state);","extern void wxCrsUnlock(void);")
+        s=s.replace("wxCrsLock(&lock);","wxCrsLock();").replace("wxCrsUnlock(&lock);","wxCrsUnlock();")
+    # Il server salta slot !=1. Pubblicare solo handle completi e rimuovere
+    # prima della distruzione, su PPC multicore (originale era single-core).
+    if name == "adx_tlk.c":
+        s=replace(s,"void ADXT_Stop(ADXT adxt)\n{","void ADXT_Stop(ADXT adxt)\n{\n\tif (!adxt) return;\n\tADXCRS_Lock();\n\tSint8 active=adxt->used;\n\tif (active==1) adxt->used=2;")
+        s=replace(s,"ADXT_StopWithoutLsc(adxt);\n}","ADXT_StopWithoutLsc(adxt);\n\tif (active==1) adxt->used=1;\n\tADXCRS_Unlock();\n}")
+        s=replace(s,"if (ahxdetachfunc != 0)\n\t\tahxdetachfunc(adxt);\n\tif (adxt->used == 1)\n\t\tADXT_Stop(adxt);","ADXCRS_Lock();\n\tSint8 active=adxt->used;\n\tif (!active) { ADXCRS_Unlock(); return; }\n\tadxt->used=2;\n\tADXCRS_Unlock();\n\tif (ahxdetachfunc != 0) ahxdetachfunc(adxt);\n\tif (active==1) ADXT_Stop(adxt);")
+        s=replace(s,"wk = (Sint8 *)(((Uint32)work + 63) & 0xffffffc0);","if (!work || maxnch<1 || maxnch>2 || worksize<63+maxnch*0x40c0+0x24+2048) return 0;\n\twk = (Sint8 *)(((Uint32)work + 63) & 0xffffffc0);")
+        s=replace(s,"for (i = 0; i < 16; i++) {\n\t\tif (!adxt_obj[i].used)","ADXCRS_Lock();\n\tfor (i = 0; i < 16; i++) {\n\t\tif (!adxt_obj[i].used)")
+        s=replace(s,"if (i == 16)\n\t\treturn 0;\n\tadxt = &adxt_obj[i];\n\tmemset(adxt, 0, sizeof(ADX_TALK));","if (i == 16) { ADXCRS_Unlock(); return 0; }\n\tadxt = &adxt_obj[i];\n\tmemset(adxt, 0, sizeof(ADX_TALK));\n\tadxt->used=2;\n\tADXCRS_Unlock();")
+        s=replace(s,"adxt->used = 1;\n\tadxt->trp = 0;","adxt->trp = 0;")
+        s=replace(s,"adxt->time_ofst = 0;\n\treturn adxt;","adxt->time_ofst = 0;\n\tADXCRS_Lock();\n\tadxt->used=1;\n\tADXCRS_Unlock();\n\treturn adxt;")
     # I prototipi CRT x86 (unsigned int) sono ridondanti: usa quelli C standard.
     s=re.sub(r"^extern [^\n]*\b(memcpy|memset|memcmp|strlen|strncpy|strncat|strncmp|malloc|free|realloc)\([^\n]*\);\n","",s,flags=re.M)
     return s

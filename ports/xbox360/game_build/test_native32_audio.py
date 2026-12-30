@@ -46,4 +46,9 @@ for origin in ("src","Jet2Decomp/src"):
 rel="MUSASHI/CStreamSound.hpp"
 result=apply_audio_fixups(rel,(repo/"Jet2Decomp/src"/rel).read_bytes())
 assert result.count(b'extern "C" DWORD GetTickCount();')==1
+rel="MUSASHI/CGamepad.hpp"
+for origin in ("src","Jet2Decomp/src"):
+    if (repo/origin/rel).exists():
+        result=apply_audio_fixups(rel,(repo/origin/rel).read_bytes())
+        assert result.count(b'#include "legacy_xinput.hpp"')==1
 print("JET2_NATIVE32_AUDIO_STAGING_PASS")

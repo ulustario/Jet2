@@ -395,6 +395,8 @@ bool WideBuildCarDat(CarObject* file,const void* data,size_t size);
 struct PeopleFile;
 bool WideBuildPeopleBin(PeopleFile* rec,const void* data,size_t size);
 bool WideBuildPeopleDat(PeopleFile* rec,const void* data,size_t size);
+struct MissionBin;
+bool WideNormalizeMissionBin(MissionBin* mission,size_t size);
 struct LoadedMissionDat;
 bool WideBuildMissionDat(LoadedMissionDat* dat,const void* data,size_t size);
 struct CharIconRecord;

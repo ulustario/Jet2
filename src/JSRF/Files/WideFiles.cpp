@@ -11,6 +11,7 @@
 #include "Xbox360Garage.hpp"
 #include "Xbox360Icons.hpp"
 #include "Xbox360MissionDat.hpp"
+#include "Xbox360MissionBin.hpp"
 #include "Xbox360Objects.hpp"
 #include "Xbox360CollisionTree.hpp"
 #include "Xbox360BootResources.hpp"
@@ -1724,5 +1725,22 @@ bool WideBuildCarBin(CarObject* file,const void* bytes,size_t size){
     file->recordTables=tables[5].publish(p.groups[5]);file->recordTableCount=p.groups[5].entries.size();
     file->boxParts=tables[6].publish(p.groups[6]);file->boxPartCount=p.groups[6].entries.size();
     return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideNormalizeMissionBin(MissionBin* mission,size_t size){
+    using namespace jet2::xbox360::disc;
+    static_assert(sizeof(MissionBin)==0x220&&sizeof(void*)==4);
+    MissionBinPlan plan;if(!mission_bin_plan(mission,size,plan))return false;
+    auto buffer=std::unique_ptr<BYTE,RawDelete>(static_cast<BYTE*>(operator new(size)));
+    if(!buffer||!normalize_mission_bin(mission,size,plan,buffer.get()))return false;
+    // Il buffer VirtualAlloc originale resta proprietario di tutti i puntatori.
+    // Nessuna seconda chiamata a resolveMissionBinPtrs.
+    for(const auto& item:plan.pointers){
+        void* ptr=item.second?reinterpret_cast<BYTE*>(mission)+item.second:nullptr;
+        memcpy(buffer.get()+item.first,&ptr,4);
+    }
+    memcpy(mission,buffer.get(),size);return true;
 }
 #endif

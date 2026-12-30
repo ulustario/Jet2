@@ -86,7 +86,14 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
         selected=[('this->ParsePeopleDat(this->peopleFile);','if (!WideBuildPeopleDat(rec,this->peopleFile,this->fileSize)) return FALSE;'),
                   ('this->ParsePeopleBin(rec->file);','if (!WideBuildPeopleBin(rec,rec->file,this->fileSize)) return FALSE;'),
                   ('for (UINT i = 0; i < rec->modelCount; i++) {\n\t\t\tif (i < rec->partTexturesCount)', 'for (UINT i = 0; i < rec->modelCount; i++) {\n\t\t\tif (!rec->models[i]) continue;\n\t\t\tif (i < rec->partTexturesCount)')]
+    if rel=="JSRF/Stage/CSysTagManager.cpp":
+        selected=[("act->SpawnFromRecord((StageObjectSpawn *)&value,","act->SpawnFromRecord((StageObjectSpawn *)value,")]
+        old,new=selected.pop()
+        if text.count(old.encode())!=2: raise RuntimeError("Mission tag spawn pointer expected two sites")
+        text=text.replace(old.encode(),new.encode())
+        return text.replace(b"\n",b"\r\n") if crlf else text
     if rel=="JSRF/Files/FileManager.cpp":
+        selected.append(("resolveMissionBinPtrs(this->pendingMissionBin->buf);","if (!WideNormalizeMissionBin(this->pendingMissionBin->buf,this->fileSize)) return FALSE;"))
         selected.append(("\t\tthis->missionDatReading->recordHeads = (MissionDatRecordHead **)operator new(this->missionDatReading->count * 4);\n\t\tmemset(this->missionDatReading->recordHeads, 0, this->missionDatReading->count * 4);\n\t\tthis->missionDatReading->drawRecords = (BatchDrawRecord **)operator new(this->missionDatReading->count * 4);\n\t\tmemset(this->missionDatReading->drawRecords, 0, this->missionDatReading->count * 4);\n\t\t{\n\t\t\tvoid * file = this->missionDatFile;\n\t\t\tMissionDatRecord * record = (MissionDatRecord *)file;\n\t\t\tHRESULT hr = g_batchBuffer.AllocBuffers();\n\t\t\tif (hr >= 0) {\n\t\t\t\tint index;\n\t\t\t\tdo {\n\t\t\t\t\tMissionDatRecord * cur = record;\n\t\t\t\t\tif (cur->index >= 0 && record->index < (int)this->missionDatReading->count) {\n\t\t\t\t\t\tthis->missionDatReading->recordHeads[record->index] = new MissionDatRecordHead;\n\t\t\t\t\t\t*this->missionDatReading->recordHeads[record->index] = *record;\n\t\t\t\t\t\tFileSection * mesh = &record->mesh;\n\t\t\t\t\t\tRelocateModel(mesh, (ModelNode *)&mesh->first);\n\t\t\t\t\t\tthis->missionDatReading->drawRecords[record->index] = new BatchDrawRecord;\n\t\t\t\t\t\tAppendBatchMesh(this->missionDatReading->drawRecords[record->index], record->index, g_pMGameGLInterface, g_drawFactory, (MeshDescription **)&mesh->first);\n\t\t\t\t\t}\n\t\t\t\t\tindex = cur->index;\n\t\t\t\t\trecord = (MissionDatRecord *)((BYTE *)record + record->size);\n\t\t\t\t} while (index >= 0);\n\t\t\t\tg_batchBuffer.CreateMeshHandle();\n\t\t\t}\n\t\t}\n", "\t\tif (!WideBuildMissionDat(this->missionDatReading,this->missionDatFile,this->fileSize)) return FALSE;\n"))
     for a,b in selected:
         text=_replace(text,a,b,rel)

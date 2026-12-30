@@ -23,12 +23,14 @@ musashi=out["JSRF/Musashi.cpp"]
 dtor=musashi.split("CMusashi::~CMusashi() {",1)[1].split("// Address:",1)[0]
 assert "while (g_soundSystem->Release())" not in dtor
 assert "while (g_pMGameGLInterface->Release())" not in dtor
-order=["drop(this->buffer,","ShutdownAdx();","drop(g_soundSystem,","if(!HostShutdownAudio())","drop(g_gammaRamp,",
+order=["drop(this->buffer,","ShutdownAdx();","drop(g_soundSystem,","if(!HostShutdownAudio())","if(!HostShutdownRendererWorkers())","drop(g_gammaRamp,",
        "drop(this->shockRingShader,","drop(g_quadBatch,","drop(g_drawFactory,",
        "drop(g_lpTimesNewRoman,","drop(g_inputManager,","setVBlankCallback((D3DVBLANKCALLBACK)-1)",
        "drop(g_pMGameGLInterface,","MMatrix_Uninitialize();","UninitializeSinCos();","KernelDrainEndedThreads();"]
 assert [dtor.index(x) for x in order] == sorted(dtor.index(x) for x in order)
 assert 'extern "C" bool HostShutdownAudio();' in musashi
+assert 'extern "C" bool HostShutdownRendererWorkers();' in musashi
+assert 'Jet2LifecycleFault("JSRF SHUTDOWN: renderer worker teardown failed");\n        return;' in dtor
 assert 'Jet2LifecycleFault("JSRF SHUTDOWN: audio worker teardown failed");\n        return;' in dtor
 assert "required shader creation failed" in musashi
 assert "vertex buffer unlock failed" in musashi

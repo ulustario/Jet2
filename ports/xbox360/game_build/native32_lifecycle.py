@@ -16,6 +16,7 @@ def apply_lifecycle_fixups(rel,data):
 
 extern "C" void jet2_core_log(const char*);
 extern "C" bool HostShutdownAudio();
+extern "C" bool HostShutdownRendererWorkers();
 extern "C" void KernelDrainEndedThreads();
 extern "C" unsigned KernelPendingThreadJoins();
 extern "C" unsigned KernelActiveThreads();
@@ -82,6 +83,11 @@ extern "C" void Jet2LifecycleFault(const char* reason) {
     if(!HostShutdownAudio()) {
         Jet2LifecycleFault("JSRF SHUTDOWN: audio worker teardown failed");
         return; // il worker non e' confermato fermo: non liberare altro
+    }
+    // Ora nessun worker audio usa più il pacing; fermare i worker grafici prima dei loro riferimenti.
+    if(!HostShutdownRendererWorkers()) {
+        Jet2LifecycleFault("JSRF SHUTDOWN: renderer worker teardown failed");
+        return;
     }
     drop(g_gammaRamp,"JSRF SHUTDOWN: gamma ramp still referenced");
     for(auto*& p:this->pixelShaders) drop(p,"JSRF SHUTDOWN: pixel shader still referenced");

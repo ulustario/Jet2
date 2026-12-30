@@ -670,9 +670,23 @@ constexpr double REFRESH = 59.94;
 
 // Sleeps to within a millisecond, then spins. A variable refresh display shows frames as they come, so they must
 // leave on time. Without spin it only sleeps, for the threads that can be a little late.
+#if defined(JET2_XBOX360_TARGET)
+static thread_local HANDLE s_nativeWaitTimer;
+static bool CloseNativeWaitTimer() {
+    if(!s_nativeWaitTimer)return true;
+    if(!CloseHandle(s_nativeWaitTimer))return false;
+    s_nativeWaitTimer=nullptr;
+    return true;
+}
+#endif
 static void WaitUntil(double time, bool spin = true) {
+#if defined(JET2_XBOX360_TARGET)
+    if(!s_nativeWaitTimer)s_nativeWaitTimer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
+    HANDLE timer=s_nativeWaitTimer;
+#else
 	static thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
 	                                                          TIMER_ALL_ACCESS);
+#endif
 	for (;;) {
 		double left = time - Seconds();
 		if (left <= 0) break;
@@ -707,17 +721,24 @@ void HostInFront(bool front) {
 
 static void WaitInFront() { WaitForSingleObject(FrontEvent(), INFINITE); }
 
+#if defined(JET2_XBOX360_TARGET)
+static std::atomic<bool> s_rendererWorkersStop{false};
+static HANDLE s_vblankThreadHandle=nullptr;
+static HANDLE s_watchdogThreadHandle=nullptr;
+#endif
 static unsigned __stdcall VBlankThread(void *) {
 #if defined(JET2_XBOX360_TARGET) && defined(JET2_XBOX360_DISPLAY_RENDERER)
     gpu::XenosPresentCounters counters{};
     if(!gpu::XenosReadPresentCounters(g_gpu,counters))HostFatal("Xenos present counters unavailable");
     uint32_t previous=counters.vblanks;
     unsigned timeouts=0;
-    for(;;){
+    while(!s_rendererWorkersStop.load()){
         if(!gpu::XenosWaitVBlank(g_gpu,previous,1000,counters)){
+            if(s_rendererWorkersStop.load())break;
             if(++timeouts==1||(timeouts%10)==0)HostLog("Xenos vblank wait timed out (%u)",timeouts);
             continue;
         }
+        if(s_rendererWorkersStop.load())break;
         timeouts=0;
         const uint32_t delta=counters.vblanks-previous;
         // Delta modulo 32 bit valido anche al wrap. Evitare callback inventate
@@ -725,7 +746,7 @@ static unsigned __stdcall VBlankThread(void *) {
         if(!delta||delta>120)HostFatal("Xenos invalid vblank delta %u",delta);
         previous=counters.vblanks;
         WaitInFront();
-        for(uint32_t n=0;n<delta;++n){
+        for(uint32_t n=0;n<delta&&!s_rendererWorkersStop.load();++n){
             const DWORD count=++s_vblankCount;
             if(auto callback=s_vblankCallback.load()){
                 XVBlankData data={count,s_swapCount.load(),0};
@@ -734,10 +755,17 @@ static unsigned __stdcall VBlankThread(void *) {
         }
     }
 #else
+#if defined(JET2_XBOX360_TARGET)
+    while(!s_rendererWorkersStop.load()){
+#else
 	for (;;) {
+#endif
 		double next = (floor(Seconds() * REFRESH) + 1) / REFRESH;
 		WaitUntil(next, false);
 		WaitInFront();
+#if defined(JET2_XBOX360_TARGET)
+        if(s_rendererWorkersStop.load())break;
+#endif
 		s_vblankCount = s_vblankCount + 1;
 #if defined(JET2_XBOX360_TARGET)
         auto callback=s_vblankCallback.load();
@@ -749,6 +777,10 @@ static unsigned __stdcall VBlankThread(void *) {
 			callback(&data);
 		}
 	}
+#endif
+#if defined(JET2_XBOX360_TARGET)
+    // Il timer appartiene a questo worker, non al thread principale.
+    return CloseNativeWaitTimer()?0:1;
 #endif
 }
 
@@ -949,14 +981,24 @@ static void Screenshot(gpu::Texture * texture) {
 #endif // screenshot/report desktop
 
 static HANDLE s_gameThread;
+#if defined(JET2_XBOX360_TARGET)
+static std::atomic<DWORD> s_lastPresent{0};
+#else
 static volatile DWORD s_lastPresent;
+#endif
 
 // Called while the game waits on purpose for the other players (host/net.cpp)
 void HostKeepAlive() { s_lastPresent = GetTickCount(); }
 
 static unsigned __stdcall Watchdog(void *) {
 	for (int reports = 0; reports < 3;) {
+#if defined(JET2_XBOX360_TARGET)
+        if(s_rendererWorkersStop.load())break;
+#endif
 		Sleep(1000);
+#if defined(JET2_XBOX360_TARGET)
+        if(s_rendererWorkersStop.load())break;
+#endif
 		if (GetTickCount() - s_lastPresent > 8000) {
 			HostLog("no frame for 8 seconds:");
 			HostDumpThread(s_gameThread);
@@ -967,6 +1009,35 @@ static unsigned __stdcall Watchdog(void *) {
 	}
 	return 0;
 }
+
+#if defined(JET2_XBOX360_TARGET)
+// Chiusura cooperativa prima di rilasciare shader/device. CloseHandle fa il
+// join pthread reale attraverso KernelDrainEndedThreads; un timeout mantiene
+// l'handle e tutte le risorse che il worker potrebbe ancora usare.
+extern "C" bool HostShutdownRendererWorkers(){
+    if(!s_vblankThreadHandle&&!s_watchdogThreadHandle&&!s_gameThread)return true;
+    s_vblankCallback.store(nullptr);
+    s_rendererWorkersStop.store(true);
+    bool ok=SetEvent(FrontEvent())!=FALSE;
+    auto stop=[&](HANDLE& handle,const char* name){
+        if(!handle)return;
+        if(WaitForSingleObject(handle,3000)!=WAIT_OBJECT_0){
+            HostLog("renderer worker %s did not stop",name);ok=false;return;
+        }
+        DWORD code=0;
+        if(!GetExitCodeThread(handle,&code)||code!=0){HostLog("renderer worker %s exit error %u",name,(unsigned)code);ok=false;}
+        if(!CloseHandle(handle)){HostLog("renderer worker %s handle close failed",name);ok=false;return;}
+        handle=nullptr;
+    };
+    stop(s_vblankThreadHandle,"vblank");
+    stop(s_watchdogThreadHandle,"watchdog");
+    if(!s_watchdogThreadHandle&&s_gameThread){
+        if(CloseHandle(s_gameThread))s_gameThread=nullptr;
+        else ok=false;
+    }
+    return ok;
+}
+#endif
 
 // Fullscreen is a borderless window and never changes the display mode. The swap chain has the monitor's proportions
 // with the picture centred at the chosen resolution, and Windows scales it up (DXGI_SCALING_STRETCH).
@@ -2085,10 +2156,23 @@ static void InitDevice() {
 	UpdateHdr();
 	HostLog("anti-aliasing %dx MSAA, render scale %d%%, vsync %d", g_options.msaa, g_options.renderScale, g_options.vsync);
 	s_device = true;
+#if defined(JET2_XBOX360_TARGET)
+    s_rendererWorkersStop.store(false);
+    if(!DuplicateHandle(GetCurrentProcess(),GetCurrentThread(),GetCurrentProcess(),&s_gameThread,0,FALSE,DUPLICATE_SAME_ACCESS))
+        HostFatal("renderer watchdog thread reference unavailable");
+    s_lastPresent=GetTickCount();
+    s_vblankThreadHandle=(HANDLE)_beginthreadex(nullptr,0,VBlankThread,nullptr,0,nullptr);
+    s_watchdogThreadHandle=(HANDLE)_beginthreadex(nullptr,0,Watchdog,nullptr,0,nullptr);
+    if(!s_vblankThreadHandle||!s_watchdogThreadHandle){
+        HostShutdownRendererWorkers();
+        HostFatal("renderer worker creation failed");
+    }
+#else
 	_beginthreadex(nullptr, 0, VBlankThread, nullptr, 0, nullptr);
 	DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &s_gameThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
 	s_lastPresent = GetTickCount();
 	_beginthreadex(nullptr, 0, Watchdog, nullptr, 0, nullptr);
+#endif
 }
 
 static void UpdateBackBufferSize() {

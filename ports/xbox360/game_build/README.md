@@ -397,3 +397,26 @@ e il link gioco lo richiede (niente salvataggio non convertito).
 Il gate non altera sdData per finalità di nuove opzioni: è solo
 la migrazione della rappresentazione originale. Il modulo save
 va verificato insieme al checkpoint merge prima dell'avvio.
+
+## Batch menu e missione
+
+Audit 80 TU aggiuntive mai incluse nei batch precedenti,
+esclusi fold_/unwind_ x86: 66 oggetti compilati, 14 bloccati
+(principalmente cast puntatori LP64 e alcuni tipi/API host).
+38 originali ammesse (menu missione, system/save, tutorial/versus,
+HUD scene, batch/cloth e mission geometry/modelli); gli overlay PC del
+menu avanzato/online restano fuori. Questo non abilita nuove opzioni:
+la selezione mira soltanto al gioco originale.
+
+Il core ora contiene 89 unità originali, più le 5 vere MUSASHI math.
+Sul checkpoint e8dd9d64 preparato con BE+renderer, 94/94 oggetti G++
+compilati, archivio con GUID, link ed esecuzione host dei cinque marker
+PASS. La lista positiva evita unità filler. Audit ripetibile
+`--menu-batch` e report menu80_host_report.json.
+
+Il modulo save CPU 5105c260 è stato provato sullo stesso snapshot
+integrato: hook native32_save + SaveData overlay/codec applicati,
+manifest native_save=true e test_inventory BE+renderer PASS.
+CModel.cpp e SaveData.cpp staged hanno prodotto oggetti host.
+La guardia target PPC del codec e il vero servizio storage restano
+da verificare sul runner, nessun asset/ISO richiesto.

@@ -21,3 +21,10 @@ static inline uint64_t __rdtsc(){
     return uint64_t(t.tv_sec)*1000000000+uint64_t(t.tv_nsec);
 }
 #endif
+
+// Ruota i 32 bit come _rotl del guest (usata in ShadowVolumes::WriteEdge).
+// Shift negativo/grande ridotto modulo 32; nessuno shift per 32.
+static inline uint32_t _rotl(uint32_t value,int count){
+    const unsigned n=static_cast<unsigned>(count)&31;
+    return n ? (value<<n)|(value>>(32-n)) : value;
+}

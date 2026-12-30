@@ -203,7 +203,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/jet2-build-errors"
           (
             set -e
-            cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_360_game_core_test jet2_game_bootstrap
+            mkdir -p "$RUNNER_TEMP/jet2-resource-telemetry"
+            python3 -B ports/xbox360/tools/resource_sampler.py --self-test
+            python3 -B ports/xbox360/tools/resource_sampler.py --interval 12 --workspace "$RUNNER_TEMP/jet2-game-core" --tsv "$RUNNER_TEMP/jet2-resource-telemetry/core.tsv" -- cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_360_game_core_test jet2_game_bootstrap
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/core-build.log"
       - name: Conserva XEX del core originale
         if: always() && steps.core-build.outcome == 'success'
@@ -710,7 +712,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/jet2-build-errors"
           (
             set -e
-            cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_game_native_data
+            mkdir -p "$RUNNER_TEMP/jet2-resource-telemetry"
+            python3 -B ports/xbox360/tools/resource_sampler.py --interval 12 --workspace "$RUNNER_TEMP/jet2-game-core" --tsv "$RUNNER_TEMP/jet2-resource-telemetry/native-data.tsv" -- cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_game_native_data
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/native-data.log"
       - name: Compila gruppo renderer e inventario import
         id: renderer-group
@@ -721,7 +724,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/jet2-build-errors"
           (
             set -e
-            cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_game_renderer_inventory
+            mkdir -p "$RUNNER_TEMP/jet2-resource-telemetry"
+            python3 -B ports/xbox360/tools/resource_sampler.py --interval 12 --workspace "$RUNNER_TEMP/jet2-game-core" --tsv "$RUNNER_TEMP/jet2-resource-telemetry/renderer-group.tsv" -- cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_game_renderer_inventory
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/renderer-group.log"
       - name: Conserva inventario renderer
         if: always() && steps.renderer-group.outcome == 'success'
@@ -992,7 +996,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/jet2-build-errors"
           (
             set -e
-            cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_game_audio
+            mkdir -p "$RUNNER_TEMP/jet2-resource-telemetry"
+            python3 -B ports/xbox360/tools/resource_sampler.py --interval 12 --workspace "$RUNNER_TEMP/jet2-game-core" --tsv "$RUNNER_TEMP/jet2-resource-telemetry/gameaudio.tsv" -- cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_game_audio
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/gameaudio-build.log"
       - name: Prepara compilatore shader host per fixture Device
         id: devicefixture-ready
@@ -1141,7 +1146,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/jet2-build-errors"
           (
             set -e
-            cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_360_game
+            mkdir -p "$RUNNER_TEMP/jet2-resource-telemetry"
+            python3 -B ports/xbox360/tools/resource_sampler.py --interval 12 --workspace "$RUNNER_TEMP/jet2-game-core" --tsv "$RUNNER_TEMP/jet2-resource-telemetry/main.tsv" -- cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_360_game
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/main-build.log"
       - name: Conserva candidato XEX del gioco
         if: always() && steps.main-build.outcome == 'success'
@@ -1475,6 +1481,14 @@ jobs:
         with:
           name: jet2-build-diagnostics
           path: ${{ runner.temp }}/jet2-build-diagnostics
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Conserva telemetria campionata (anche con build fallita)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jet2-resource-telemetry
+          path: ${{ runner.temp }}/jet2-resource-telemetry/*.tsv
           retention-days: 7
           if-no-files-found: warn
       - name: Misura solo le librerie statiche validate dal link

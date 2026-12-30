@@ -1,5 +1,6 @@
 #pragma once
 #include "Xbox360Disc.hpp"
+#include "Xbox360MissionResource.hpp"
 #include <map>
 #include <vector>
 #include <utility>
@@ -92,7 +93,7 @@ class MissionBinPlanner {
     }
     bool resources(){
         std::uint32_t at=0,n=0;
-        if(!list(0x34,0x20,6,at,n))return false;
+        if(!list(0x34,0x20,6,at,n)||n>mission_resource_limit)return false;
         words(at,n*0x20u);
         for(std::size_t i=0;i<n;++i){
             auto r=at+i*0x20;std::uint32_t type=0;

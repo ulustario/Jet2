@@ -2,7 +2,7 @@
 from native32_math import one
 
 def apply_core_fixups(rel, data):
-    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp","JSRF/Mission/CModel.cpp","JSRF/Actor/ThrownPickup.cpp","JSRF/Stage/CStageObjectSet.cpp"):
+    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp","JSRF/Mission/CModel.cpp","JSRF/Actor/ThrownPickup.cpp","JSRF/Stage/CStageObjectSet.cpp","JSRF/Player/PlayerHelpers.cpp"):
         return data
     text=data.decode("latin-1").replace("\r\n","\n")
     if rel == "JSRF/Core/GameHelpers.cpp":
@@ -11,6 +11,18 @@ def apply_core_fixups(rel, data):
         # della normale semantica C++ di operator new.
         text=one(text,"void * __cdecl operator new(unsigned int size) {\n\treturn malloc(size);\n}","// operator new fornito dal CRT nativo")
         text=one(text,"void __cdecl operator delete(void * ptr) {\n\tfree(ptr);\n}","// operator delete fornito dal CRT nativo")
+    elif rel == "JSRF/Player/PlayerHelpers.cpp":
+        # VC7 emetteva i simboli inline anche se definiti soltanto in questa
+        # unità. GCC non deve eliminarli: le dichiarazioni nel CPlayer.hpp
+        # sono esterne e le altre unità del gioco chiamano questi metodi.
+        for signature in (
+            "int CPlayer::Pitch(", "int CPlayer::Roll(",
+            "int CPlayer::Yaw(", "int CPlayer::Elevation(",
+            "BOOL CPlayer::IsInPlay()", "float CPlayer::StickMagnitude()",
+            "UINT CPlayer::StickAngle()", "UINT CPlayer::GetButtons()",
+            "int CPlayer::CountHolders()",
+        ):
+            text=one(text,"inline "+signature,signature)
     elif rel == "JSRF/Core/KeyframeAnimation.cpp":
         text=one(text,"void * __cdecl operator new(unsigned size);","#include <new>")
     elif rel == "JSRF/Actor/ThrownPickup.cpp":

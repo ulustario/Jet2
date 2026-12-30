@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 18:58 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 19:02 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -114,6 +114,11 @@ Ultima campagna [52806162208](https://github.com/ulustario/Jet2/actions/runs/528
 - [Cache compilatore](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18263522872) gate PowerPC reale: cold35 ms (2 miss), warm15 ms (2 hit equivalenti byte per byte ELF32BE), nuovo include prioritario25 ms (2 miss), flag25 ms (2 miss). Core cold295 miss; totale552 miss +58 hit preprocessed, circa9,5% intra-run, zero errori ccache, cache compressa29.691.346 byte (~28,3MiB) salvata. Cross-run caldo da misurare nel prossimo run; niente promessa di speedup da un solo confronto.
 - [Telemetria](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18264521308): core181,43s vs194,13s precedente (non prova causale, run cold), 4 CPU, peak RSS tree649,59 MiB vs PGID14,8, cgroup max4033,63 MiB, iowait ≤0,04%; main13,51s, native-data15,63s, renderer4,42s, gameaudio7,12s. RAM disk non giustificato.
 - [Fixture Stage visibility](https://github.com/ulustario/Jet2/commit/1c395dbb05d75c3692440b9f79fe1d28c13ac64d) su ramo separato: host ASan/UBSan decoder originale e oracolo reali, 9056 B Stage.bin con regioni cube±10/±5 e controlli malformed. Ora integrare vero CMissionManager setup3/CreateStage, FindRegion/UpdateVisibleRegions/IsVisible; niente CStage costruito artificialmente. Cattura offscreen distinta in preparazione perché startup ora confermato.
+
+## Campagna 29 — 30 dicembre, 19:02 CET
+- [Commit 88466e58](https://github.com/ulustario/Jet2/commit/88466e580631d9394d7da2a970022070feecc01a), [run 52808556069](https://github.com/ulustario/Jet2/actions/runs/52808556069) avviata una sola volta. 2 nuovi gate, baseline setup2 e 27 precedenti preservati. La cache compilatore resta identica alla campagna 28, misura cross-run in corso.
+- [Setup3/visibilità](https://github.com/ulustario/Jet2/commit/c0d4c5264bc78825edadb597b5da00fc8aa18c76): target separato con definizione JET2_SYNTHETIC_STAGE_VISIBILITY, vero ActionExec dopo setup2 e FileManager drain, CreateStage e globali originali, CStage tick movimento fondale ~0,005, FindRegion/UpdateVisibleRegions/IsVisible su fixture cube, shutdown/clear globals. Host parser originale ASan/UBSan PASS, sintassi effettiva entrambi i target, preprocessor baseline invariato. Il target guest richiede marker separati e exit0; nessun player/gameplay ancora.
+- [Offscreen capture](https://github.com/ulustario/Jet2/commit/68dbdf70aee1f153c02c8aa34dce0482c91db2b4): uscita composita BGRA vera in modalità esplicita, readback/PPM, 2 frame e guard band, oracolo host indipendente 48×32=1536 pixel (bande nere e centro verde), test positivo e negativo. Distinta dal display hardware/Present normale; target e PPM reale in attesa. Nessuna prova fisica.
 
 ## Errori aperti e prossima campagna
 - Boot/Init/missione fino a setupProgress2 e shutdown riusciti. Prossimi gate: vero setup3/CreateStage, visibilità reale con fixture, cattura frame offscreen verificabile e successivo warm cross-run ccache. Il gioco completo, missioni reali, titolo/frame gameplay e display fisico richiedono ancora collaudo con copia autorizzata locale.

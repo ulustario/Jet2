@@ -384,6 +384,13 @@ bool WideLoadStageModelSet(StageBin * stage, UINT modelSet, const void * data, s
 struct MapRecord;
 bool WideParseMapBin(MapRecord * map,const void * data,size_t size);
 bool WideParseMapDat(MapRecord * map,const void * data,size_t size);
+struct ProgressFile;
+bool WideBuildProgress(ProgressFile * progress,const void * data,size_t size);
+bool WideLoadFontTextures(const void * data,size_t size,DWORD * dst);
+bool WideLoadLogoTextures(const void * data,size_t size,DWORD * dst);
+struct SprNormFiles;
+bool WideParseSprNormBin(SprNormFiles * sprites,const void * data,size_t size);
+bool WideParseSprNormDat(SprNormFiles * sprites,const void * data,size_t size);
 #endif
 struct StageBuilt {
 	struct Collisions *     collisions;

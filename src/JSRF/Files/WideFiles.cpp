@@ -8,6 +8,7 @@
 #include "Xbox360StageBin.hpp"
 #include "Xbox360StageExtras.hpp"
 #include "Xbox360Map.hpp"
+#include "Xbox360BootResources.hpp"
 #include <memory>
 #endif
 #include <string.h>
@@ -983,6 +984,130 @@ bool WideParseMapDat(MapRecord * map,const void * data,size_t size) {
 	for(size_t i=0;i<models.size();++i)modelTable.get()[i]=models[i].release();
 	map->textures=textureTable.release();map->textureCount=textures.size();
 	map->models=modelTable.release();map->modelCount=meshes.size();
+	refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideBuildProgress(ProgressFile * progress,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!progress||progress->motion||progress->models[0]||progress->models[1]||progress->models[2])return false;
+	ProgressPlan plan{};
+	if(!progress_plan(data,size,plan))return false;
+	std::unique_ptr<ModelNodes> built[3];
+	std::unique_ptr<CModel> models[3];
+	OwnedMotion motion(WideLoadMotionCopy(plan.motion.data,plan.motion.size));
+	if(!motion)return false;
+	for(unsigned i=0;i<3;++i)if(plan.models[i].data){
+		built[i].reset(new ModelNodes(plan.models[i].data,plan.models[i].size));
+		if(!built[i]||!built[i]->nodes)return false;
+	}
+	for(unsigned i=0;i<3;++i)if(built[i]){
+		models[i].reset(new CModel);
+		auto m=models[i].get();if(!m)return false;
+		m->flags|=0x40;
+		m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+		m->flags&=~1;m->flags&=~8;
+	}
+	for(unsigned i=0;i<3;++i)progress->models[i]=models[i].release();
+	progress->motion=motion.release(); // originale freeProgress libera la copia
+	return true;
+}
+namespace {
+template<size_t N>
+bool WideBootTextures(const void * data,size_t size,DWORD * dst,bool allowEmpty) {
+	using namespace jet2::xbox360::disc;
+	if(!dst)return false;
+	MapSpan records[N]{};
+	if(!boot_texture_plan(data,size,allowEmpty,records))return false;
+	TextureRefs refs;refs.keys.reserve(N);
+	DWORD keys[N]{};
+	for(size_t i=0;i<N;++i){
+		if(records[i].data){
+			if(!refs.acquire(records[i].data,records[i].size,keys[i]))return false;
+		}else keys[i]=0xFFFFFFFF;
+	}
+	memcpy(dst,keys,sizeof(keys));refs.committed=true;return true;
+}
+struct ReleaseEntryList { void operator()(CBufferEntryList * p)const{if(p)p->Release();} };
+}
+bool WideLoadFontTextures(const void * data,size_t size,DWORD * dst) {
+	return WideBootTextures<6>(data,size,dst,false);
+}
+bool WideLoadLogoTextures(const void * data,size_t size,DWORD * dst) {
+	return WideBootTextures<2>(data,size,dst,true);
+}
+
+bool WideParseSprNormBin(SprNormFiles * sprites,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!sprites||sprites->file||sprites->partTextures||sprites->motions)return false;
+	MapPlan plan;
+	if(!map_plan(data,size,true,plan,false))return false;
+	auto &keyRec=plan.groups[0].entries;auto &motionRec=plan.groups[1].entries;
+	std::vector<OwnedKeys> keys(keyRec.size());
+	std::vector<OwnedMotion> motions(motionRec.size());
+	for(size_t i=0;i<keys.size();++i)if(keyRec[i].data){
+		keys[i].reset(copy_player_part_keys(keyRec[i].data,keyRec[i].size));if(!keys[i])return false;
+	}
+	for(size_t i=0;i<motions.size();++i)if(motionRec[i].data){
+		motions[i].reset(WideLoadMotionCopy(motionRec[i].data,motionRec[i].size));if(!motions[i])return false;
+	}
+	std::unique_ptr<UINT*,RawDelete> kt(static_cast<UINT**>(operator new(keys.size()*sizeof(UINT*))));
+	std::unique_ptr<Motion*,RawDelete> mt(static_cast<Motion**>(operator new(motions.size()*sizeof(Motion*))));
+	if((keys.size()&&!kt)||(motions.size()&&!mt))return false;
+	for(size_t i=0;i<keys.size();++i){
+		auto p=keys[i].release();kt.get()[i]=p;if(p)WideOwn(keyRec[i].data,p);
+	}
+	for(size_t i=0;i<motions.size();++i){
+		auto p=motions[i].release();mt.get()[i]=p;if(p)WideOwn(motionRec[i].data,p);
+	}
+	sprites->partTextures=kt.release();sprites->partTexturesCount=keys.size();
+	sprites->motions=mt.release();sprites->motionCount=motions.size();return true;
+}
+bool WideParseSprNormDat(SprNormFiles * sprites,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!sprites||!sprites->file||sprites->textures||sprites->models||sprites->entryList)return false;
+	MapPlan plan;
+	if(!map_plan(data,size,false,plan))return false;
+	auto &textures=plan.groups[0].entries;auto &meshes=plan.groups[1].entries;
+	TextureRefs refs;refs.keys.reserve(textures.size());
+	std::unique_ptr<CBufferEntryList,ReleaseEntryList> entry;
+	std::vector<std::unique_ptr<ModelNodes>> built(meshes.size());
+	std::vector<std::unique_ptr<CModel>> models(meshes.size());
+	std::uint64_t total=0;
+	for(size_t i=0;i<meshes.size();++i)if(meshes[i].data){
+		if(i>=sprites->partTexturesCount||!sprites->partTextures||
+			(sprnorm_model_texture1(i)&&(textures.size()<2||!textures[1].data)))return false;
+		std::uint32_t count=0;if(!View(meshes[i].data,meshes[i].size).le32(4,count))return false;
+		total+=count;if(total>262144)return false;
+		built[i].reset(new ModelNodes(meshes[i].data,meshes[i].size));
+		if(!built[i]||!built[i]->nodes)return false;
+	}
+	std::unique_ptr<DWORD,RawDelete> tt(static_cast<DWORD*>(operator new(textures.size()*sizeof(DWORD))));
+	std::unique_ptr<CModel*,RawDelete> mt(static_cast<CModel**>(operator new(meshes.size()*sizeof(CModel*))));
+	if((textures.size()&&!tt)||(meshes.size()&&!mt))return false;
+	for(size_t i=0;i<textures.size();++i){
+		DWORD key=0;if(textures[i].data&&!refs.acquire(textures[i].data,textures[i].size,key))return false;
+		tt.get()[i]=key;
+	}
+	CBufferEntryList * list=NULL;
+	if(g_drawFactory->CreateEntryList(static_cast<UINT>(total),0,&list)<0||!list){if(list)list->Release();return false;}
+	entry.reset(list);
+	// Mantiene shared list e le quattro liste di indici del parser originale.
+	for(size_t i=0;i<meshes.size();++i)if(built[i]){
+		models[i].reset(new CModel);auto m=models[i].get();if(!m)return false;
+		if(sprnorm_model_flat(i))m->flags|=0x40;
+		if(sprnorm_model_skin(i)){m->flags|=2;m->shaderIndex=3;}
+		m->CreateShared(g_pMGameGLInterface,list,built[i]->nodes);
+		m->partTextures=sprites->partTextures[i];
+		if(sprnorm_model_texture1(i)){m->stage1Key=tt.get()[1];m->drawMode=2;}
+		if(sprnorm_model_mode5(i))m->drawMode=5;
+		m->flags&=~8;m->flags&=~1;
+	}
+	for(size_t i=0;i<models.size();++i)mt.get()[i]=models[i].release();
+	sprites->textures=tt.release();sprites->textureCount=textures.size();
+	sprites->models=mt.release();sprites->modelCount=meshes.size();
+	sprites->entryList=reinterpret_cast<decltype(sprites->entryList)>(entry.release());
 	refs.committed=true;return true;
 }
 #endif

@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Crea bundle V4X reale e catalogo lookup dal report dell'audit.
+Richiede audit_listed_shaders.py --keep-compiled e xost host pinned.
+"""
+import argparse
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import zlib
+from audit_listed_shaders import export_sources,run
+from compile_hlsl_xenos import reflect, ShaderError
+
+HERE=Path(__file__).resolve().parent
+def sha(data):return hashlib.sha256(data).hexdigest()
+def fnv(data):
+    h=0xcbf29ce484222325
+    for byte in data:h=((h^byte)*0x100000001b3)&0xffffffffffffffff
+    return h
+
+def material_metadata(bindings,pairing):
+    uniforms=0;textures=0;samplers=[255]*4
+    for binding,kind in bindings.items():
+        b=int(binding)
+        if kind=="uniform":
+            if b not in (0,1):raise ShaderError("ubo non supportato")
+            uniforms|=1<<b
+        elif kind=="combined":
+            pair=[p for p in pairing if p["binding"]==b]
+            if len(pair)!=1 or pair[0]["texture"]!=b-2 or not 2<=b<=5 or not 0<=pair[0]["sampler"]<4:
+                raise ShaderError("combined pairing non corrispondente")
+            textures|=1<<(b-2);samplers[b-2]=pair[0]["sampler"]
+        else:raise ShaderError("descriptor ignoto")
+    return uniforms,textures,samplers
+
+def write_lookup(out,entries):
+    lines=['// Generato da pack_shader_catalog.py, non modificare.',
+           '#include "xenos_shader_lookup.h"','#include "jet2_shader_bundle.h"',
+           'const XenosShaderEntry jet2_shader_entries[] = {']
+    for e in sorted(entries,key=lambda r:(r["stage"],r["source_hash"],r["source_crc32"],r["source_bytes"])):
+        samplers=", ".join(str(s) for s in e["samplers"])
+        name=e["symbol"]
+        lines.append(f'  {{ UINT64_C(0x{e["source_hash"]:016x}), UINT32_C(0x{e["source_crc32"]:08x}),'
+                     f' {e["source_bytes"]}, {e["stage"]}, {e["uniform_mask"]}, {e["texture_mask"]},'
+                     f' {{ {samplers} }}, {name}_spirv, {name.upper()}_SPIRV_BYTES }},')
+    lines+=['};','const size_t jet2_shader_entry_count = sizeof(jet2_shader_entries)/sizeof(jet2_shader_entries[0]);']
+    (out/"jet2_shader_lookup.c").write_text("\n".join(lines)+"\n")
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--repo",type=Path,required=True)
+    parser.add_argument("--audit",type=Path,required=True,help="cartella shader_audit.json + compiled/")
+    parser.add_argument("--v4x",type=Path,required=True)
+    parser.add_argument("--xost",type=Path,required=True)
+    parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--cxx",default="c++")
+    parser.add_argument("--limit",type=int,default=0,help="solo smoke, per stage")
+    args=parser.parse_args()
+    args.out.mkdir(parents=True,exist_ok=True)
+    spec=importlib.util.spec_from_file_location("v4x_build_shaders",args.v4x/"tools/build_shaders.py")
+    v4x=importlib.util.module_from_spec(spec);spec.loader.exec_module(v4x)
+    report=json.loads((args.audit/"shader_audit.json").read_text())
+    entries=[];shaders=[];sources=[];dedup={};keys={};failures=[];counts={"vs":0,"ps":0};samples={}
+    with tempfile.TemporaryDirectory(prefix="xenos-pack-") as temp:
+        tmp=Path(temp);srcdir=tmp/"sources"
+        generated={(r["stage"],r["index"]):r for r in export_sources(args.repo.resolve(),args.cxx,tmp,srcdir)}
+        for row in report["shaders"]:
+            if row["status"]!="xenos-pass":continue
+            stage,index=row["stage"],row["index"]
+            if args.limit and counts[stage]>=args.limit:continue
+            try:
+                entry=generated[stage,index]
+                source=(srcdir/entry["file"]).read_bytes()
+                info=row["spirv"]
+                if sha(source)!=info["source_sha256"]:
+                    raise ShaderError("source hash: audit non corrisponde al generatore")
+                spv=(args.audit/"compiled"/f"{stage}_{index}.spv").read_bytes()
+                if sha(spv)!=info["spirv_sha256"]:
+                    raise ShaderError("SPIR-V hash: audit non corrisponde")
+                _,reflected=reflect(spv,stage,info["pairing"])
+                if reflected!={int(k):v for k,v in info["bindings"].items()}:
+                    raise ShaderError("reflection non corrisponde")
+                u,t,s=material_metadata(reflected,info["pairing"])
+                source_key=(0 if stage=="vs" else 1,fnv(source),zlib.crc32(source),len(source))
+                if source_key in keys:
+                    if keys[source_key]!=sha(source):raise ShaderError("collisione source")
+                    continue
+                symbol=dedup.get(spv)
+                if symbol is None:
+                    symbol=f"jet2_{stage}_{index}"
+                    # Usiamo il writer ufficiale del layer perché il container
+                    # senza metadata (literals/resources) non basta.
+                    container,literals,resources,clip=v4x.lower(args.xost.resolve(),spv,Path(symbol),True,False)
+                    shaders.append({"name":symbol,"spirv":spv,"hash":v4x.fnv1a_64(spv),
+                        "container":container,"literals":literals,"resources":resources,"clip_planes":clip,"instanced":False})
+                    dedup[spv]=symbol
+                    sources.append(Path(entry["file"]))
+                keys[source_key]=sha(source)
+                entries.append({"stage":source_key[0],"index":index,"source_hash":source_key[1],
+                    "source_crc32":source_key[2],"source_bytes":source_key[3],"source_sha256":sha(source),
+                    "spirv_sha256":sha(spv),"symbol":symbol,"uniform_mask":u,"texture_mask":t,"samplers":s})
+                counts[stage]+=1
+                samples.setdefault(stage,source)
+            except (ShaderError,OSError,KeyError,SystemExit) as exc:
+                failures.append({"stage":stage,"index":index,"error":str(exc)})
+    if not entries:raise ShaderError("catalogo vuoto: audit con --keep-compiled?")
+    v4x.write_outputs(args.out/"jet2_shader_bundle",shaders,sources,"v4x_shader_bundle")
+    write_lookup(args.out,entries)
+    sample_lines=["// Generato; due HLSL reali per verificare lookup e identity."]
+    for stage in ("vs","ps"):
+        if stage not in samples:raise ShaderError("sample stage mancante")
+        data=samples[stage]
+        # array char, evita interpretazione escape e terminatori impliciti
+        sample_lines.append(f"static const char sample_{stage}[] = {{")
+        for i in range(0,len(data),16):sample_lines.append("  "+", ".join(str(x) for x in data[i:i+16])+",")
+        sample_lines.append("};")
+    (args.out/"jet2_shader_pack_sample.h").write_text("\n".join(sample_lines)+"\n")
+    manifest={"summary":{"entries":len(entries),"unique_spirv":len(shaders),"stages":counts,"failures":len(failures)},
+              "audit_sha256":sha((args.audit/"shader_audit.json").read_bytes()),
+              "tools":report["tools"],
+              "pins":{"v4x":run(["git","-C",args.v4x,"rev-parse","HEAD"]).strip(),
+                      "xsdk":run(["git","-C",args.xost.parent,"rev-parse","HEAD"]).strip()},
+              "files":{f:sha((args.out/f).read_bytes()) for f in ["jet2_shader_bundle.c","jet2_shader_bundle.h","jet2_shader_lookup.c","jet2_shader_pack_sample.h"]},
+              "entries":entries,"failures":failures}
+    (args.out/"jet2_shader_pack_manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+    print(json.dumps(manifest["summary"],indent=2))
+    return int(bool(failures))
+if __name__=="__main__":
+    raise SystemExit(main())

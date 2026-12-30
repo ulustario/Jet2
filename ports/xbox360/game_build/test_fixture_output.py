@@ -20,6 +20,9 @@ if (root/"generate_boot_character_script.py").exists():
 if (root/"generate_boot_stage_frame.py").exists():
     scripts.append("generate_boot_stage_frame.py")
 
+if (root/"generate_boot_stage_floor.py").exists():
+    scripts.append("generate_boot_stage_floor.py")
+
 def run(script, destination):
     return subprocess.run([sys.executable,"-B",str(root/script),"--out",str(destination)],
                           capture_output=True,text=True,check=False)

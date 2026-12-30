@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 17:01 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 17:14 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,7 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-Ultima campagna [52780564019](https://github.com/ulustario/Jet2/actions/runs/52780564019), [commit 2bb862fb](https://github.com/ulustario/Jet2/commit/2bb862fbe4b38306cad0ead473452b006749f4a9): audit shader e preparazione sorgenti riusciti, 24 job Xenia indipendenti riusciti; il job builder è rosso per tre errori C++ puntuali nei loader e nell'audio. **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a compilazione riuscita. Il ramo principale resta invariato.
+Ultima campagna [52786627024](https://github.com/ulustario/Jet2/actions/runs/52786627024), [commit d7090948](https://github.com/ulustario/Jet2/commit/d7090948cfb0ff8e6ead0bcfa8c1720edaaa53d7): audit shader riuscito; 18 job Xenia indipendenti riusciti. La compilazione effettiva dei loader nativi, del core, dell'inventario renderer e del codec ADX è riuscita; resta il blocco all'archivio audio/input (step 112). **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a compilazione riuscita. Il ramo principale resta invariato.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -53,8 +53,12 @@ Ultima campagna [52780564019](https://github.com/ulustario/Jet2/actions/runs/527
 - [Servizi nativi](https://github.com/ulustario/Jet2/actions/runs/52784609547/artifacts/18255301998) **14 PASS, guest exit0**; descriptor peak32, 12 cicli esaurimento/recupero, 32 thread con handle duplicati e bilanciamento finale esatto. [Arresto mixer](https://github.com/ulustario/Jet2/actions/runs/52784609547/artifacts/18255237904) queued7 stopped8 after8 joined1 again1 final1, PASS guest exit0.
 - [Replay stock](https://github.com/ulustario/Jet2/actions/runs/52784609547/job/163387451613) quattro hash esatti host/guest `955190ea1e17f173 accb88f3be853413 4b39f9d39f2983f3 33ad94bf4596ea75`, guest exit0; [vertex bridge](https://github.com/ulustario/Jet2/actions/runs/52784609547/job/163387447966) cache vertex hits2/misses3 index hits1/misses3 bytes348, PASS e exit0. La fixture usa confini sintetici e funzioni originali selezionate: non è gameplay completo né FPS hardware.
 
+## Campagna 21 — 30 dicembre, 17:12 CET
+- [Run 52786627024](https://github.com/ulustario/Jet2/actions/runs/52786627024): core, loader nativi effettivi (step 80), renderer (81), CRI/ADX (110) compilati; solo archivio audio/input (112) fallito. 18 job Xenia eseguiti e riusciti. Le prove grafiche non selezionate in questa campagna restano distinte da quelle riuscite nelle campagne precedenti.
+- [Diagnostica compatta](https://github.com/ulustario/Jet2/actions/runs/52786627024/artifacts/18257120499); collegamento finale hardware non ancora tentato in questo run. Correzione del blocco audio effettivo in corso.
+
 ## Errori aperti e prossima campagna
-- Completare correzioni dei tre errori, verificare staging, integrare marker pressione file, replay originale e durata dei thread audio; rilanciare una singola build con diagnostiche compatte. Test host e guest distinti.
+- Isolare e correggere l'errore effettivo rimasto nell'archivio audio/input della campagna 21, verificare staging e rilanciare una singola build con diagnostiche compatte. Test host e guest distinti.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area

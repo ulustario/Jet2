@@ -21,6 +21,8 @@ struct XenosReuseStats {
     std::uint64_t sampler_hits=0,sampler_misses=0,sampler_evictions=0;
     std::uint64_t uniform_allocations=0,uniform_retained_bytes=0;
     std::uint32_t pipeline_entries=0,sampler_entries=0;
+    std::uint64_t geometry_hits=0,geometry_misses=0,geometry_evictions=0,geometry_retained_bytes=0;
+    std::uint32_t geometry_entries=0;
 };
 bool XenosReadReuseStats(Device*,XenosReuseStats&);
 }

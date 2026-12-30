@@ -2,6 +2,7 @@
 #include "../../../host/xbox360/gpu_xenos.hpp"
 #include "jet2_shader_pack_sample.h"
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -63,6 +64,35 @@ int main() {
         static_cast<unsigned long long>(reuse.pipeline_hits),static_cast<unsigned long long>(reuse.pipeline_misses),
         static_cast<unsigned long long>(reuse.sampler_hits),static_cast<unsigned long long>(reuse.sampler_misses),
         static_cast<unsigned long long>(reuse.uniform_allocations),static_cast<unsigned long long>(reuse.uniform_retained_bytes));
+    // Dopo l'oracolo originale, verifica che il cache non dipenda
+    // dall'indirizzo sorgente e non riusi geometria mutata sullo stesso storage.
+    float dynamic_vertices[32];uint32_t dynamic_indices[6];
+    std::memcpy(dynamic_vertices,vertices,sizeof vertices);
+    std::memcpy(dynamic_indices,indices,sizeof indices);
+    draw.vertices=dynamic_vertices;draw.indices=dynamic_indices;draw.scissor={0,0,64,64};
+    auto verify=[&](unsigned mode) {
+        dev->ClearColour(target,cyan,nullptr,0);dev->Submit(draw);
+        if(!dev->Read(target,pixels,w,h)||w!=64||h!=64||pixels.size()!=64*64*4){++errors;return;}
+        for(unsigned y=0;y<64;++y)for(unsigned x=0;x<64;++x) {
+            const bool inside=mode==0||(mode==1&&x<32);
+            const int expected[4]{inside?32:255,inside?128:255,inside?200:0,255};
+            const auto* p=pixels.data()+(y*64+x)*4;
+            for(unsigned c=0;c<4;++c)if(std::abs(int(p[c])-expected[c])>1){++errors;break;}
+        }
+    };
+    verify(0); // stesso contenuto, differente indirizzo: cache hit.
+    dynamic_vertices[8]=dynamic_vertices[16]=0;
+    verify(1); // stesso indirizzo, vertici cambiati: cache miss.
+    std::memcpy(dynamic_vertices,vertices,sizeof vertices);
+    std::memset(dynamic_indices,0,sizeof dynamic_indices);
+    verify(2); // stessi vertici, indici degeneri: cache miss.
+    std::memcpy(dynamic_indices,indices,sizeof indices);
+    verify(0); // contenuto precedente ancora valido: cache hit.
+    if(!gpu::XenosReadReuseStats(dev,reuse)||reuse.geometry_hits!=2||reuse.geometry_misses!=3||
+       reuse.geometry_entries!=3||reuse.geometry_evictions||reuse.geometry_retained_bytes>(24u<<20))++errors;
+    std::printf("XENON GEOMETRY CACHE: checked=16384 hits=%llu misses=%llu bytes=%llu entries=%u errors=%u\n",
+        static_cast<unsigned long long>(reuse.geometry_hits),static_cast<unsigned long long>(reuse.geometry_misses),
+        static_cast<unsigned long long>(reuse.geometry_retained_bytes),reuse.geometry_entries,errors);
     const auto counts=v4x_shader_counts();
     if(counts.compiled||counts.read)++errors;
     dev->Release(geometry);dev->Release(texture);dev->Release(target);delete dev;

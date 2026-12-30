@@ -5,6 +5,7 @@
 #include "../../ports/xbox360/gpu/xenos_draw_backend.hpp"
 
 #include "../../ports/xbox360/gpu/xenos_expand_indices.hpp"
+#include "../../ports/xbox360/gpu/xenos_geometry_cache.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -25,7 +26,7 @@ namespace x=jet2::xbox360::graphics;
 namespace {
 struct Buffer {
     VkBuffer handle=VK_NULL_HANDLE; VkDeviceMemory memory=VK_NULL_HANDLE;
-    VkDeviceSize bytes=0;
+    VkDeviceSize bytes=0,allocation_bytes=0;
     void destroy(VkDevice d) {
         if(handle)vkDestroyBuffer(d,handle,nullptr);
         if(memory)vkFreeMemory(d,memory,nullptr);
@@ -133,6 +134,7 @@ class XenosDevice final : public Device {
     std::array<PipelineEntry,128> pipelines{};
     std::array<SamplerEntry,64> sampler_cache{};
     Buffer uniform_scratch[2]{};
+    x::GeometryCache<Geometry> geometry_cache{24u<<20,2u<<20};
     std::uint64_t cache_tick=0;XenosReuseStats reuse{};
     std::atomic_flag shaderLock=ATOMIC_FLAG_INIT;
     // Resource operations are synchronous. No resources are freed before
@@ -174,7 +176,7 @@ class XenosDevice final : public Device {
         VkMemoryRequirements requirements{};vkGetBufferMemoryRequirements(v.handle,out.handle,&requirements);
         if(!allocate(requirements,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT|((usage&VK_BUFFER_USAGE_TRANSFER_DST_BIT)?VK_MEMORY_PROPERTY_HOST_CACHED_BIT:0),out.memory)||
            vkBindBufferMemory(v.handle,out.handle,out.memory,0)!=VK_SUCCESS){out.destroy(v.handle);return false;}
-        out.bytes=bytes;
+        out.bytes=bytes;out.allocation_bytes=requirements.size;
         if(source&&!write_buffer(out,source,bytes)){out.destroy(v.handle);return false;}
         return true;
     }
@@ -387,6 +389,7 @@ public:
         return true;
     }
     ~XenosDevice() override {
+        geometry_cache.clear([this](Geometry* g){Release(g);});
         for(auto& e:pipelines)e.destroy(v.handle);
         for(auto& e:sampler_cache)e.destroy(v.handle);
         for(auto& b:uniform_scratch)b.destroy(v.handle);
@@ -615,7 +618,14 @@ public:
         if(!x::draw_viewport(r,r.colour->desc.width,r.colour->desc.height,view))return false;
         if(!view.scissor.extent.width||!view.scissor.extent.height||(!r.geometry&&!r.indexCount))return true;
         Geometry* temporary=nullptr;const Geometry* g=r.geometry;
-        if(!g) {temporary=CreateGeometry(r.vertices,r.stride,r.vertexCount,r.indices,r.indexCount);g=temporary;}
+        x::GeometryIdentity identity{};
+        if(!g) {
+            std::size_t vb=0,ib=0;
+            if(!checked_size(r.vertexCount,r.stride,vb)||!checked_size(r.indexCount,sizeof(uint32_t),ib))return false;
+            identity={r.vertices,vb,r.indices,ib,r.stride};
+            g=geometry_cache.find(identity);
+            if(!g){temporary=CreateGeometry(r.vertices,r.stride,r.vertexCount,r.indices,r.indexCount);g=temporary;}
+        }
         if(!g)return false;
         if(g->native.expanded&&(!r.vertexShader->cached.entry||reads_vertex_index(*r.vertexShader->cached.entry))) {
             Release(temporary);return false;
@@ -655,7 +665,18 @@ public:
             const bool submitted=end();ok=ok&&submitted;
         }
         if(ok){r.colour->initialized=true;if(r.depth)r.depth->initialized=true;}
-        target.destroy(v.handle);Release(temporary);
+        target.destroy(v.handle);
+        // Il submit attende la queue: una geometria posseduta dalla cache
+        // non è più in-flight quando viene ammessa/evictata. La cache non usa
+        // indirizzi del gioco né presume che il buffer sorgente sia immutabile.
+        if(ok&&temporary) {
+            // Accounting conservativo: riserva un'unità WC di 64 KiB per
+            // allocazione, anche quando il layer condivide pagine piccole.
+            auto rounded=[](VkDeviceSize n){return (n+65535u)&~VkDeviceSize(65535u);};
+            const auto allocated=rounded(temporary->vertices.allocation_bytes)+rounded(temporary->indices.allocation_bytes);
+            if(geometry_cache.retain(identity,temporary,allocated,[this](Geometry* old){Release(old);}))temporary=nullptr;
+        }
+        Release(temporary);
         return ok;
     }
     void Submit(const Draw& r) override {if(!submit(r))fail("Submit unsupported or failed");}
@@ -665,6 +686,9 @@ public:
         for(const auto& e:pipelines)if(e.pipe.handle)++out.pipeline_entries;
         for(const auto& e:sampler_cache)if(e.handle)++out.sampler_entries;
         for(const auto& b:uniform_scratch)out.uniform_retained_bytes+=b.bytes;
+        out.geometry_hits=geometry_cache.hits;out.geometry_misses=geometry_cache.misses;
+        out.geometry_evictions=geometry_cache.evictions;out.geometry_entries=geometry_cache.count;
+        out.geometry_retained_bytes=geometry_cache.bytes;
         return true;
     }
     bool present_counters(XenosPresentCounters& out) {

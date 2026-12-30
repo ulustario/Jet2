@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 16:44 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 16:50 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -43,6 +43,10 @@ Ultima campagna [52780564019](https://github.com/ulustario/Jet2/actions/runs/527
 ### Campagna 19 (2bb862fb)
 - [Run 52780564019](https://github.com/ulustario/Jet2/actions/runs/52780564019) e [log diagnostici](https://github.com/ulustario/Jet2/actions/runs/52780564019/artifacts/18253317131). Staging e core confermati; test guest effettivi: 64 bit compare, MMath/MMATRIX/CollisionPlane, parser dichiarazioni vertici, vertex bridge, MeshLists con layout desktop originale, XGraphics texel. 24 job Xenia indipendenti verdi. [Cache geometrica](https://github.com/ulustario/Jet2/actions/runs/52780564019/artifacts/18252808951) 16384 pixel, 2 hit, 3 miss, 197064 byte, zero errori, exit0; scena busy 672 draw /164544 triangoli e hash stabile. I tempi WARP non rappresentano il frame rate dell'Xbox 360.
 - Errori compilazione puntuali: `PlayerFileLoaders.cpp:834,854` indice i fuori scope; `FileManager.cpp:227` FILE_BEGIN non dichiarato; `CStageSoundQueue.cpp:63` narrowing di -1 a UINT. Sono in correzione nei rami isolati. Nessun XEX completo verificato.
+
+### Campagna 20 (670db96f)
+- [Commit integrato](https://github.com/ulustario/Jet2/commit/670db96fa9cadc832ceb057c8931b624c26c544d) pubblicato sul ramo di sviluppo. Tre errori puntuali corretti: sentinel signed/unsigned, costanti FILE_* nell'ABI, contatori loop locali. Verifiche host: inventario/staging effettivi con submodule fissato e copertura **410/410**; YAML e diff validi. Compilazione PowerPC in attesa di verifica.
+- Include chiusura cooperativa mixer e capture con join prima del teardown (fallisce in modo esplicito senza liberare memoria in uso), replay deterministico stock con clock per ActionExec e separazione Present, cache decoded geometria esatta limitata a 8 MiB con oracolo multistream FVF, telemetria fisica opt-in. Nuovi marker da confermare: JET2_MIXER_SHUTDOWN_PROBE_PASS, JET2_NATIVE_STOCK_REPLAY PASS, JET2_NATIVE_STOCK_LOGIC_CLOCK PASS, XENON_FILE_PRESSURE PASS, NATIVE DECODE CACHE PASS. Tutti i test host/compile non sono equivalenti al guest target.
 
 ## Errori aperti e prossima campagna
 - Completare correzioni dei tre errori, verificare staging, integrare marker pressione file, replay originale e durata dei thread audio; rilanciare una singola build con diagnostiche compatte. Test host e guest distinti.

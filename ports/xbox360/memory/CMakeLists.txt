@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.25)
+project(jet2_xbox360_memory CXX)
+add_executable(jet2_360_memory_probe page_probe.cpp)
+set_target_properties(jet2_360_memory_probe PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_options(jet2_360_memory_probe PRIVATE -Wall -Wextra -Werror)
+xsdk_add_xex(jet2_360_memory_probe NAME "Jet2 360 memory probe")

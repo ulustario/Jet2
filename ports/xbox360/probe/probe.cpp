@@ -3,6 +3,10 @@
 #include <cstddef>
 #include "../../../src/JSRF/Files/Xbox360GrindPath.hpp"
 #include "xsdk/log.h"
+#include "../audio_input/native_io.hpp"
+#include "../gpu/xenos_bootstrap.hpp"
+int run_page_probe();
+static int platform_probe();
 static_assert(sizeof(void*) == 4, "Il target deve usare puntatori a 32 bit");
 static_assert(__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__, "Il target deve essere big endian");
 using namespace jet2::xbox360::disc;
@@ -63,5 +67,58 @@ int main() {
     ::operator delete(r);
     if (!valid) return fail("FAIL: truncated grind path");
     xsdk_log_write("JET2_DATA_PROBE PASS: scalar, motion, camera, texture, grind path, allocation");
+    return platform_probe();
+}
+static int platform_probe() {
+    // Verifica estesa: legge/scrive entrambe le rappresentazioni con valori runtime.
+    std::uint8_t raw[20]{};
+    volatile std::uint64_t source=UINT64_C(0x0123456789ABCDEF);
+    const auto value=source;
+    Writer w(raw,sizeof raw); View v(raw,sizeof raw);
+    std::uint64_t decoded=0;
+    if (!w.integer(1,Order::Big,value) || !w.integer(9,Order::Little,value) ||
+        raw[1]!=0x01 || raw[8]!=0xEF || raw[9]!=0xEF || raw[16]!=0x01 ||
+        !v.be64(1,decoded) || decoded!=value || !v.le64(9,decoded) || decoded!=value)
+        return fail("FAIL: endian toolkit 64-bit");
+    xsdk_log_write("PASS: toolkit endian BE/LE 64-bit runtime");
+    if (run_page_probe()!=0) return 1;
+    using namespace jet2::xbox360::io;
+    INPUT_GAMEPAD gamepad{};
+    gamepad.buttons=INPUT_GAMEPAD_A|INPUT_GAMEPAD_DPAD_UP;
+    gamepad.right_trigger=86; gamepad.thumb_ly=32767;
+    const auto state=to_pad(gamepad);
+    if (!state.connected || state.buttons!=(1<<pads::A|1<<pads::UP|1<<pads::RT) ||
+        state.ly!=32767 || read_pad(-1).connected || read_pad(4).connected)
+        return fail("FAIL: pad mapping");
+    SpeakerLayout stereo{},surround{};
+    if (!speaker_layout(XSDK_AUDIO_SPEAKERS_STEREO,stereo) || stereo.channels!=2 ||
+        !speaker_layout(XSDK_AUDIO_SPEAKERS_SURROUND,surround) || surround.channels!=6)
+        return fail("FAIL: speaker mapping");
+    xsdk_log_write("PASS: pad and speaker mapping (synthetic input)");
+    // Verifica sul layer reale linkato staticamente. Non apre la GPU né presenta un frame.
+    using namespace jet2::xbox360::graphics;
+    VkInstance instance=VK_NULL_HANDLE;
+    if (create_instance(vkGetInstanceProcAddr,true,instance)!=VK_SUCCESS || !instance)
+        return fail("FAIL: Vulkan 1.0 instance");
+    VkPhysicalDevice physical=VK_NULL_HANDLE;
+    if (physical_device(vkGetInstanceProcAddr,instance,physical)!=VK_SUCCESS) {
+        vkDestroyInstance(instance,nullptr); return fail("FAIL: Vulkan physical device");
+    }
+    VkPhysicalDeviceProperties props{};
+    vkGetPhysicalDeviceProperties(physical,&props);
+    VkPhysicalDeviceFeatures available{};
+    vkGetPhysicalDeviceFeatures(physical,&available);
+    std::uint32_t count=0;
+    vkGetPhysicalDeviceQueueFamilyProperties(physical,&count,nullptr);
+    VkQueueFamilyProperties queue{};
+    if (count==1) vkGetPhysicalDeviceQueueFamilyProperties(physical,&count,&queue);
+    bool valid=VK_API_VERSION_MAJOR(props.apiVersion)==1 && VK_API_VERSION_MINOR(props.apiVersion)==0 &&
+        available.samplerAnisotropy && count==1 && queue.queueCount==1 &&
+        (queue.queueFlags & VK_QUEUE_GRAPHICS_BIT) &&
+        !vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceFeatures2");
+    vkDestroyInstance(instance,nullptr);
+    if (!valid) return fail("FAIL: Vulkan 1.0 capabilities");
+    xsdk_log_write("PASS: real Vulkan4Xenon instance and device capabilities (no GPU rendering)");
+    xsdk_log_write("JET2_PLATFORM_PROBE PASS: endian, memory, pad, Vulkan 1.0");
     return 0;
 }

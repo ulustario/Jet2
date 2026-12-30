@@ -74,6 +74,7 @@ function(jet2_add_xenos_gpu_runtime target)
         # Compila WSI/compositore + ScaledCopy originali. Il caller sceglie
         # esplicitamente la factory fisica o offscreen nel suo main.
         target_compile_definitions("${target}" PRIVATE JET2_XENOS_DISPLAY)
+        target_sources("${target}" PRIVATE "${_repo}/ports/xbox360/gpu/xenos_present_native.c")
     endif()
     target_link_libraries("${target}" PRIVATE "${RUNTIME_V4X}")
     set_property(TARGET "${target}" PROPERTY JET2_XENOS_GPU_RUNTIME_ATTACHED TRUE)

@@ -160,6 +160,7 @@ if(XENOS_DXC AND XENOS_SPIRV_VAL AND XENOS_XOST_ROOT AND XENOS_GPU_DEVICE_WIN32_
         "../../../host/xbox360/gpu_xenos.cpp" "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}")
     set_target_properties(jet2_xenos_gpu_device_compose PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
     target_compile_definitions(jet2_xenos_gpu_device_compose PRIVATE JET2_XENOS_DISPLAY)
+    target_sources(jet2_xenos_gpu_device_compose PRIVATE xenos_present_native.c)
     target_compile_options(jet2_xenos_gpu_device_compose PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
     target_include_directories(jet2_xenos_gpu_device_compose PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${FIXTURE_PACK}"
         "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
@@ -181,6 +182,7 @@ if(XENOS_DXC AND XENOS_SPIRV_VAL AND XENOS_XOST_ROOT AND XENOS_GPU_DEVICE_WIN32_
             "../../../host/xbox360/gpu_xenos.cpp" "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}")
         set_target_properties(${TARGET_NAME} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
         target_compile_definitions(${TARGET_NAME} PRIVATE JET2_XENOS_DISPLAY)
+        target_sources(${TARGET_NAME} PRIVATE xenos_present_native.c)
         if(DISPLAY_PATH STREQUAL "expanded")
             target_compile_definitions(${TARGET_NAME} PRIVATE JET2_XENOS_DISPLAY_SMOKE_EXPANDED)
         endif()

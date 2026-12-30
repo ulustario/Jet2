@@ -55,6 +55,11 @@ constexpr std::uint32_t pixel(unsigned f,const std::uint8_t* p) {
     default:return 0xffff00ff;
     }
 }
+template<unsigned F>
+constexpr void convert_pixels(const std::uint8_t* src,std::uint8_t* dst,std::size_t width) {
+    constexpr unsigned size=pixel_bytes(F);
+    for(std::size_t x=0;x<width;++x)store_bgra(dst+x*4,pixel(F,size?src+x*size:nullptr));
+}
 constexpr bool convert(unsigned f,const std::uint8_t* src,std::size_t src_bytes,std::uint8_t* dst,std::size_t dst_bytes,std::size_t width) {
     const unsigned size=pixel_bytes(f);
     if(!dst||width>dst_bytes/4||(size&&(!src||width>src_bytes/size)))return false;
@@ -70,7 +75,28 @@ constexpr bool convert(unsigned f,const std::uint8_t* src,std::size_t src_bytes,
                     clamp((298*c-100*u-208*v+128)>>8),clamp((298*c+516*u+128)>>8)));
             }
         }
-    } else for(std::size_t x=0;x<width;++x)store_bgra(dst+x*4,pixel(f,size?src+x*size:nullptr));
+    } else {
+        // Dispatch una volta per riga: il compilatore specializza ogni
+        // ciclo, nessuno switch per texel nella release PC/PowerPC.
+        switch(f) {
+        case 0x00:case 0x13:convert_pixels<0x00>(src,dst,width);break;
+        case 0x01:case 0x1B:convert_pixels<0x01>(src,dst,width);break;
+        case 0x19:case 0x1F:convert_pixels<0x19>(src,dst,width);break;
+        case 0x02:case 0x10:convert_pixels<0x02>(src,dst,width);break;
+        case 0x03:case 0x1C:convert_pixels<0x03>(src,dst,width);break;
+        case 0x04:case 0x1D:convert_pixels<0x04>(src,dst,width);break;
+        case 0x05:case 0x11:convert_pixels<0x05>(src,dst,width);break;
+        case 0x06:case 0x12:convert_pixels<0x06>(src,dst,width);break;
+        case 0x07:case 0x1E:convert_pixels<0x07>(src,dst,width);break;
+        case 0x1A:case 0x20:convert_pixels<0x1A>(src,dst,width);break;
+        case 0x28:case 0x17:convert_pixels<0x28>(src,dst,width);break;
+        case 0x29:case 0x16:convert_pixels<0x29>(src,dst,width);break;
+        case 0x3A:case 0x3F:convert_pixels<0x3A>(src,dst,width);break;
+        case 0x3B:case 0x40:convert_pixels<0x3B>(src,dst,width);break;
+        case 0x3C:case 0x41:convert_pixels<0x3C>(src,dst,width);break;
+        default:convert_pixels<0xff>(nullptr,dst,width);break;
+        }
+    }
     return true;
 }
 inline bool convert_row(unsigned f,const std::uint8_t* src,std::size_t src_bytes,std::uint8_t* dst,std::size_t dst_bytes,std::size_t width) {

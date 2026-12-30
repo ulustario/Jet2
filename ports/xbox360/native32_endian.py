@@ -110,6 +110,13 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
         if text.count(old.encode())!=2: raise RuntimeError("Mission tag spawn pointer expected two sites")
         text=text.replace(old.encode(),new.encode())
         return text.replace(b"\n",b"\r\n") if crlf else text
+    if rel=="JSRF/Files/PlayerFileLoaders.cpp":
+        # Il contatore del ciclo precedente (texture) è già fuori scope: due
+        # cicli di distruzione indipendenti, come nel ramo dei personaggi caricati.
+        selected += [("for (i = 0; i < 13; i++) {\n\t\t\tif (this->pendingCharacter->partTextures[i] != NULL)",
+                      "for (UINT i = 0; i < 13; i++) {\n\t\t\tif (this->pendingCharacter->partTextures[i] != NULL)"),
+                     ("for (i = 0; i < 10; i++) {\n\t\t\tif (this->pendingCharacter->clothPartTextures[i] != NULL)",
+                      "for (UINT i = 0; i < 10; i++) {\n\t\t\tif (this->pendingCharacter->clothPartTextures[i] != NULL)")]
     if rel=="JSRF/Files/FileManager.cpp":
         selected.append(("this->SetListBins(this->mark.listBin);","if (!WideBuildMarkKeys(0,this->mark.listBin,this->fileSize)) return FALSE;"))
         selected.append(("this->BuildListModels(this->listDat);","if (!WideBuildMarkModels(0,this->listDat,this->fileSize)) return FALSE;"))

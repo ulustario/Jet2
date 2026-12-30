@@ -19,6 +19,7 @@ extern HRESULT __stdcall CreateSoundSystem(DWORD,IUnknown**,IUnknown*);
 extern HRESULT StartADX();
 extern int ShutdownAdx();
 extern "C" int HostAdxReady();
+extern "C" bool HostShutdownAudio();
 extern "C" void HostAudioStreamProbeEnable();
 extern "C" void HostAudioStreamProbeSnapshot(unsigned*,unsigned*);
 struct ADX_TALK;
@@ -132,6 +133,10 @@ static int run() {
 int main() {
     xsdk_log_set_dbgprint(true);
     int rc=run();
+    const bool joined=HostShutdownAudio();
+    const bool again=joined && HostShutdownAudio();
+    if(!rc && (!joined || !again))rc=94;
+    xsdk_log_write("JET2_ADX_STREAM_MIXER_JOIN joined=%d again=%d",int(joined),int(again));
     xsdk_log_write("JET2_ADX_STREAM_%s rc=%d",rc?"FAIL":"PASS",rc);
     return rc;
 }

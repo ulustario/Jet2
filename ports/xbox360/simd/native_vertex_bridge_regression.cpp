@@ -1,6 +1,7 @@
 // Pointer-only D3D ABI: prova il bridge con range reali di dati sintetici.
 // Il callback di test conosce esattamente i limiti delle tre allocazioni.
 #include "../../../host/xbox360/native_vertex_bridge.hpp"
+#include "../../../host/xbox360/decoded_geometry.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -49,6 +50,47 @@ extern "C" int jet2_native_vertex_bridge_regression(){
     assert(fvf::expand_vertex_declaration(d,args.streams,0,2,&expanded[0][0],16,info));
     assert(expanded[1][0]==4&&expanded[1][1]==5&&expanded[1][2]==6&&expanded[1][3]==1);
     assert(expanded[1][4]==64/255.0f&&expanded[1][7]==128/255.0f);
+    // Cache CPU reale: confronto con l'estrazione originale FVF su due stream,
+    // nuova allocazione con byte identici, mutazione e first != 0.
+    graphics::VertexDecodeCache vertex_cache(64u<<10,8u<<10);
+    graphics::DecodedVertices decoded;std::vector<float> dense;
+    assert(graphics::decode_vertices(vertex_cache,d,args,0,2,true,dense,decoded));
+    assert(decoded.attributes==9&&dense.size()==16&&!std::memcmp(dense.data(),expanded,sizeof expanded));
+    float other[2][3];std::memcpy(other,stream0,sizeof other);
+    raw[0].bytes=reinterpret_cast<const uint8_t*>(other);r.a[1].p=raw[0].bytes;
+    assert(vertex_bridge::prepare_streams(d.layout,raw,0,2,read,args));
+    assert(graphics::decode_vertices(vertex_cache,d,args,0,2,true,dense,decoded));
+    assert(vertex_cache.hits==1&&vertex_cache.misses==1);
+    other[1][1]=42;
+    assert(graphics::decode_vertices(vertex_cache,d,args,0,2,true,dense,decoded)&&dense[9]==42);
+    float changed[16]{};
+    assert(fvf::expand_vertex_declaration(d,args.streams,0,2,changed,16,info)&&!std::memcmp(dense.data(),changed,sizeof changed));
+    assert(vertex_cache.hits==1&&vertex_cache.misses==2);
+    raw[0].bytes=reinterpret_cast<const uint8_t*>(stream0);r.a[1].p=raw[0].bytes;
+    assert(vertex_bridge::prepare_streams(d.layout,raw,0,2,read,args));
+    assert(graphics::decode_vertices(vertex_cache,d,args,0,2,true,dense,decoded)&&!std::memcmp(dense.data(),expanded,sizeof expanded));
+    assert(vertex_bridge::prepare_streams(d.layout,raw,1,1,read,args));
+    assert(graphics::decode_vertices(vertex_cache,d,args,1,1,true,dense,decoded)&&dense.size()==8&&!std::memcmp(dense.data(),expanded[1],sizeof expanded[1]));
+    assert(vertex_cache.hits==2&&vertex_cache.misses==3&&vertex_cache.count==3);
+    // Indici native WORD: verifica normalizzazione e invalidazione, callback
+    // triangoli semplice del fixture; il caller di produzione usa Expand originale.
+    graphics::IndexDecodeCache index_cache(64u<<10,8u<<10);
+    graphics::DecodedIndices im;std::vector<uint32_t> list;
+    uint16_t ids[]{5,7,9,5,9,11},copyids[6];std::memcpy(copyids,ids,sizeof ids);
+    auto triangles=[](uint32_t t,uint32_t n,std::vector<uint32_t>& out,auto index){
+        out.resize(n);for(unsigned j=0;j<n;++j)out[j]=index(j);return t;
+    };
+    assert(graphics::decode_indices(index_cache,ids,6,5,true,list,im,triangles));
+    assert(im.low==5&&im.high==11&&im.topology==5&&list==std::vector<uint32_t>({0,2,4,0,4,6}));
+    assert(graphics::decode_indices(index_cache,copyids,6,5,true,list,im,triangles)&&index_cache.hits==1);
+    copyids[1]=12;
+    assert(graphics::decode_indices(index_cache,copyids,6,5,true,list,im,triangles)&&im.high==12&&list[1]==7);
+    assert(graphics::decode_indices(index_cache,ids,6,6,true,list,im,triangles)&&im.topology==6);
+    assert(index_cache.misses==3&&index_cache.count==3);
+    std::printf("NATIVE DECODE CACHE PASS: vertex hits=%llu misses=%llu index hits=%llu misses=%llu bytes=%llu\n",
+        (unsigned long long)vertex_cache.hits,(unsigned long long)vertex_cache.misses,
+        (unsigned long long)index_cache.hits,(unsigned long long)index_cache.misses,
+        (unsigned long long)(vertex_cache.bytes+index_cache.bytes));
     // Capacità dichiarata più corta: non basta che la pagina sia leggibile.
     raw[0].capacity=12;assert(!vertex_bridge::prepare_streams(d.layout,raw,0,2,read,args));
     raw[0].capacity=24;r.a[2].bytes=4;

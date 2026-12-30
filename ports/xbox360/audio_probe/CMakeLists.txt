@@ -29,8 +29,7 @@ if(JET2_BUILD_FRAME_PROBE)
     if(NOT EXISTS "${JET2_CPU_ROOT}/host/xbox360/sys_runtime.cpp")
         message(FATAL_ERROR "JET2_CPU_ROOT must have the native CPU runtime")
     endif()
-    add_executable(jet2_mixer_frame_probe
-        mixer_frame_probe.cpp
+    set(frame_runtime
         "${JET2_AUDIO_ROOT}/host/sound.cpp"
         "${JET2_AUDIO_ROOT}/host/dsp56300.cpp"
         "${JET2_AUDIO_ROOT}/host/spatial.cpp"
@@ -42,15 +41,18 @@ if(JET2_BUILD_FRAME_PROBE)
         "${JET2_CPU_ROOT}/host/xbox360/memory_query_native.cpp"
         "${JET2_CPU_ROOT}/host/xbox360/memory_abi.cpp"
         "${JET2_CPU_ROOT}/host/xbox360/wide_ownership.cpp")
-    target_compile_features(jet2_mixer_frame_probe PRIVATE cxx_std_20)
-    target_compile_definitions(jet2_mixer_frame_probe PRIVATE
-        JET2_XBOX360_TARGET=1 JET2_AUDIO_HOST_TEST=1 __stdcall= __cdecl=)
-    target_compile_options(jet2_mixer_frame_probe PRIVATE -ffunction-sections -fdata-sections)
-    target_include_directories(jet2_mixer_frame_probe PRIVATE
-        "${JET2_CPU_ROOT}/host/posix" "${JET2_CPU_ROOT}/host" "${JET2_AUDIO_ROOT}/host/posix")
-    target_link_options(jet2_mixer_frame_probe PRIVATE -Wl,--gc-sections)
-    target_link_libraries(jet2_mixer_frame_probe PRIVATE SDL3::SDL3-static)
-    xsdk_add_xex(jet2_mixer_frame_probe)
+    foreach(probe IN ITEMS mixer_frame mixer_shutdown)
+        add_executable(jet2_${probe}_probe ${probe}_probe.cpp ${frame_runtime})
+        target_compile_features(jet2_${probe}_probe PRIVATE cxx_std_20)
+        target_compile_definitions(jet2_${probe}_probe PRIVATE
+            JET2_XBOX360_TARGET=1 JET2_AUDIO_HOST_TEST=1 __stdcall= __cdecl=)
+        target_compile_options(jet2_${probe}_probe PRIVATE -ffunction-sections -fdata-sections)
+        target_include_directories(jet2_${probe}_probe PRIVATE
+            "${JET2_CPU_ROOT}/host/posix" "${JET2_CPU_ROOT}/host" "${JET2_AUDIO_ROOT}/host/posix")
+        target_link_options(jet2_${probe}_probe PRIVATE -Wl,--gc-sections)
+        target_link_libraries(jet2_${probe}_probe PRIVATE SDL3::SDL3-static)
+        xsdk_add_xex(jet2_${probe}_probe)
+    endforeach()
 endif()
 
 # File target vero del checkpoint CPU storage. Il probe non richiede

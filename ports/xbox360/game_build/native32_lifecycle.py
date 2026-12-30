@@ -15,7 +15,13 @@ def apply_lifecycle_fixups(rel,data):
 #include "../MUSASHI/Curves.hpp"
 
 extern "C" void jet2_core_log(const char*);
+extern "C" void KernelDrainEndedThreads();
+extern "C" unsigned KernelPendingThreadJoins();
+extern "C" unsigned KernelActiveThreads();
+extern "C" void KernelFileHandleStats(unsigned*,unsigned*,unsigned*);
 static bool s_lifecycle_clean = true;
+static unsigned s_lifecycle_active=0,s_lifecycle_pending=0;
+static unsigned s_lifecycle_files=0,s_lifecycle_fds=0,s_lifecycle_close_errors=0;
 extern "C" int Jet2LifecycleClean() { return s_lifecycle_clean ? 1 : 0; }
 extern "C" void Jet2LifecycleFault(const char* reason) {
     s_lifecycle_clean=false;
@@ -24,6 +30,9 @@ extern "C" void Jet2LifecycleFault(const char* reason) {
         text=one(text,"CMusashi::CMusashi() {",
             '''CMusashi::CMusashi() {
     s_lifecycle_clean=true;
+    KernelDrainEndedThreads();
+    s_lifecycle_active=KernelActiveThreads();s_lifecycle_pending=KernelPendingThreadJoins();
+    KernelFileHandleStats(&s_lifecycle_files,&s_lifecycle_fds,&s_lifecycle_close_errors);
     this->buffer=nullptr;
     memset(this->modelShaders,0,sizeof(this->modelShaders));
     memset(this->modelOutlineShaders,0,sizeof(this->modelOutlineShaders));
@@ -95,6 +104,13 @@ extern "C" void Jet2LifecycleFault(const char* reason) {
     drop(g_pMGameGLInterface,"JSRF SHUTDOWN: graphics still referenced");
     MMatrix_Uninitialize();
     UninitializeSinCos();
+    KernelDrainEndedThreads();
+    if(KernelPendingThreadJoins()!=s_lifecycle_pending)Jet2LifecycleFault("JSRF SHUTDOWN: native thread join pending");
+    if(KernelActiveThreads()!=s_lifecycle_active)Jet2LifecycleFault("JSRF SHUTDOWN: native thread still active");
+    unsigned files=0,fds=0,closeErrors=0;
+    KernelFileHandleStats(&files,&fds,&closeErrors);
+    if(files!=s_lifecycle_files||fds!=s_lifecycle_fds||closeErrors!=s_lifecycle_close_errors)
+        Jet2LifecycleFault("JSRF SHUTDOWN: native file ownership not balanced");
     jet2_core_log(s_lifecycle_clean?"JSRF SHUTDOWN: services released":"JSRF SHUTDOWN: incomplete ownership");
 }'''
         text=one(text,old,new)

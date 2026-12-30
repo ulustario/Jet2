@@ -14,6 +14,8 @@ static_assert(sizeof(void*)==4,"ABI Xbox 360 PPC32 richiesta");
 int jet2_native_preinit_clock_regression();
 double HostSeconds();
 double HostGameSeconds();
+unsigned long HostTicks();
+extern "C" void HostStockLogicTick(void);
 extern "C" void D3DDevice_BlockUntilVerticalBlank();
 
 int main(){
@@ -39,5 +41,15 @@ int main(){
     assert(elapsed>=0.015&&elapsed<2.0);
     assert(HostGameSeconds()==0.0);
     std::printf("JET2_NATIVE_PREINIT_PACING PASS (%f s)\n",elapsed);
+    // Test del vero provider clock dopo pacing senza GPU: una chiamata
+    // equivale a un tick, altre attese non contano come simulazione.
+    assert(HostTicks()==0);
+    HostStockLogicTick();
+    assert(HostTicks()==1&&std::fabs(HostGameSeconds()-1.0/60.0)<1e-12);
+    D3DDevice_BlockUntilVerticalBlank();
+    assert(HostTicks()==1);
+    HostStockLogicTick();
+    assert(HostTicks()==2&&std::fabs(HostGameSeconds()-2.0/60.0)<1e-12);
+    std::puts("JET2_NATIVE_STOCK_LOGIC_CLOCK PASS");
     return 0;
 }

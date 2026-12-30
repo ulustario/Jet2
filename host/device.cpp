@@ -924,10 +924,13 @@ static void ResizeSwapBuffers() { g_gpu->Resize(OutputWidth(), OutputHeight()); 
 // Game menu comes up).
 #if defined(JET2_XBOX360_TARGET)
 static std::atomic<unsigned long> s_ticks{0};
+// Unico punto di avanzamento del clock diagnostico stock: dopo ActionExec,
+// anche nei tick senza draw/swap. Non controlla pacing o simulazione.
+extern "C" void HostStockLogicTick(void){s_ticks.fetch_add(1,std::memory_order_relaxed);}
 #else
 static unsigned long s_ticks;
-#endif
 static bool s_ticked;   // HostSkipDraw counted this frame's tick (the port's ActMan), else Present does
+#endif
 static double s_playStart = -1;   // game clock when play first began (HostPlaying), or -1
 #ifdef JET2_TESTS
 #include "speed.inc"
@@ -1090,10 +1093,10 @@ extern "C" int HostSkipDraw(void) {
 	HostScriptTick();   // host/script.cpp: one step of the test script
 	Trace(s_ticks);
 	StateHash(s_ticks);
-#endif
 	s_ticks++;
 	s_ticked = true;
 	ApplyTickRate();
+#endif // desktop tick counting; stock uses HostStockLogicTick
 	// Network sessions draw every tick, because drawing decides what a player can touch (below). A slow machine slows
 	// everyone down instead.
 #if defined(JET2_XBOX360_TARGET)
@@ -1804,13 +1807,13 @@ static void Present() {
 #endif
 	s_menu = !HostPlaying();
 	s_stage = HostStageUp();
+#if !defined(JET2_XBOX360_TARGET)
 	if (!s_ticked) {
 		s_ticks++;
-#if !defined(JET2_XBOX360_TARGET)
 		Trace(s_ticks);
-#endif
 	}
 	s_ticked = false;
+#endif // stock Present does not advance the logic clock
 	TestFrame();
 #if defined(JET2_XBOX360_TARGET)
     HostLogWhere();    // game flow provider reale

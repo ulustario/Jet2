@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 17:30 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 17:28 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.

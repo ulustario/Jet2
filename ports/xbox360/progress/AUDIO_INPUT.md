@@ -110,6 +110,19 @@ Gli oggetti SJD/RNA/SJ sono visitati dalle rispettive tabelle server anche se lo
 ## Chiusura finale mixer, Batch11
 Sentinel BankSound corretto esplicitamente con `id` int = -1 e `index` UINT = 0xffffffff (staging e test GCC -m32 PASS). Aggiunto `HostShutdownAudio()` target-only, dopo il rilascio degli owner game: richiesta cooperativa; join query worker (3 s) prima di chiudere SDL, join mixer (5 s), chiusura dell'eventuale capture dal solo thread proprietario, e rilascio lock solo a vettore Buffer vuoto. Nessuna sospensione/terminazione arbitraria. Se un worker non esce o non chiude, ritorna false: il teardown non deve continuare. Idempotenza e stop finale (nessun restart dopo finalizzazione). Il test indipendente `jet2_mixer_shutdown_probe` usa sorgenti host/kernel reali, silenzio SDL, contatori coda, due chiamate shutdown, verifica che più nessun blocco sia accodato e restart rifiutato. Sintassi host C++20 target e desktop e probe PASS; Xenia ancora da eseguire. I due probe game audio init/stream invocano shutdown solo dopo teardown CRI/COM finale.
 
-## Batch20, run 52784609547
-- Mixer shutdown verificato dal guest Xenia, artefatto 18255237904: `JET2_MIXER_SHUTDOWN_PROBE_PASS queued=7 stopped=8 after=8 joined=1 again=1 final=1`, exit 0 e ritorno dashboard. Nessun blocco accodato dopo join; chiamata ripetuta OK, restart dopo finalizzazione rifiutato.
-- Log build 18255638195: ADX codec e WXCI compilati, gameaudio fallisce su PlayerSounds.cpp perché i due ID banco originali sono campi void* con valore numerico da FileGet, mentre l'overlay desktop li usa come UINT. Corretto target `SfxBankToken` per 50 callsite e rimossa sola notifica NetGhost aggiunta nel port online PC, mantenendo playSound e FollowSound. Verifica sintassi della TU realmente staged PASS, ricompilazione target in attesa. Main/audioinit/ADX stream bloccati invece dallo stesso errore esterno CMission.cpp:5382.
+
+## Batch25 (run 52795759899): mixer/CRI e controller reali su PowerPC
+- `18259557587`: **JET2_AUDIO_GAME_INIT_PASS**, due cicli StartADX/ShutdownAdx (cycle=0/1 rc=0), quattro handle, area insufficiente rifiutata, riciclo slot, worker e missing file. `JET2_AUDIO_GAME_INIT_MIXER_JOIN joined=1 again=1`; exit guest 0.
+- `18259774759`: **JET2_LEGACY_INPUT PASS**, CDirectInput/CGamepad originali, caps/state/hotplug/motori/refcount; il solo confine XAM usa valori sintetici nel gate. Exit guest 0.
+- `18260846663`: stream ADX produceva audio sul mixer/SDL (5.1), prebuffer ready1 stat2 buffered8192, active1 advancing1 queued1575 nonzero549, ma stato finale 0 anziché 5, samples0/rate1, exit8. Cleanup e mixer join idempotente confermati. Questo run non era PASS completo.
+- Correzione `a78f5125528899998ba4b770479193d78f10bca0`: la trasformazione overflow-safe `audio_prepare.py` aveva confuso EOF fisico (ceil byte file / 2048) con EOS logico. Il decoder originale imposta EOS logico INT_MAX nei file non-loop dopo il decode header. Ora EOF fisico imposta correttamente stat3 del server stream, richieste limitate dal min fra file fisico ed EOS logico, e callback loop può eseguire seek prima del controllo EOF come l'originale. Nessuna modifica al gate guest forte.
+
+## Batch26 (run 52798530102, head cedb20c): stream ADX end-to-end **PASS reale**
+Artifact log `18262111096`, XEX `18262021393`:
+- `JET2_ADX_STREAM_PREBUFFER ready=1 stat=2 error=0 buffered=8192`
+- ciclo 0: stat=5 error=0 samples=48000 rate=48000 active=1 advancing=1 queued=151 nonzero=101
+- ciclo 1: stat=5 error=0 samples=48000 rate=48000 active=1 advancing=1 queued=115 nonzero=101
+- `JET2_ADX_STREAM_MIXER_JOIN joined=1 again=1`
+- `JET2_ADX_STREAM_PASS rc=0`, exit guest 0 e ritorno dashboard.
+
+Questo verifica la correzione EOF, il riuso dello stesso handle, stat5 naturale con esattamente il sample count dichiarato, stop a stat0, scrittura SDL realmente accettata, dati non nulli, teardown CRI/COM, rimozione file sintetico, join mixer idempotente. Il gate usa solo un ADX sintetico 48 kHz stereo (silenzio/impulsi isolati). È prova end-to-end sulla CPU emulata PowerPC con SDL-XSDK reale; non prova ancora la colonna sonora originale, il layout surround fisico, l'hardware 360 reale o tutto il gioco. Nessuna musica commerciale inclusa. Il precedente test legacy input marker è una prova firmware emulata con hardware XAM scriptato, non prova periferica fisica.

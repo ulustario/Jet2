@@ -12,12 +12,16 @@ import re
 
 UNITS = ("JSRF/", "MUSASHI/", "CRI/", "XDK/Uuid/")
 NATIVE_REVERT = frozenset(("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
-                           "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp"))
+                           "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp", "JSRF/Files/CPlayDemo.cpp"))
 BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp")
 NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
                "JSRF/Core/CTextureSlots.cpp", "JSRF/Files/WideFiles.cpp",
                "JSRF/Files/MapStageLoaders.cpp", "JSRF/Files/PlayerFileLoaders.cpp",
-               "JSRF/Files/StageBin.cpp", "JSRF/Stage/CSysTagManager.cpp")
+               "JSRF/Files/StageBin.cpp", "JSRF/Stage/CSysTagManager.cpp",
+               "JSRF/Files/TitleFiles.cpp", "JSRF/Files/CPlayDemo.cpp",
+               "JSRF/Files/CacheCarEndingFiles.cpp", "JSRF/Files/CCacheBuilder.cpp",
+               "JSRF/Files/FontGarageFiles.cpp", "JSRF/Files/IconAndSprNormLoaders.cpp",
+               "JSRF/Mission/CModel.cpp")
 LEGACY_DECLARATIONS = ("xtl_d3d8.h", "xtl_dsound.h", "xgraphics.h")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
@@ -172,6 +176,7 @@ def inventory(repo, native_endian=False, native_renderer=False):
     desktop = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(desktop)
     endian = None
+    native_save = None
     if native_endian:
         endian_path = repo / "ports/xbox360/native32_endian.py"
         if not endian_path.is_file():
@@ -179,6 +184,11 @@ def inventory(repo, native_endian=False, native_renderer=False):
         endian_spec = importlib.util.spec_from_file_location("jet2_native_endian", endian_path)
         endian = importlib.util.module_from_spec(endian_spec)
         endian_spec.loader.exec_module(endian)
+        save_path=repo / "ports/xbox360/game_build/native32_save.py"
+        if save_path.is_file():
+            save_spec=importlib.util.spec_from_file_location("jet2_native_save",save_path)
+            native_save=importlib.util.module_from_spec(save_spec)
+            save_spec.loader.exec_module(native_save)
     records, sources = {}, {}
     for origin, base in (("submodule", original), ("overlay", overlay)):
         for path in sorted(base.rglob("*")):
@@ -189,6 +199,8 @@ def inventory(repo, native_endian=False, native_renderer=False):
                 continue
             raw = path.read_bytes()
             data = endian.apply_native32_endian(rel, raw, repo) if endian else raw
+            if native_save:
+                data=native_save.apply_native32_save(rel,data,repo)
             data = apply_header_fixups(rel, data)
             data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
             data = apply_core_fixups(rel, data)
@@ -220,7 +232,7 @@ def inventory(repo, native_endian=False, native_renderer=False):
     for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE + (NATIVE_DATA if native_endian else ())):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 8, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": list(NATIVE_DATA) if native_endian else [], "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 9, "native_save": native_save is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": list(NATIVE_DATA) if native_endian else [], "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources

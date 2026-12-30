@@ -376,3 +376,24 @@ bootstrap, 21/30 closure, nessuna unità core ammessa fallita. Core 51
 originali: Rumble originale, dati talk/save globali e LightStack. CSysTagManager
 originale resta in gate PPC32 native-data, non nel core host: altri
 texture handle sono puntatori rappresentati in UINT nativi (LP64 rifiuta).
+
+## Gate dati di avvio e salvataggio
+
+Il gate `jet2_game_native_data` ora contiene quindici TU: alle otto
+precedenti aggiunge TitleFiles, CPlayDemo, CacheCarEndingFiles,
+CCacheBuilder, FontGarageFiles, IconAndSprNormLoaders e CModel.
+CPlayDemo usa l'originale su PPC32 (SetGlobal DWORD), non l'overlay
+SetGlobalPointer PC. CModel inizializza il nome di salvataggio UTF16
+con gli stessi code unit originali, indipendente dalla dimensione
+wchar_t GCC. Su snapshot e8dd9d64, inventario BE+renderer passa,
+5/15 oggetti host compilano (FileManager, WideFiles, FontGarageFiles,
+IconAndSprNormLoaders, CModel), gli altri dieci bloccati per cast
+puntatore→DWORD/UINT/int su host LP64; documentato nel report.
+
+Quando il modulo CPU native32_save.py è presente e --native-endian è
+attivo, lo staging richiama apply_native32_save per-file dopo endian,
+prima degli altri fixup. Il campo manifest native_save espone la presenza
+e il link gioco lo richiede (niente salvataggio non convertito).
+Il gate non altera sdData per finalità di nuove opzioni: è solo
+la migrazione della rappresentazione originale. Il modulo save
+va verificato insieme al checkpoint merge prima dell'avvio.

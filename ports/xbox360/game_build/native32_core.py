@@ -2,7 +2,7 @@
 from native32_math import one
 
 def apply_core_fixups(rel, data):
-    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp"):
+    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp","JSRF/Mission/CModel.cpp"):
         return data
     text=data.decode("latin-1").replace("\r\n","\n")
     if rel == "JSRF/Core/GameHelpers.cpp":
@@ -20,6 +20,10 @@ def apply_core_fixups(rel, data):
         # Stesso percorso failure dell\u0027originale, senza salto illegale GCC attraverso lo scope case 7.
         text=one(text,"\t\t\t\tgoto fail;","\t\t\t\tthis->AbandonRead();\n\t\t\t\tthis->tagImage.done = TRUE;\n\t\t\t\tthis->tagFallbackUsed = TRUE;\n\t\t\t\treturn TRUE;")
         text=one(text,"\t\t\t\tfail:\n","")
+    elif rel == "JSRF/Mission/CModel.cpp":
+        # WCHAR è un codice UTF-16 di 16 bit, distinta dal wchar_t GCC (32 bit).
+        text=one(text,'WCHAR g_jsrfSaveGameName[] = L"JSRF Game Save Data";',
+                 "WCHAR g_jsrfSaveGameName[] = {" + ", ".join(str(ord(c)) for c in "JSRF Game Save Data") + ", 0};")
     elif rel == "JSRF/Stage/CSysTagManager.cpp":
         text=one(text,"BYTE * cursor = (BYTE *)(copy->marks.count * sizeof(TagMarkSource) + (UINT)copy->marks.offset.p);",
                  "BYTE * cursor = (BYTE *)copy->marks.offset.p + copy->marks.count * sizeof(TagMarkSource);")

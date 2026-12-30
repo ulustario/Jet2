@@ -18,20 +18,25 @@
 namespace {
 constexpr NTSTATUS bad=STATUS_INVALID_PARAMETER;
 struct Region { std::uint32_t bytes; std::vector<std::uint32_t> protection; };
-std::map<std::uintptr_t,Region> regions;
-std::mutex lock;
+// Il mock NT puo' essere raggiunto da un costruttore globale prima di main.
+// Non introdurre nel solo test la stessa dipendenza di ordine che verifichiamo.
+struct Registry {
+    std::map<std::uintptr_t,Region> regions;
+    std::mutex lock;
+};
+Registry& registry(){static Registry value;return value;}
 int linux_protection(std::uint32_t p) {
     return p==PAGE_READWRITE?PROT_READ|PROT_WRITE:p==PAGE_READONLY?PROT_READ:PROT_NONE;
 }
 auto find(std::uintptr_t address) {
-    auto it=regions.upper_bound(address);
-    if(it==regions.begin())return regions.end();
+    auto it=registry().regions.upper_bound(address);
+    if(it==registry().regions.begin())return registry().regions.end();
     --it;
-    return address-it->first<it->second.bytes?it:regions.end();
+    return address-it->first<it->second.bytes?it:registry().regions.end();
 }
 bool protect_range(std::uintptr_t address,std::uint32_t bytes,std::uint32_t native,bool committed) {
     auto it=find(address);
-    if(it==regions.end()||bytes>it->second.bytes-(address-it->first))return false;
+    if(it==registry().regions.end()||bytes>it->second.bytes-(address-it->first))return false;
     if(mprotect(reinterpret_cast<void*>(address),bytes,linux_protection(native)))return false;
     const auto at=(address-it->first)/4096;
     for(std::size_t n=0;n<bytes/4096;n++)it->second.protection[at+n]=committed?native:0;
@@ -44,7 +49,7 @@ extern "C" void xsdk_log_write(const char* fmt,...) {
 }
 extern "C" const char* xsdk_log_path(){return nullptr;}
 extern "C" NTSTATUS NtAllocateVirtualMemory(void** base,std::uint32_t* bytes,std::uint32_t type,std::uint32_t protection,std::uint32_t) {
-    std::lock_guard<std::mutex> guard(lock);
+    std::lock_guard<std::mutex> guard(registry().lock);
     if(type==MEM_RESERVE) {
         const auto raw=mmap(nullptr,*bytes+0x10000,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_32BIT,-1,0);
         if(raw==MAP_FAILED)return bad;
@@ -53,35 +58,35 @@ extern "C" NTSTATUS NtAllocateVirtualMemory(void** base,std::uint32_t* bytes,std
         if(prefix&&munmap(raw,prefix))return bad;
         if(suffix&&munmap(reinterpret_cast<void*>(aligned+*bytes),suffix))return bad;
         *base=reinterpret_cast<void*>(aligned);
-        return regions.emplace(aligned,Region{*bytes,std::vector<std::uint32_t>(*bytes/4096,0)}).second?0:bad;
+        return registry().regions.emplace(aligned,Region{*bytes,std::vector<std::uint32_t>(*bytes/4096,0)}).second?0:bad;
     }
     if(type==MEM_COMMIT)return protect_range(reinterpret_cast<std::uintptr_t>(*base),*bytes,protection,true)?0:bad;
     return bad;
 }
 extern "C" NTSTATUS NtFreeVirtualMemory(void** base,std::uint32_t* bytes,std::uint32_t type,std::uint32_t) {
-    std::lock_guard<std::mutex> guard(lock);
+    std::lock_guard<std::mutex> guard(registry().lock);
     const auto address=reinterpret_cast<std::uintptr_t>(*base);
     if(type==MEM_RELEASE&&!*bytes) {
-        auto it=regions.find(address);
-        if(it==regions.end()||munmap(*base,it->second.bytes))return bad;
-        regions.erase(it);return 0;
+        auto it=registry().regions.find(address);
+        if(it==registry().regions.end()||munmap(*base,it->second.bytes))return bad;
+        registry().regions.erase(it);return 0;
     }
     if(type==MEM_DECOMMIT)return protect_range(address,*bytes,PAGE_NOACCESS,false)&&!madvise(*base,*bytes,MADV_DONTNEED)?0:bad;
     return bad;
 }
 extern "C" NTSTATUS NtProtectVirtualMemory(void** base,std::uint32_t* bytes,std::uint32_t protect,std::uint32_t* old,std::uint32_t) {
-    std::lock_guard<std::mutex> guard(lock);
+    std::lock_guard<std::mutex> guard(registry().lock);
     const auto address=reinterpret_cast<std::uintptr_t>(*base);
-    auto it=find(address);if(it==regions.end())return bad;
+    auto it=find(address);if(it==registry().regions.end())return bad;
     *old=it->second.protection[(address-it->first)/4096];
     return protect_range(address,*bytes,protect,true)?0:bad;
 }
 extern "C" NTSTATUS NtQueryVirtualMemory(std::uint32_t address,MEMORY_BASIC_INFORMATION* info,std::uint32_t zero) {
-    std::lock_guard<std::mutex> guard(lock);
+    std::lock_guard<std::mutex> guard(registry().lock);
     if(zero||!info)return bad;
     const std::uint32_t page=address&~std::uint32_t{4095};
     auto it=find(page);
-    if(it==regions.end()){*info={page,0,0,4096,0x10000,PAGE_NOACCESS,0};return 0;}
+    if(it==registry().regions.end()){*info={page,0,0,4096,0x10000,PAGE_NOACCESS,0};return 0;}
     const auto index=(page-it->first)/4096;
     const auto protect=it->second.protection[index];
     auto first=index,end=index+1;

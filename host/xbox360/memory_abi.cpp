@@ -56,9 +56,12 @@ struct RawKernelProvider {
         return NT_SUCCESS(NtProtectVirtualMemory(&base, &size, protection, &old, 0));
     }
 };
-RawKernelProvider provider;
-PthreadLock memory_lock;
-VirtualMemory32<RawKernelProvider, PthreadLock> memory(provider, memory_lock);
+// I costruttori globali del gioco possono chiamare VirtualAlloc prima di main.
+// Le reference provider_/mutex_ devono esistere prima di ogni init_array.
+// constinit vieta una inizializzazione dinamica futura accidentale.
+constinit RawKernelProvider provider;
+constinit PthreadLock memory_lock;
+constinit VirtualMemory32<RawKernelProvider, PthreadLock> memory(provider, memory_lock);
 }
 
 extern "C" void* HostLowAlloc(void* address, std::size_t bytes, std::uint32_t type, std::uint32_t protection) {

@@ -384,6 +384,8 @@ bool WideLoadStageModelSet(StageBin * stage, UINT modelSet, const void * data, s
 struct MapRecord;
 bool WideParseMapBin(MapRecord * map,const void * data,size_t size);
 bool WideParseMapDat(MapRecord * map,const void * data,size_t size);
+struct LoadedMissionDat;
+bool WideBuildMissionDat(LoadedMissionDat* dat,const void* data,size_t size);
 struct CharIconRecord;
 bool WideBuildCharIcon(CharIconRecord* icon,const void* data,size_t size);
 bool WideLoadEndingTextures(const void* data,size_t size,DWORD* dst);

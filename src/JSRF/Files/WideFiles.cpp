@@ -10,6 +10,7 @@
 #include "Xbox360Map.hpp"
 #include "Xbox360Garage.hpp"
 #include "Xbox360Icons.hpp"
+#include "Xbox360MissionDat.hpp"
 #include "Xbox360BootResources.hpp"
 #include "Xbox360Cache.hpp"
 #include "Xbox360Demo.hpp"
@@ -25,6 +26,8 @@
 #include "FileTypeReaders.hpp"
 #include "../Menu/CUncoveredPauseMenu.hpp"
 #include "../Mission/CMission.hpp"
+#include "../Core/CBatchBuffer.hpp"
+#include "MissionDatFile.hpp"
 #include "../Core/CTextureSlots.hpp"
 #endif
 
@@ -1368,5 +1371,53 @@ bool WideLoadEndingTextures(const void* data,size_t size,DWORD* dst){
     TextureRefs refs;refs.keys.reserve(5);DWORD keys[5]{};
     for(unsigned i=0;i<5;++i)if(spans[i].data&&!refs.acquire(spans[i].data,spans[i].size,keys[i]))return false;
     memcpy(dst,keys,sizeof(keys));refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideBuildMissionDat(LoadedMissionDat* dat,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!dat||dat->recordHeads||dat->drawRecords)return false;
+    std::vector<MissionTagRecord> plan;
+    if(!mission_dat_plan(bytes,size,dat->count,plan))return false;
+    std::vector<std::unique_ptr<ModelNodes>> built(plan.size());
+    std::vector<std::unique_ptr<MissionDatRecordHead>> heads(dat->count);
+    std::vector<std::unique_ptr<BatchDrawRecord>> draws(dat->count);
+    size_t vertices=0,indices=0;
+    for(size_t i=0;i<plan.size();++i){
+        auto &r=plan[i];built[i].reset(new ModelNodes(r.mesh.data,r.mesh.size));
+        auto node=built[i]?built[i]->nodes:nullptr;
+        if(!node||!node->model)return false;
+        auto m=node->model;
+        // AppendMesh copia blocchi 32 byte e WORD nativi. Nessuna conversione duplicata.
+        if(m->flags!=0x1206||m->stride!=32||m->primitiveKind!=0||m->indexCount%3||
+           m->vertexCount>=0x10000-vertices||m->indexCount>=0x40000-indices)return false;
+        vertices+=m->vertexCount;indices+=m->indexCount;
+        heads[r.index].reset(new MissionDatRecordHead);
+        draws[r.index].reset(new BatchDrawRecord);
+        if(!heads[r.index]||!draws[r.index])return false;
+        auto h=heads[r.index].get();h->index=r.index;h->size=r.size;h->type=r.type;h->unused_0x0C=r.unused;
+        memcpy(h->matrix,r.matrix,sizeof(r.matrix));
+        draws[r.index]->texture=NULL;
+    }
+    std::unique_ptr<MissionDatRecordHead*,RawDelete> table(static_cast<MissionDatRecordHead**>(operator new(dat->count*sizeof(MissionDatRecordHead*))));
+    std::unique_ptr<BatchDrawRecord*,RawDelete> drawTable(static_cast<BatchDrawRecord**>(operator new(dat->count*sizeof(BatchDrawRecord*))));
+    if(dat->count&&(!table||!drawTable))return false;
+    if(g_batchBuffer.com||g_batchBuffer.handle||g_batchBuffer.mesh.vertices||g_batchBuffer.mesh.indices)return false;
+    auto clearCpu=[](){
+        operator delete(g_batchBuffer.mesh.vertices);operator delete(g_batchBuffer.mesh.indices);
+        memset(&g_batchBuffer.mesh,0,sizeof(g_batchBuffer.mesh));
+    };
+    if(g_batchBuffer.AllocBuffers()<0){clearCpu();return false;}
+    for(size_t i=0;i<plan.size();++i)if(g_batchBuffer.AppendMesh(draws[plan[i].index].get(),built[i]->nodes->model)<0){clearCpu();return false;}
+    // Non chiamare CreateMeshHandle originale se CreateEntryList fallisce.
+    if(g_drawFactory->CreateEntryList(1,0,&g_batchBuffer.com)<0||!g_batchBuffer.com){
+        g_batchBuffer.ReleaseMesh();clearCpu();return false;
+    }
+    g_batchBuffer.handle=g_batchBuffer.com->MakeEntryFromMesh(0x1206,&g_batchBuffer.mesh,0x100);
+    clearCpu();
+    if(!g_batchBuffer.handle){g_batchBuffer.ReleaseMesh();return false;}
+    for(size_t i=0;i<dat->count;++i){table.get()[i]=heads[i].release();drawTable.get()[i]=draws[i].release();}
+    dat->recordHeads=table.release();dat->drawRecords=drawTable.release();return true;
 }
 #endif

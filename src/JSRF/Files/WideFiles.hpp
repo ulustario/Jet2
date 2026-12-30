@@ -381,6 +381,9 @@ StageBin * WideLoadStageBin(const void * data, size_t size);
 bool WideKeepBackdropMotions(StageBin * stage, void * data, size_t size);
 bool WideLoadStageExtras(StageBin * stage, const void * data, size_t size);
 bool WideLoadStageModelSet(StageBin * stage, UINT modelSet, const void * data, size_t size);
+struct MapRecord;
+bool WideParseMapBin(MapRecord * map,const void * data,size_t size);
+bool WideParseMapDat(MapRecord * map,const void * data,size_t size);
 #endif
 struct StageBuilt {
 	struct Collisions *     collisions;

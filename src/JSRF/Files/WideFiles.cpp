@@ -7,6 +7,7 @@
 #include "Xbox360PlayerTexture.hpp"
 #include "Xbox360StageBin.hpp"
 #include "Xbox360StageExtras.hpp"
+#include "Xbox360Map.hpp"
 #include <memory>
 #endif
 #include <string.h>
@@ -15,6 +16,7 @@
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #include "PlayerFile.hpp"
 #include "PlayerFileLoaders.hpp"
+#include "MapStageLoaders.hpp"
 #include "../Core/CTextureSlots.hpp"
 #endif
 
@@ -887,6 +889,100 @@ bool WideLoadStageModelSet(StageBin * stage,UINT modelSet,const void * data,size
 	}
 	stage->modelSets[modelSet].list=list.release();
 	stage->modelSets[modelSet].handle=reinterpret_cast<decltype(stage->modelSets[modelSet].handle)>(handle.release());
+	refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideParseMapBin(MapRecord * map,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!map||map->partTextures||map->motions||map->tables||map->file)return false;
+	MapPlan plan;
+	if(!map_plan(data,size,true,plan))return false;
+	auto &keyRecords=plan.groups[0].entries;
+	auto &motionRecords=plan.groups[1].entries;
+	auto &tableRecords=plan.groups[2].entries;
+	// stage00 contiene le tabelle lette incondizionatamente dai menu.
+	if(map->id==0 && (motionRecords.empty()||!motionRecords[0].data||
+		tableRecords.size()<7||!tableRecords[0].data||!tableRecords[6].data))return false;
+	std::vector<OwnedKeys> keys(keyRecords.size());
+	std::vector<OwnedMotion> motions(motionRecords.size());
+	std::vector<std::unique_ptr<std::uint8_t,RawDelete>> tables(tableRecords.size());
+	for(size_t i=0;i<keys.size();++i)if(keyRecords[i].data){
+		keys[i].reset(copy_player_part_keys(keyRecords[i].data,keyRecords[i].size));
+		if(!keys[i])return false;
+	}
+	for(size_t i=0;i<motions.size();++i)if(motionRecords[i].data){
+		motions[i].reset(WideLoadMotionCopy(motionRecords[i].data,motionRecords[i].size));
+		if(!motions[i])return false;
+	}
+	for(size_t i=0;i<tables.size();++i)if(tableRecords[i].data){
+		tables[i].reset(copy_map_table(map->id,i,tableRecords[i].data,tableRecords[i].size));
+		if(!tables[i])return false;
+	}
+	std::unique_ptr<UINT*,RawDelete> keyTable(static_cast<UINT**>(operator new(keys.size()*sizeof(UINT*))));
+	std::unique_ptr<Motion*,RawDelete> motionTable(static_cast<Motion**>(operator new(motions.size()*sizeof(Motion*))));
+	std::unique_ptr<void*,RawDelete> tableTable(static_cast<void**>(operator new(tables.size()*sizeof(void*))));
+	if((keys.size()&&!keyTable)||(motions.size()&&!motionTable)||(tables.size()&&!tableTable))return false;
+	// I tre payload restano associati al .bin residente come nel reader originale.
+	for(size_t i=0;i<keys.size();++i){
+		auto p=keys[i].release();keyTable.get()[i]=p;
+		if(p)WideOwn(keyRecords[i].data,p);
+	}
+	for(size_t i=0;i<motions.size();++i){
+		auto p=motions[i].release();motionTable.get()[i]=p;
+		if(p)WideOwn(motionRecords[i].data,p);
+	}
+	for(size_t i=0;i<tables.size();++i){
+		auto p=tables[i].release();tableTable.get()[i]=p;
+		if(p)WideOwn(tableRecords[i].data,p);
+	}
+	map->partTextures=keyTable.release(); map->partTexturesCount=keys.size();
+	map->motions=motionTable.release(); map->motionCount=motions.size();
+	map->tables=tableTable.release(); map->tableCount=tables.size();
+	return true;
+}
+
+bool WideParseMapDat(MapRecord * map,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!map||!map->file||map->textures||map->models)return false;
+	MapPlan plan;
+	if(!map_plan(data,size,false,plan))return false;
+	auto &textures=plan.groups[0].entries;
+	auto &meshes=plan.groups[1].entries;
+	TextureRefs refs;refs.keys.reserve(textures.size());
+	std::vector<std::unique_ptr<ModelNodes>> built(meshes.size());
+	std::vector<std::unique_ptr<CModel>> models(meshes.size());
+	for(size_t i=0;i<meshes.size();++i)if(meshes[i].data){
+		if(i>=map->partTexturesCount||!map->partTextures)return false;
+		built[i].reset(new ModelNodes(meshes[i].data,meshes[i].size));
+		if(!built[i]||!built[i]->nodes)return false;
+	}
+	std::unique_ptr<DWORD,RawDelete> textureTable(static_cast<DWORD*>(operator new(textures.size()*sizeof(DWORD))));
+	std::unique_ptr<CModel*,RawDelete> modelTable(static_cast<CModel**>(operator new(meshes.size()*sizeof(CModel*))));
+	if((textures.size()&&!textureTable)||(meshes.size()&&!modelTable))return false;
+	for(size_t i=0;i<textures.size();++i){
+		DWORD key=0;
+		if(textures[i].data&&!refs.acquire(textures[i].data,textures[i].size,key))return false;
+		textureTable.get()[i]=key;
+	}
+	// Stessi flags del caso 0x15 del reader originale, in particolare menu stage00.
+	for(size_t i=0;i<meshes.size();++i)if(built[i]){
+		models[i].reset(new CModel);
+		auto model=models[i].get();if(!model)return false;
+		if(map->id==0){
+			switch(i-1){
+			case 0:case 1:case 2:case 3:case 4:case 5:case 6:
+			case 0xD:case 0xE:case 0x11:case 0x12:case 0x15:break;
+			default:model->flags|=0x40;break;
+			}
+		}
+		model->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+		model->partTextures=map->partTextures[i];
+	}
+	for(size_t i=0;i<models.size();++i)modelTable.get()[i]=models[i].release();
+	map->textures=textureTable.release();map->textureCount=textures.size();
+	map->models=modelTable.release();map->modelCount=meshes.size();
 	refs.committed=true;return true;
 }
 #endif

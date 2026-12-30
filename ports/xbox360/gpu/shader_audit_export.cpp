@@ -1,0 +1,61 @@
+// Usa il generatore reale host/shaders.cpp e le sue key note; niente risorse gioco.
+#include "xd3d.h"
+#include "snow.h"
+#include "shaderlist.h"
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <iterator>
+
+extern "C" {
+DWORD D3D__RenderState[RS_MAX]{};
+DWORD D3D__TextureState[4][32]{};
+}
+// Neve avanzata non appartiene alla baseline Xbox originale. Se un percorso
+// escluso viene invocato, fallire anziché alterarne il sorgente.
+const char* const SNOW_CONSTANTS_SOURCE="";
+std::string SnowToneSource(const char*,bool){throw std::runtime_error("snow non baseline");}
+std::string SnowFunctionsSource(bool){throw std::runtime_error("snow non baseline");}
+std::string SnowStartSource(uint32_t){throw std::runtime_error("snow non baseline");}
+std::string SnowTexelSource(uint32_t s){if(s)throw std::runtime_error("snow non baseline");return {};}
+std::string SnowEndSource(uint32_t){throw std::runtime_error("snow non baseline");}
+
+int main(int argc,char** argv) {
+    if(argc!=2)return 2;
+    unsetenv("JSRF_VIEW"); // audit del renderer normale
+    const std::filesystem::path dir=argv[1];
+    std::filesystem::create_directories(dir);
+    std::ofstream inventory(dir/"inventory.tsv");
+    if(!inventory)return 3;
+    auto save=[&](const char* stage,unsigned index,const std::string& code) {
+        const auto name=std::string(stage)+"_"+std::to_string(index)+".hlsl";
+        std::ofstream out(dir/name);out<<code;
+        if(!out)throw std::runtime_error("scrittura HLSL fallita");
+        inventory<<stage<<'\t'<<index<<"\tready\t"<<name<<'\n';
+    };
+    auto skip=[&](const char* stage,unsigned index,const char* why){inventory<<stage<<'\t'<<index<<'\t'<<why<<"\t-\n";};
+    for(unsigned i=0;i<std::size(LISTED_VERTICES);++i) {
+        const auto* v=LISTED_VERTICES[i];
+        if(v[0]>>16){skip("vs",i,"program-hash-only");continue;}
+        if(v[1]&(FIXED_SNOW|FIXED_SNOW_SKY)){skip("vs",i,"snow-modern");continue;}
+        save("vs",i,FixedVertexSource(v+1,std::uint16_t(v[0])));
+    }
+    const auto* p=LISTED_PIXELS;
+    const auto* end=p+std::size(LISTED_PIXELS);
+    for(int i=0;i<LISTED_PIXEL_COUNT;++i) {
+        std::uint32_t key[PIXEL_KEY_SIZE]{};
+        if(end-p<2)return 4;
+        const std::uint64_t used=p[0]|std::uint64_t(p[1])<<32;p+=2;
+        if(used>>48)return 4;
+        for(unsigned w=0;w<48;++w)if(used>>w&1){
+            if(p==end)return 4;key[w]=*p++;
+        }
+        if(key[PIXEL_KEY_SNOW]){skip("ps",i,"snow-modern");continue;}
+        save("ps",unsigned(i),PixelSource(key,PIXEL_KEY_SIZE));
+    }
+    if(p!=end||!inventory)return 5;
+    return 0;
+}

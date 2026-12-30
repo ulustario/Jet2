@@ -19,7 +19,7 @@ constexpr std::uint32_t page_size = 4096;
 template<class Provider, class Mutex>
 class VirtualMemory32 {
 public:
-    VirtualMemory32(Provider& provider, Mutex& mutex) noexcept : provider_(provider), mutex_(mutex) {}
+    constexpr VirtualMemory32(Provider& provider, Mutex& mutex) noexcept : provider_(provider), mutex_(mutex) {}
     VirtualMemory32(const VirtualMemory32&) = delete;
     VirtualMemory32& operator=(const VirtualMemory32&) = delete;
 

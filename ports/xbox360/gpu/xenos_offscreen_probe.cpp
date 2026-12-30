@@ -20,7 +20,9 @@ namespace {
 using namespace jet2::xbox360::graphics;
 constexpr std::uint32_t side=64;
 constexpr VkDeviceSize frame_bytes=side*side*4;
-#ifdef JET2_XENOS_GEOMETRY_DIAG
+#ifdef JET2_XENOS_INDEX_DIAG
+constexpr VkDeviceSize buffer_bytes=13*frame_bytes;
+#elif defined(JET2_XENOS_GEOMETRY_DIAG)
 constexpr VkDeviceSize buffer_bytes=7*frame_bytes;
 #elif defined(JET2_XENOS_TEXTURE_PROBE)
 constexpr VkDeviceSize buffer_bytes=texture_count*frame_bytes;
@@ -305,6 +307,9 @@ void record_clear(const Resources& s, unsigned frame, float red, float green, fl
     if(frame==5)draw_indexed_scene(s.cmd,s.scene);
     if(frame>=2&&frame<=4)diagnostic_geometry(s.cmd,s.scene,frame-2);
     if(frame==6)diagnostic_geometry(s.cmd,s.scene,3);
+#ifdef JET2_XENOS_INDEX_DIAG
+    if(frame>=7)diagnostic_index_format(s.cmd,s.scene,frame-7);
+#endif
 #endif
 #endif
     vkCmdEndRenderPass(s.cmd);
@@ -332,6 +337,9 @@ bool render(Resources& s) {
     record_clear(s,1,0,1,1); // ciano: BGRA FF FF 00 FF
 #ifdef JET2_XENOS_GEOMETRY_DIAG
     for(unsigned f=2;f<7;++f)record_clear(s,f,0,0,0);
+#ifdef JET2_XENOS_INDEX_DIAG
+    for(unsigned f=7;f<13;++f)record_clear(s,f,0,0,0);
+#endif
 #endif
 #endif
     VkBufferMemoryBarrier barrier{};
@@ -438,6 +446,15 @@ bool verify(Resources& s) {
     }
     const auto alt=check_scene(bytes+5*frame_bytes,frame_bytes);
     xsdk_log_write("XENON_GEOMETRY DIAG clear 0.75: checked=%u errors=%u",alt.checked,alt.errors);
+#ifdef JET2_XENOS_INDEX_DIAG
+    const char* idx_names[]={"native16 first0","native32 first0","LE16 first0","LE32 first0","native16 bindOffset6 first0","native32 bindOffset12 first0"};
+    for(unsigned f=7;f<13;++f) {
+        unsigned green=0,colored=0;
+        const auto* base=bytes+f*frame_bytes;
+        for(unsigned p=0;p<side*side;++p){const auto* at=base+p*4;if(at[0]||at[1]||at[2])++colored;if(at[0]<3&&at[1]>252&&at[2]<3)++green;}
+        xsdk_log_write("XENON_INDEX DIAG %s: green=%u colored=%u",idx_names[f-7],green,colored);
+    }
+#endif
 #endif
     for(unsigned f=1;f<2;++f)for(unsigned p=0;p<side*side;++p) {
 #elif defined(JET2_XENOS_TRIANGLE_PROBE)
@@ -457,7 +474,9 @@ bool verify(Resources& s) {
         }
     }
     // Esporta i pixel effettivamente letti dal render target (non un'immagine sintetica).
-#ifdef JET2_XENOS_GEOMETRY_DIAG
+#ifdef JET2_XENOS_INDEX_DIAG
+    FILE* ppm=std::fopen("game:\\jet2_index_diag.ppm","wb");
+#elif defined(JET2_XENOS_GEOMETRY_DIAG)
     FILE* ppm=std::fopen("game:\\jet2_geometry_diag.ppm","wb");
 #elif defined(JET2_XENOS_GEOMETRY_PROBE)
     FILE* ppm=std::fopen("game:\\jet2_geometry_readback.ppm","wb");
@@ -467,7 +486,9 @@ bool verify(Resources& s) {
     FILE* ppm=std::fopen("game:\\jet2_gpu_readback.ppm","wb");
 #endif
     if (ppm) {
-#ifdef JET2_XENOS_GEOMETRY_DIAG
+#ifdef JET2_XENOS_INDEX_DIAG
+        constexpr unsigned ppm_frames=13;
+#elif defined(JET2_XENOS_GEOMETRY_DIAG)
         constexpr unsigned ppm_frames=7;
 #else
         constexpr unsigned ppm_frames=2;
@@ -483,7 +504,9 @@ bool verify(Resources& s) {
             if (std::fwrite(row,1,sizeof(row),ppm)!=sizeof(row)) written=false;
         }
         if (std::fclose(ppm)!=0) written=false;
-#ifdef JET2_XENOS_GEOMETRY_DIAG
+#ifdef JET2_XENOS_INDEX_DIAG
+        xsdk_log_write(written?"XENON_INDEX DIAG IMAGE: jet2_index_diag.ppm":"XENON_INDEX DIAG IMAGE FAIL: write");
+#elif defined(JET2_XENOS_GEOMETRY_DIAG)
         xsdk_log_write(written?"XENON_GEOMETRY DIAG IMAGE: jet2_geometry_diag.ppm":"XENON_GEOMETRY DIAG IMAGE FAIL: write");
 #elif defined(JET2_XENOS_GEOMETRY_PROBE)
         xsdk_log_write(written?"XENON_GEOMETRY IMAGE: jet2_geometry_readback.ppm":"XENON_GEOMETRY IMAGE FAIL: write");
@@ -496,8 +519,12 @@ bool verify(Resources& s) {
         xsdk_log_write("XENON_GPU IMAGE FAIL: open");
     }
 #ifdef JET2_XENOS_GEOMETRY_DIAG
-    const char* names_out[]={"original","clear","index_no_depth","index_always","draw_no_depth","clear_075","index32_no_depth"};
-    for(unsigned f=0;f<7;++f) {
+    const char* names_out[]={"original","clear","index_no_depth","index_always","draw_no_depth","clear_075","index32_no_depth"
+#ifdef JET2_XENOS_INDEX_DIAG
+        ,"native16_first0","native32_first0","LE16_first0","LE32_first0","native16_bind6_first0","native32_bind12_first0"
+#endif
+    };
+    for(unsigned f=0;f<sizeof(names_out)/sizeof(names_out[0]);++f) {
         char file[96]{};
         std::snprintf(file,sizeof(file),"game:\\jet2_geom_%s.ppm",names_out[f]);
         FILE* p=std::fopen(file,"wb");if(!p)continue;

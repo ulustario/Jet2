@@ -1,0 +1,636 @@
+{
+  "archives": [
+    {
+      "archive": "boot.a",
+      "defined": 170,
+      "undefined": 183
+    }
+  ],
+  "defined": 170,
+  "external_upper_bound": 123,
+  "groups": {
+    "audio": 2,
+    "game-or-other": 103,
+    "graphics": 2,
+    "math": 7,
+    "runtime-cxx": 5,
+    "system": 4
+  },
+  "symbols": [
+    {
+      "demangled": "CloseHandle",
+      "group": "system",
+      "symbol": "CloseHandle"
+    },
+    {
+      "demangled": "CreateFileA",
+      "group": "system",
+      "symbol": "CreateFileA"
+    },
+    {
+      "demangled": "QueryPerformanceCounter",
+      "group": "system",
+      "symbol": "QueryPerformanceCounter"
+    },
+    {
+      "demangled": "Sleep",
+      "group": "system",
+      "symbol": "Sleep"
+    },
+    {
+      "demangled": "XDEVICE_TYPE_GAMEPAD_TABLE",
+      "group": "game-or-other",
+      "symbol": "XDEVICE_TYPE_GAMEPAD_TABLE"
+    },
+    {
+      "demangled": "XGetDevices",
+      "group": "graphics",
+      "symbol": "XGetDevices"
+    },
+    {
+      "demangled": "_Unwind_Resume",
+      "group": "runtime-cxx",
+      "symbol": "_Unwind_Resume"
+    },
+    {
+      "demangled": "InitInputs()",
+      "group": "game-or-other",
+      "symbol": "_Z10InitInputsv"
+    },
+    {
+      "demangled": "IsFadeOver()",
+      "group": "game-or-other",
+      "symbol": "_Z10IsFadeOverv"
+    },
+    {
+      "demangled": "PushMatrix()",
+      "group": "math",
+      "symbol": "_Z10PushMatrixv"
+    },
+    {
+      "demangled": "SeedRandom(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z10SeedRandomj"
+    },
+    {
+      "demangled": "ShutdownAdx()",
+      "group": "audio",
+      "symbol": "_Z11ShutdownAdxv"
+    },
+    {
+      "demangled": "StoreMatrix(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z11StoreMatrixPf"
+    },
+    {
+      "demangled": "FadeOutMusic(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z12FadeOutMusicj"
+    },
+    {
+      "demangled": "DisarmButtons()",
+      "group": "game-or-other",
+      "symbol": "_Z13DisarmButtonsv"
+    },
+    {
+      "demangled": "MGameGLCreate(CMGameGL**)",
+      "group": "graphics",
+      "symbol": "_Z13MGameGLCreatePP8CMGameGL"
+    },
+    {
+      "demangled": "StopAllSounds()",
+      "group": "game-or-other",
+      "symbol": "_Z13StopAllSoundsv"
+    },
+    {
+      "demangled": "IdentityMatrix()",
+      "group": "game-or-other",
+      "symbol": "_Z14IdentityMatrixv"
+    },
+    {
+      "demangled": "TranslateCoord(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z14TranslateCoordPf"
+    },
+    {
+      "demangled": "getVblankCount()",
+      "group": "game-or-other",
+      "symbol": "_Z14getVblankCountv"
+    },
+    {
+      "demangled": "DrawDebugExtras()",
+      "group": "game-or-other",
+      "symbol": "_Z15DrawDebugExtrasv"
+    },
+    {
+      "demangled": "initFileManager(CActRoot*)",
+      "group": "game-or-other",
+      "symbol": "_Z15initFileManagerP8CActRoot"
+    },
+    {
+      "demangled": "MMath_Initialize()",
+      "group": "math",
+      "symbol": "_Z16MMath_Initializev"
+    },
+    {
+      "demangled": "SetFadeEndColour(unsigned int, float)",
+      "group": "game-or-other",
+      "symbol": "_Z16SetFadeEndColourjf"
+    },
+    {
+      "demangled": "CreateDrawFactory(CMGameGL*, CDrawFactory**)",
+      "group": "game-or-other",
+      "symbol": "_Z17CreateDrawFactoryP8CMGameGLPP12CDrawFactory"
+    },
+    {
+      "demangled": "CreateSoundSystem(unsigned int, IUnknown**, IUnknown*)",
+      "group": "game-or-other",
+      "symbol": "_Z17CreateSoundSystemjPP8IUnknownS0_"
+    },
+    {
+      "demangled": "setVBlankCallback(void (*)(_D3DVBLANKDATA*))",
+      "group": "game-or-other",
+      "symbol": "_Z17setVBlankCallbackPFvP14_D3DVBLANKDATAE"
+    },
+    {
+      "demangled": "CreateInputManager(unsigned int, unsigned int, unsigned int, IInputManager**, IUnknown*)",
+      "group": "game-or-other",
+      "symbol": "_Z18CreateInputManagerjjjPP13IInputManagerP8IUnknown"
+    },
+    {
+      "demangled": "MMatrix_Initialize(unsigned int)",
+      "group": "math",
+      "symbol": "_Z18MMatrix_Initializej"
+    },
+    {
+      "demangled": "UninitializeSinCos()",
+      "group": "game-or-other",
+      "symbol": "_Z18UninitializeSinCosv"
+    },
+    {
+      "demangled": "MMath_ExportLibrary()",
+      "group": "math",
+      "symbol": "_Z19MMath_ExportLibraryv"
+    },
+    {
+      "demangled": "MMatrix_Uninitialize()",
+      "group": "math",
+      "symbol": "_Z20MMatrix_Uninitializev"
+    },
+    {
+      "demangled": "MMatrix_ExportLibrary()",
+      "group": "math",
+      "symbol": "_Z21MMatrix_ExportLibraryv"
+    },
+    {
+      "demangled": "rdtsc()",
+      "group": "game-or-other",
+      "symbol": "_Z5rdtscv"
+    },
+    {
+      "demangled": "LookAt(float*, float*, int)",
+      "group": "game-or-other",
+      "symbol": "_Z6LookAtPfS_i"
+    },
+    {
+      "demangled": "FileGet(eFILETYPE, unsigned int, unsigned int, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z7FileGet9eFILETYPEjjj"
+    },
+    {
+      "demangled": "StartADX()",
+      "group": "audio",
+      "symbol": "_Z8StartADXv"
+    },
+    {
+      "demangled": "setMusic(int, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z8setMusicij"
+    },
+    {
+      "demangled": "PopMatrix()",
+      "group": "math",
+      "symbol": "_Z9PopMatrixv"
+    },
+    {
+      "demangled": "playSound(unsigned int, unsigned int, _D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z9playSoundjjP10_D3DVECTOR"
+    },
+    {
+      "demangled": "readInput()",
+      "group": "game-or-other",
+      "symbol": "_Z9readInputv"
+    },
+    {
+      "demangled": "CActSequence::CActSequence(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN12CActSequenceC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CFadeManager::CFadeManager(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN12CFadeManagerC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CTalkRegistry::TestTriggers()",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTalkRegistry12TestTriggersEv"
+    },
+    {
+      "demangled": "CTalkRegistry::ClearTriggers()",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTalkRegistry13ClearTriggersEv"
+    },
+    {
+      "demangled": "CTextureSlots::ReleaseTexture(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextureSlots14ReleaseTextureEj"
+    },
+    {
+      "demangled": "CTextureSlots::CreateRenderTargetKey(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextureSlots21CreateRenderTargetKeyEj"
+    },
+    {
+      "demangled": "CTrtSoundXbox::CTrtSoundXbox(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTrtSoundXboxC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CPointRegistry::RunQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CPointRegistry10RunQueriesEv"
+    },
+    {
+      "demangled": "CPointRegistry::ClearQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CPointRegistry12ClearQueriesEv"
+    },
+    {
+      "demangled": "CSysTagManager::RunQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CSysTagManager10RunQueriesEv"
+    },
+    {
+      "demangled": "CSysTagManager::ClearQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CSysTagManager12ClearQueriesEv"
+    },
+    {
+      "demangled": "CLightingAction::setAmbientColour(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN15CLightingAction16setAmbientColourEj"
+    },
+    {
+      "demangled": "CLightingAction::setColour(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN15CLightingAction9setColourEj"
+    },
+    {
+      "demangled": "CSysColiManager::RunAllQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN15CSysColiManager13RunAllQueriesEv"
+    },
+    {
+      "demangled": "CSysColiManager::reset()",
+      "group": "game-or-other",
+      "symbol": "_ZN15CSysColiManager5resetEv"
+    },
+    {
+      "demangled": "CXboxSaveManager::SaveDataExists(SXboxSaveInfoHeader*)",
+      "group": "game-or-other",
+      "symbol": "_ZN16CXboxSaveManager14SaveDataExistsEP19SXboxSaveInfoHeader"
+    },
+    {
+      "demangled": "GraphicsSettings::getGraphicsSetting(eGRAPHICSSETTINGTYPE)",
+      "group": "game-or-other",
+      "symbol": "_ZN16GraphicsSettings18getGraphicsSettingE20eGRAPHICSSETTINGTYPE"
+    },
+    {
+      "demangled": "CSysPortalManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN17CSysPortalManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysRacePathManager::UpdateMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN19CSysRacePathManager13UpdateMembersEv"
+    },
+    {
+      "demangled": "CSysBoxRegionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN20CSysBoxRegionManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysDeathWarpManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN20CSysDeathWarpManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysTeleporterManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN21CSysTeleporterManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysPlaneRegionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN22CSysPlaneRegionManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysCameraRegionManager::calledDuringExec()",
+      "group": "game-or-other",
+      "symbol": "_ZN23CSysCameraRegionManager16calledDuringExecEv"
+    },
+    {
+      "demangled": "CSysRouteSectionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN23CSysRouteSectionManager11TestMembersEv"
+    },
+    {
+      "demangled": "CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN24CTrtADXStreamManagerXboxC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CSysExitNameRegionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN25CSysExitNameRegionManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysChallengeRegionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN26CSysChallengeRegionManager11TestMembersEv"
+    },
+    {
+      "demangled": "FRNG::seed(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN4FRNG4seedEj"
+    },
+    {
+      "demangled": "Timer::calculateElapsedTime(LARGE_INTEGER*, LARGE_INTEGER, LARGE_INTEGER)",
+      "group": "game-or-other",
+      "symbol": "_ZN5Timer20calculateElapsedTimeEP13LARGE_INTEGERS0_S0_"
+    },
+    {
+      "demangled": "CModel::SetPartColour(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel13SetPartColourEj"
+    },
+    {
+      "demangled": "CRumble::Update(int, unsigned int, IInputDevice*)",
+      "group": "game-or-other",
+      "symbol": "_ZN7CRumble6UpdateEijP12IInputDevice"
+    },
+    {
+      "demangled": "CMusashi::CreateShaders()",
+      "group": "game-or-other",
+      "symbol": "_ZN8CMusashi13CreateShadersEv"
+    },
+    {
+      "demangled": "CProgress::Hide()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CProgress4HideEv"
+    },
+    {
+      "demangled": "vtable for __cxxabiv1::__class_type_info",
+      "group": "runtime-cxx",
+      "symbol": "_ZTVN10__cxxabiv117__class_type_infoE"
+    },
+    {
+      "demangled": "vtable for __cxxabiv1::__si_class_type_info",
+      "group": "runtime-cxx",
+      "symbol": "_ZTVN10__cxxabiv120__si_class_type_infoE"
+    },
+    {
+      "demangled": "operator delete(void*, unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_ZdlPvm"
+    },
+    {
+      "demangled": "operator new(unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_Znwm"
+    },
+    {
+      "demangled": "__gxx_personality_v0",
+      "group": "game-or-other",
+      "symbol": "__gxx_personality_v0"
+    },
+    {
+      "demangled": "g_BoxRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_BoxRegionManager"
+    },
+    {
+      "demangled": "g_CameraRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_CameraRegionManager"
+    },
+    {
+      "demangled": "g_ChallengeRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_ChallengeRegionManager"
+    },
+    {
+      "demangled": "g_DeathWarpManager",
+      "group": "game-or-other",
+      "symbol": "g_DeathWarpManager"
+    },
+    {
+      "demangled": "g_ExitNameRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_ExitNameRegionManager"
+    },
+    {
+      "demangled": "g_PlaneRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_PlaneRegionManager"
+    },
+    {
+      "demangled": "g_PortalManager",
+      "group": "game-or-other",
+      "symbol": "g_PortalManager"
+    },
+    {
+      "demangled": "g_RacePathManager",
+      "group": "game-or-other",
+      "symbol": "g_RacePathManager"
+    },
+    {
+      "demangled": "g_TeleporterManager",
+      "group": "game-or-other",
+      "symbol": "g_TeleporterManager"
+    },
+    {
+      "demangled": "g_XboxSaveManager",
+      "group": "game-or-other",
+      "symbol": "g_XboxSaveManager"
+    },
+    {
+      "demangled": "g_activeController",
+      "group": "game-or-other",
+      "symbol": "g_activeController"
+    },
+    {
+      "demangled": "g_alphaBlendEnabled",
+      "group": "game-or-other",
+      "symbol": "g_alphaBlendEnabled"
+    },
+    {
+      "demangled": "g_collisionManager",
+      "group": "game-or-other",
+      "symbol": "g_collisionManager"
+    },
+    {
+      "demangled": "g_drawFactory",
+      "group": "game-or-other",
+      "symbol": "g_drawFactory"
+    },
+    {
+      "demangled": "g_fRng",
+      "group": "game-or-other",
+      "symbol": "g_fRng"
+    },
+    {
+      "demangled": "g_fogEnable",
+      "group": "game-or-other",
+      "symbol": "g_fogEnable"
+    },
+    {
+      "demangled": "g_gammaRamp",
+      "group": "game-or-other",
+      "symbol": "g_gammaRamp"
+    },
+    {
+      "demangled": "g_graphicsSettings",
+      "group": "game-or-other",
+      "symbol": "g_graphicsSettings"
+    },
+    {
+      "demangled": "g_inputManager",
+      "group": "game-or-other",
+      "symbol": "g_inputManager"
+    },
+    {
+      "demangled": "g_inputManagerRecreated",
+      "group": "game-or-other",
+      "symbol": "g_inputManagerRecreated"
+    },
+    {
+      "demangled": "g_inputs",
+      "group": "game-or-other",
+      "symbol": "g_inputs"
+    },
+    {
+      "demangled": "g_lightStack",
+      "group": "game-or-other",
+      "symbol": "g_lightStack"
+    },
+    {
+      "demangled": "g_lighting",
+      "group": "game-or-other",
+      "symbol": "g_lighting"
+    },
+    {
+      "demangled": "g_lpActMan",
+      "group": "game-or-other",
+      "symbol": "g_lpActMan"
+    },
+    {
+      "demangled": "g_lpMusashi",
+      "group": "game-or-other",
+      "symbol": "g_lpMusashi"
+    },
+    {
+      "demangled": "g_lpProgress",
+      "group": "game-or-other",
+      "symbol": "g_lpProgress"
+    },
+    {
+      "demangled": "g_lpTagManager",
+      "group": "game-or-other",
+      "symbol": "g_lpTagManager"
+    },
+    {
+      "demangled": "g_lpTimesNewRoman",
+      "group": "game-or-other",
+      "symbol": "g_lpTimesNewRoman"
+    },
+    {
+      "demangled": "g_objectCount",
+      "group": "game-or-other",
+      "symbol": "g_objectCount"
+    },
+    {
+      "demangled": "g_pMGameGLInterface",
+      "group": "game-or-other",
+      "symbol": "g_pMGameGLInterface"
+    },
+    {
+      "demangled": "g_pointRegistry",
+      "group": "game-or-other",
+      "symbol": "g_pointRegistry"
+    },
+    {
+      "demangled": "g_quadBatch",
+      "group": "game-or-other",
+      "symbol": "g_quadBatch"
+    },
+    {
+      "demangled": "g_routeSectionManager",
+      "group": "game-or-other",
+      "symbol": "g_routeSectionManager"
+    },
+    {
+      "demangled": "g_rumble",
+      "group": "game-or-other",
+      "symbol": "g_rumble"
+    },
+    {
+      "demangled": "g_soundSystem",
+      "group": "game-or-other",
+      "symbol": "g_soundSystem"
+    },
+    {
+      "demangled": "g_specularEnable",
+      "group": "game-or-other",
+      "symbol": "g_specularEnable"
+    },
+    {
+      "demangled": "g_talkRegistry",
+      "group": "game-or-other",
+      "symbol": "g_talkRegistry"
+    },
+    {
+      "demangled": "g_texIndex",
+      "group": "game-or-other",
+      "symbol": "g_texIndex"
+    },
+    {
+      "demangled": "g_texIndexPerStage",
+      "group": "game-or-other",
+      "symbol": "g_texIndexPerStage"
+    },
+    {
+      "demangled": "g_textureOps",
+      "group": "game-or-other",
+      "symbol": "g_textureOps"
+    },
+    {
+      "demangled": "g_textureSlots",
+      "group": "game-or-other",
+      "symbol": "g_textureSlots"
+    },
+    {
+      "demangled": "g_timer",
+      "group": "game-or-other",
+      "symbol": "g_timer"
+    },
+    {
+      "demangled": "memset",
+      "group": "game-or-other",
+      "symbol": "memset"
+    }
+  ]
+}

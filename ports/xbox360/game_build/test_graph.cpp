@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
-ScratchPad g_scratchPad;
+// g_scratchPad proviene ora dalla vera unità dati JSRF/data_00231D40.cpp.
 // Il test non deve percorrere il caso matrice: finché il backend matematico
 // non viene collegato, qualsiasi suo utilizzo è un fallimento reale.
 void PushMatrix() { std::abort(); }

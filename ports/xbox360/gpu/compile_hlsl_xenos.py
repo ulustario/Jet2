@@ -158,8 +158,10 @@ def compile_stage(dxc,val,source,stage):
         args=[dxc,"-E","main","-T",stage+"_6_0","-spirv","-fvk-use-dx-layout",
               "-fspv-target-env=vulkan1.0","-fvk-stage-io-order=decl","-O3"]
         args+=["-fvk-invert-y" if stage=="vs" else "-fvk-use-dx-position-w"]
-        subprocess.run(args+["-Fo",str(dst),str(src)],check=True)
-        subprocess.run([val,"--target-env","vulkan1.0",str(dst)],check=True)
+        for command in (args+["-Fo",str(dst),str(src)],[val,"--target-env","vulkan1.0",str(dst)]):
+            result=subprocess.run(command,capture_output=True,text=True)
+            if result.returncode:
+                raise ShaderError((result.stderr or result.stdout or f"exit {result.returncode}").strip())
         data=dst.read_bytes()
     words,bindings=reflect(data,stage,plan)
     return words,{"source_sha256":hashlib.sha256(source.encode()).hexdigest(),

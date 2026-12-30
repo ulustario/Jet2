@@ -1,0 +1,199 @@
+{
+  "blocked": 8,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "first_causes": {
+    "cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘const tWAVEFORMATEX*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "intrin.h: No such file or directory": 3,
+    "piii.h: No such file or directory": 2,
+    "‘XCreateSaveGame’ was not declared in this scope": 1
+  },
+  "flags": [],
+  "passed": 19,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/data_0022FCE0.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/data_00231D40.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/CTextureSlots.cpp:363:16: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Core/CTextureSlots.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Effect/ModelShaders.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Input/PadHost.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Input/Rumble.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CPointRegistry.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysTagManager.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysColiManager.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Effect/CLightingAction.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CProgressObject.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/TalkTriggers.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysDeathWarpManager.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/CSysCameraRegionManager.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Hud/Timer.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/CModel.cpp:92:13: error: ‘XCreateSaveGame’ was not declared in this scope",
+        "JSRF/Mission/CModel.cpp:130:21: error: ‘GetDiskFreeSpaceEx’ was not declared in this scope",
+        "JSRF/Mission/CModel.cpp:134:29: error: ‘XCreateSaveGame’ was not declared in this scope",
+        "JSRF/Mission/CModel.cpp:159:13: error: ‘XCreateSaveGame’ was not declared in this scope",
+        "JSRF/Mission/CModel.cpp:195:35: error: ‘XCalculateSignatureBegin’ was not declared in this scope"
+      ],
+      "path": "JSRF/Mission/CModel.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Sound/CTrtADXStreamManagerXbox.cpp:6:10: fatal error: intrin.h: No such file or directory"
+      ],
+      "path": "JSRF/Sound/CTrtADXStreamManagerXbox.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Sound/SoundBankPlay.cpp:121:35: error: cast from ‘const tWAVEFORMATEX*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Sound/SoundBankPlay.cpp:137:44: error: cast from ‘BYTE*’ {aka ‘unsigned char*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Sound/SoundBankPlay.cpp:204:22: error: ‘copy’ was not declared in this scope; did you mean ‘std::copy’?"
+      ],
+      "path": "JSRF/Sound/SoundBankPlay.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/ModelMeshDraw.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CSysPortalManager.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CSysTeleporterManager.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "MUSASHI/MMatrix.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "MUSASHI/MMath.cpp:86:10: fatal error: intrin.h: No such file or directory"
+      ],
+      "path": "MUSASHI/MMath.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "MUSASHI/CollisionPlane.cpp:56:10: fatal error: piii.h: No such file or directory"
+      ],
+      "path": "MUSASHI/CollisionPlane.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "MUSASHI/MatrixStack.cpp:12:10: fatal error: piii.h: No such file or directory"
+      ],
+      "path": "MUSASHI/MatrixStack.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "MUSASHI/MatrixQuaternions.cpp",
+      "role": "closure-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "MUSASHI/LinearCurve.cpp:28:10: fatal error: intrin.h: No such file or directory"
+      ],
+      "path": "MUSASHI/LinearCurve.cpp",
+      "role": "closure-audit"
+    }
+  ]
+}

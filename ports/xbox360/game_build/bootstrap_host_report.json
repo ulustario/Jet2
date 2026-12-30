@@ -1,0 +1,39 @@
+{
+  "blocked": 0,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "first_causes": {},
+  "flags": [],
+  "passed": 5,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Jet2.cpp",
+      "role": "bootstrap"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Musashi.cpp",
+      "role": "bootstrap"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/ActMan.cpp",
+      "role": "bootstrap"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/Action.cpp",
+      "role": "bootstrap"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CTitleScreen.cpp",
+      "role": "bootstrap"
+    }
+  ]
+}

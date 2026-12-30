@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.25)
+project(jet2_stage_probe CXX)
+add_executable(jet2_360_stage_test main.cpp ../stage_bin_endian_test.cpp ../stage_extras_test.cpp)
+set_source_files_properties(../stage_bin_endian_test.cpp PROPERTIES COMPILE_DEFINITIONS "main=jet2_stage_bin_test")
+set_source_files_properties(../stage_extras_test.cpp PROPERTIES COMPILE_DEFINITIONS "main=jet2_stage_extras_test")
+set_target_properties(jet2_360_stage_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_options(jet2_360_stage_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+xsdk_add_xex(jet2_360_stage_test NAME "Jet2 Stage regression")

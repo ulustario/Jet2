@@ -138,9 +138,17 @@ static void Unswizzle(const uint8_t * src, uint8_t * dst, UINT width, UINT heigh
 		for (UINT y = 0; y < height; y++, oy = (oy - my) & my) {
 			UINT ox = 0;
 			uint8_t * out = dst + (size_t)(z * height + y) * width * bytes;
-			// Riorganizza solo byte del payload (nessuna lettura endian o allineamento implicito).
-			for (UINT x = 0; x < width; x++, ox = (ox - mx) & mx)
-				memcpy(out + (size_t)x * bytes, src + (size_t)(ox + oy + oz) * bytes, bytes);
+			// Copie a dimensione costante: nessuna lettura endian/allineamento,
+			// ma manteniamo i loop specializzati del renderer PC.
+			if (bytes == 4) {
+				for (UINT x = 0; x < width; x++, ox = (ox - mx) & mx)
+					memcpy(out + (size_t)x * 4, src + (size_t)(ox + oy + oz) * 4, 4);
+			} else if (bytes == 2) {
+				for (UINT x = 0; x < width; x++, ox = (ox - mx) & mx)
+					memcpy(out + (size_t)x * 2, src + (size_t)(ox + oy + oz) * 2, 2);
+			} else {
+				for (UINT x = 0; x < width; x++, ox = (ox - mx) & mx) out[x] = src[ox + oy + oz];
+			}
 		}
 	}
 }

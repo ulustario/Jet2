@@ -13,6 +13,9 @@
 #include <vector>
 #include "host.h"
 #include "net.h"
+#ifdef JET2_XBOX360_TARGET
+#include "xbox360/whole_file.hpp"
+#endif
 extern "C" void HostNetCancel(void);   // host/online.cpp
 void HostFinishDrawing();               // host/device.cpp
 
@@ -304,19 +307,30 @@ extern "C" int HostDiscFileExists(const char * name) {
 static void * ReadWhole(const std::wstring & path, unsigned * size) {
 	HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
 	if (file == INVALID_HANDLE_VALUE) return nullptr;
+#ifdef JET2_XBOX360_TARGET
+	DWORD bytes = GetFileSize(file, nullptr);
+	void * block = jet2::xbox360::ReadWholeOwned(file, bytes);
+#else
 	DWORD bytes = GetFileSize(file, nullptr), done = 0;
 	void * block = bytes && bytes != INVALID_FILE_SIZE ? malloc(bytes) : nullptr;
 	if (block && (!ReadFile(file, block, bytes, &done, nullptr) || done != bytes)) { free(block); block = nullptr; }
+#endif
 	CloseHandle(file);
 	if (block && size) *size = bytes;
 	return block;
 }
 
-// Reads a whole disc file into malloc'd memory, NULL if missing
+// Reads a whole disc file; release via HostDiscFileFree (malloc on desktop, VirtualAlloc on Xbox 360).
 extern "C" void * HostDiscFileWhole(const char * name, unsigned * size) { return ReadWhole(TranslateRead(name), size); }
 extern "C" void * HostDiscFileOriginal(const char * name, unsigned * size) { return ReadWhole(Translate(name), size); }
 
-extern "C" void HostDiscFileFree(void * block) { free(block); }
+extern "C" void HostDiscFileFree(void * block) {
+#ifdef JET2_XBOX360_TARGET
+	jet2::xbox360::ReleaseWholeOwned(block);
+#else
+	free(block);
+#endif
+}
 
 // Length of an ADX stream in 60 Hz frames from its header, 0 if missing. Network sessions time the music with it.
 extern "C" int HostStreamFrames(const char * name) {

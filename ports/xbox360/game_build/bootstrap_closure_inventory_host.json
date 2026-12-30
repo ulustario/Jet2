@@ -1,0 +1,3021 @@
+{
+  "archives": [
+    {
+      "archive": "bootstrap.a",
+      "defined": 170,
+      "undefined": 183
+    },
+    {
+      "archive": "core.a",
+      "defined": 2404,
+      "undefined": 522
+    }
+  ],
+  "defined": 2564,
+  "external_upper_bound": 475,
+  "groups": {
+    "audio": 34,
+    "game-or-other": 383,
+    "graphics": 8,
+    "math": 20,
+    "runtime-cxx": 23,
+    "system": 7
+  },
+  "symbols": [
+    {
+      "demangled": "CloseHandle",
+      "group": "system",
+      "symbol": "CloseHandle"
+    },
+    {
+      "demangled": "CreateFileA",
+      "group": "system",
+      "symbol": "CreateFileA"
+    },
+    {
+      "demangled": "D3DResource_AddRef",
+      "group": "graphics",
+      "symbol": "D3DResource_AddRef"
+    },
+    {
+      "demangled": "D3DResource_Release",
+      "group": "graphics",
+      "symbol": "D3DResource_Release"
+    },
+    {
+      "demangled": "Direct3D_CheckDepthStencilMatch",
+      "group": "graphics",
+      "symbol": "Direct3D_CheckDepthStencilMatch"
+    },
+    {
+      "demangled": "Direct3D_CheckDeviceFormat",
+      "group": "graphics",
+      "symbol": "Direct3D_CheckDeviceFormat"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_AddRef",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_AddRef"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_GetCurrentPosition",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_GetCurrentPosition"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_GetStatus",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_GetStatus"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_Lock",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_Lock"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_Play",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_Play"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_Release",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_Release"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetAllParameters",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetAllParameters"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetBufferData",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetBufferData"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetConeOutsideVolume",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetConeOutsideVolume"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetCurrentPosition",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetCurrentPosition"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetEG",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetEG"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetFilter",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetFilter"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetFrequency",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetFrequency"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetI3DL2Source",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetI3DL2Source"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetLFO",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetLFO"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetLoopRegion",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetLoopRegion"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetMaxDistance",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetMaxDistance"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetMinDistance",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetMinDistance"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetMixBins",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetMixBins"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetMode",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetMode"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetPosition",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetPosition"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_SetVolume",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_SetVolume"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_Stop",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_Stop"
+    },
+    {
+      "demangled": "IDirectSoundBuffer_Unlock",
+      "group": "audio",
+      "symbol": "IDirectSoundBuffer_Unlock"
+    },
+    {
+      "demangled": "IDirectSound_AddRef",
+      "group": "audio",
+      "symbol": "IDirectSound_AddRef"
+    },
+    {
+      "demangled": "IDirectSound_CreateSoundBuffer",
+      "group": "audio",
+      "symbol": "IDirectSound_CreateSoundBuffer"
+    },
+    {
+      "demangled": "IDirectSound_GetCaps",
+      "group": "audio",
+      "symbol": "IDirectSound_GetCaps"
+    },
+    {
+      "demangled": "IDirectSound_GetSpeakerConfig",
+      "group": "audio",
+      "symbol": "IDirectSound_GetSpeakerConfig"
+    },
+    {
+      "demangled": "IDirectSound_Release",
+      "group": "audio",
+      "symbol": "IDirectSound_Release"
+    },
+    {
+      "demangled": "IDirectSound_SetAllParameters",
+      "group": "audio",
+      "symbol": "IDirectSound_SetAllParameters"
+    },
+    {
+      "demangled": "IDirectSound_SetCooperativeLevel",
+      "group": "audio",
+      "symbol": "IDirectSound_SetCooperativeLevel"
+    },
+    {
+      "demangled": "IDirectSound_SetPosition",
+      "group": "audio",
+      "symbol": "IDirectSound_SetPosition"
+    },
+    {
+      "demangled": "KernelVirtualAlloc",
+      "group": "system",
+      "symbol": "KernelVirtualAlloc"
+    },
+    {
+      "demangled": "KernelVirtualFree",
+      "group": "system",
+      "symbol": "KernelVirtualFree"
+    },
+    {
+      "demangled": "QueryPerformanceCounter",
+      "group": "system",
+      "symbol": "QueryPerformanceCounter"
+    },
+    {
+      "demangled": "QueryPerformanceFrequency",
+      "group": "system",
+      "symbol": "QueryPerformanceFrequency"
+    },
+    {
+      "demangled": "Sleep",
+      "group": "system",
+      "symbol": "Sleep"
+    },
+    {
+      "demangled": "XDEVICE_TYPE_GAMEPAD_TABLE",
+      "group": "game-or-other",
+      "symbol": "XDEVICE_TYPE_GAMEPAD_TABLE"
+    },
+    {
+      "demangled": "XGetDevices",
+      "group": "graphics",
+      "symbol": "XGetDevices"
+    },
+    {
+      "demangled": "XGetVideoFlags",
+      "group": "graphics",
+      "symbol": "XGetVideoFlags"
+    },
+    {
+      "demangled": "XGetVideoStandard",
+      "group": "graphics",
+      "symbol": "XGetVideoStandard"
+    },
+    {
+      "demangled": "_GLOBAL_OFFSET_TABLE_",
+      "group": "game-or-other",
+      "symbol": "_GLOBAL_OFFSET_TABLE_"
+    },
+    {
+      "demangled": "_Unwind_Resume",
+      "group": "runtime-cxx",
+      "symbol": "_Unwind_Resume"
+    },
+    {
+      "demangled": "DistanceXZ(float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z10DistanceXZPfS_"
+    },
+    {
+      "demangled": "LoadMatrix(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z10LoadMatrixPf"
+    },
+    {
+      "demangled": "PushMatrix()",
+      "group": "math",
+      "symbol": "_Z10PushMatrixv"
+    },
+    {
+      "demangled": "ScaleCoord(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z10ScaleCoordPf"
+    },
+    {
+      "demangled": "SeedRandom(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z10SeedRandomj"
+    },
+    {
+      "demangled": "StageIndex(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z10StageIndexj"
+    },
+    {
+      "demangled": "StartLogos(CActSequence*)",
+      "group": "game-or-other",
+      "symbol": "_Z10StartLogosP12CActSequence"
+    },
+    {
+      "demangled": "MakeSegment(float*, float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z11MakeSegmentPfS_S_"
+    },
+    {
+      "demangled": "MultiMatrix(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z11MultiMatrixPf"
+    },
+    {
+      "demangled": "RotateCoord(int*, int)",
+      "group": "math",
+      "symbol": "_Z11RotateCoordPii"
+    },
+    {
+      "demangled": "ShutdownAdx()",
+      "group": "audio",
+      "symbol": "_Z11ShutdownAdxv"
+    },
+    {
+      "demangled": "StoreMatrix(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z11StoreMatrixPf"
+    },
+    {
+      "demangled": "vNormalized(_D3DVECTOR*, _D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z11vNormalizedP10_D3DVECTORS0_"
+    },
+    {
+      "demangled": "FadeOutMusic(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z12FadeOutMusicj"
+    },
+    {
+      "demangled": "IsInTriangle(float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z12IsInTrianglePfS_"
+    },
+    {
+      "demangled": "MakeTriangle(float*, float*, float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z12MakeTrianglePfS_S_S_"
+    },
+    {
+      "demangled": "vDistSquared(_D3DVECTOR*, _D3DVECTOR*)",
+      "group": "math",
+      "symbol": "_Z12vDistSquaredP10_D3DVECTORS0_"
+    },
+    {
+      "demangled": "IsReadPending()",
+      "group": "game-or-other",
+      "symbol": "_Z13IsReadPendingv"
+    },
+    {
+      "demangled": "MGameGLCreate(CMGameGL**)",
+      "group": "graphics",
+      "symbol": "_Z13MGameGLCreatePP8CMGameGL"
+    },
+    {
+      "demangled": "RelocateModel(FileSection*, ModelNode*)",
+      "group": "game-or-other",
+      "symbol": "_Z13RelocateModelP11FileSectionP9ModelNode"
+    },
+    {
+      "demangled": "StopAllSounds()",
+      "group": "game-or-other",
+      "symbol": "_Z13StopAllSoundsv"
+    },
+    {
+      "demangled": "vNormalizedEx(_D3DVECTOR*, _D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z13vNormalizedExP10_D3DVECTORS0_"
+    },
+    {
+      "demangled": "CreateSaveMenu(int, void*)",
+      "group": "game-or-other",
+      "symbol": "_Z14CreateSaveMenuiPv"
+    },
+    {
+      "demangled": "DistanceToLine(float*, float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z14DistanceToLinePfS_S_"
+    },
+    {
+      "demangled": "IdentityMatrix()",
+      "group": "game-or-other",
+      "symbol": "_Z14IdentityMatrixv"
+    },
+    {
+      "demangled": "IsPointBetween(float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z14IsPointBetweenPfS_"
+    },
+    {
+      "demangled": "IsSoundPlaying(int)",
+      "group": "game-or-other",
+      "symbol": "_Z14IsSoundPlayingi"
+    },
+    {
+      "demangled": "ReleaseWavInfo(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z14ReleaseWavInfoj"
+    },
+    {
+      "demangled": "RelocateMotion(Motion*)",
+      "group": "game-or-other",
+      "symbol": "_Z14RelocateMotionP6Motion"
+    },
+    {
+      "demangled": "SpheresOverlap(float*, float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z14SpheresOverlapPfS_S_"
+    },
+    {
+      "demangled": "TranslateCoord(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z14TranslateCoordPf"
+    },
+    {
+      "demangled": "getVblankCount()",
+      "group": "game-or-other",
+      "symbol": "_Z14getVblankCountv"
+    },
+    {
+      "demangled": "DistanceToPlane(float*, float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z15DistanceToPlanePfS_S_"
+    },
+    {
+      "demangled": "DrawDebugExtras()",
+      "group": "game-or-other",
+      "symbol": "_Z15DrawDebugExtrasv"
+    },
+    {
+      "demangled": "GetReadAttempts()",
+      "group": "game-or-other",
+      "symbol": "_Z15GetReadAttemptsv"
+    },
+    {
+      "demangled": "TextStringWidth(float, char*)",
+      "group": "game-or-other",
+      "symbol": "_Z15TextStringWidthfPc"
+    },
+    {
+      "demangled": "TransformNormal(float*, float*)",
+      "group": "math",
+      "symbol": "_Z15TransformNormalPfS_"
+    },
+    {
+      "demangled": "TransformVertex(float*, float*)",
+      "group": "math",
+      "symbol": "_Z15TransformVertexPfS_"
+    },
+    {
+      "demangled": "freeCurrentFile()",
+      "group": "game-or-other",
+      "symbol": "_Z15freeCurrentFilev"
+    },
+    {
+      "demangled": "initFileManager(CActRoot*)",
+      "group": "game-or-other",
+      "symbol": "_Z15initFileManagerP8CActRoot"
+    },
+    {
+      "demangled": "FillPauseSummary(MissionStats*)",
+      "group": "game-or-other",
+      "symbol": "_Z16FillPauseSummaryP12MissionStats"
+    },
+    {
+      "demangled": "MMath_Initialize()",
+      "group": "math",
+      "symbol": "_Z16MMath_Initializev"
+    },
+    {
+      "demangled": "CreateDrawFactory(CMGameGL*, CDrawFactory**)",
+      "group": "game-or-other",
+      "symbol": "_Z17CreateDrawFactoryP8CMGameGLPP12CDrawFactory"
+    },
+    {
+      "demangled": "CreateSoundSystem(unsigned int, IUnknown**, IUnknown*)",
+      "group": "game-or-other",
+      "symbol": "_Z17CreateSoundSystemjPP8IUnknownS0_"
+    },
+    {
+      "demangled": "FindFreeSoundCopy(unsigned int, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z17FindFreeSoundCopyjj"
+    },
+    {
+      "demangled": "TransformVertices(MGLTRANSFORMVERTICES*, unsigned int)",
+      "group": "math",
+      "symbol": "_Z17TransformVerticesP20MGLTRANSFORMVERTICESj"
+    },
+    {
+      "demangled": "setVBlankCallback(void (*)(_D3DVBLANKDATA*))",
+      "group": "game-or-other",
+      "symbol": "_Z17setVBlankCallbackPFvP14_D3DVBLANKDATAE"
+    },
+    {
+      "demangled": "CheckSaveIntegrity()",
+      "group": "game-or-other",
+      "symbol": "_Z18CheckSaveIntegrityv"
+    },
+    {
+      "demangled": "CreateInputManager(unsigned int, unsigned int, unsigned int, IInputManager**, IUnknown*)",
+      "group": "game-or-other",
+      "symbol": "_Z18CreateInputManagerjjjPP13IInputManagerP8IUnknown"
+    },
+    {
+      "demangled": "IntersectLinePlane(float*, float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z18IntersectLinePlanePfS_S_"
+    },
+    {
+      "demangled": "MMatrix_Initialize(unsigned int)",
+      "group": "math",
+      "symbol": "_Z18MMatrix_Initializej"
+    },
+    {
+      "demangled": "PushIdentityMatrix()",
+      "group": "game-or-other",
+      "symbol": "_Z18PushIdentityMatrixv"
+    },
+    {
+      "demangled": "ResetPlayerGlobals()",
+      "group": "game-or-other",
+      "symbol": "_Z18ResetPlayerGlobalsv"
+    },
+    {
+      "demangled": "SetSoundPosition3D(int, _D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z18SetSoundPosition3DiP10_D3DVECTOR"
+    },
+    {
+      "demangled": "UninitializeSinCos()",
+      "group": "game-or-other",
+      "symbol": "_Z18UninitializeSinCosv"
+    },
+    {
+      "demangled": "CreateFullRoboyMenu(void*, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z19CreateFullRoboyMenuPvj"
+    },
+    {
+      "demangled": "CurrentFlagPosition(_D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z19CurrentFlagPositionP10_D3DVECTOR"
+    },
+    {
+      "demangled": "MMath_ExportLibrary()",
+      "group": "math",
+      "symbol": "_Z19MMath_ExportLibraryv"
+    },
+    {
+      "demangled": "DistanceBetweenLines(float*, float*, float*, float*)",
+      "group": "game-or-other",
+      "symbol": "_Z20DistanceBetweenLinesPfS_S_S_"
+    },
+    {
+      "demangled": "MMatrix_Uninitialize()",
+      "group": "math",
+      "symbol": "_Z20MMatrix_Uninitializev"
+    },
+    {
+      "demangled": "MMatrix_ExportLibrary()",
+      "group": "math",
+      "symbol": "_Z21MMatrix_ExportLibraryv"
+    },
+    {
+      "demangled": "TranslateNegativeCoord(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z22TranslateNegativeCoordPf"
+    },
+    {
+      "demangled": "pauseMusicVoiceStreams(int)",
+      "group": "game-or-other",
+      "symbol": "_Z22pauseMusicVoiceStreamsi"
+    },
+    {
+      "demangled": "StartBuildCacheIfNeeded(CActSequence*)",
+      "group": "game-or-other",
+      "symbol": "_Z23StartBuildCacheIfNeededP12CActSequence"
+    },
+    {
+      "demangled": "Cos(int)",
+      "group": "math",
+      "symbol": "_Z3Cosi"
+    },
+    {
+      "demangled": "max(int, int)",
+      "group": "game-or-other",
+      "symbol": "_Z3maxii"
+    },
+    {
+      "demangled": "ATan(float, float)",
+      "group": "math",
+      "symbol": "_Z4ATanff"
+    },
+    {
+      "demangled": "FAbs(float)",
+      "group": "game-or-other",
+      "symbol": "_Z4FAbsf"
+    },
+    {
+      "demangled": "vDot(_D3DVECTOR*, _D3DVECTOR*)",
+      "group": "math",
+      "symbol": "_Z4vDotP10_D3DVECTORS0_"
+    },
+    {
+      "demangled": "vSum(_D3DVECTOR*, _D3DVECTOR*, _D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z4vSumP10_D3DVECTORS0_S0_"
+    },
+    {
+      "demangled": "FSqrt(float)",
+      "group": "game-or-other",
+      "symbol": "_Z5FSqrtf"
+    },
+    {
+      "demangled": "Scale(float, float, float)",
+      "group": "game-or-other",
+      "symbol": "_Z5Scalefff"
+    },
+    {
+      "demangled": "rdtsc()",
+      "group": "game-or-other",
+      "symbol": "_Z5rdtscv"
+    },
+    {
+      "demangled": "vDiff(_D3DVECTOR*, _D3DVECTOR*, _D3DVECTOR*)",
+      "group": "math",
+      "symbol": "_Z5vDiffP10_D3DVECTORS0_S0_"
+    },
+    {
+      "demangled": "vDist(_D3DVECTOR*, _D3DVECTOR*)",
+      "group": "math",
+      "symbol": "_Z5vDistP10_D3DVECTORS0_"
+    },
+    {
+      "demangled": "vLerp(_D3DVECTOR*, _D3DVECTOR*, _D3DVECTOR*, float)",
+      "group": "game-or-other",
+      "symbol": "_Z5vLerpP10_D3DVECTORS0_S0_f"
+    },
+    {
+      "demangled": "vNorm(_D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z5vNormP10_D3DVECTOR"
+    },
+    {
+      "demangled": "vProd(_D3DVECTOR*, _D3DVECTOR*, float)",
+      "group": "game-or-other",
+      "symbol": "_Z5vProdP10_D3DVECTORS0_f"
+    },
+    {
+      "demangled": "LookAt(float*, float*, int)",
+      "group": "game-or-other",
+      "symbol": "_Z6LookAtPfS_i"
+    },
+    {
+      "demangled": "FileGet(eFILETYPE, unsigned int, unsigned int, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z7FileGet9eFILETYPEjjj"
+    },
+    {
+      "demangled": "RotateX(int)",
+      "group": "math",
+      "symbol": "_Z7RotateXi"
+    },
+    {
+      "demangled": "RotateY(int)",
+      "group": "math",
+      "symbol": "_Z7RotateYi"
+    },
+    {
+      "demangled": "RotateZ(int)",
+      "group": "math",
+      "symbol": "_Z7RotateZi"
+    },
+    {
+      "demangled": "FileFree(eFILETYPE, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z8FileFree9eFILETYPEj"
+    },
+    {
+      "demangled": "StartADX()",
+      "group": "audio",
+      "symbol": "_Z8StartADXv"
+    },
+    {
+      "demangled": "drawText(float, float, float, unsigned int, float, float, char*)",
+      "group": "game-or-other",
+      "symbol": "_Z8drawTextfffjffPc"
+    },
+    {
+      "demangled": "setMusic(int, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z8setMusicij"
+    },
+    {
+      "demangled": "FileCheck(eFILETYPE, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z9FileCheck9eFILETYPEj"
+    },
+    {
+      "demangled": "FileQueue(eFILETYPE, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z9FileQueue9eFILETYPEj"
+    },
+    {
+      "demangled": "PopMatrix()",
+      "group": "math",
+      "symbol": "_Z9PopMatrixv"
+    },
+    {
+      "demangled": "StopSound(int)",
+      "group": "game-or-other",
+      "symbol": "_Z9StopSoundi"
+    },
+    {
+      "demangled": "game_fmax(float, float)",
+      "group": "game-or-other",
+      "symbol": "_Z9game_fmaxff"
+    },
+    {
+      "demangled": "game_fmin(float, float)",
+      "group": "game-or-other",
+      "symbol": "_Z9game_fminff"
+    },
+    {
+      "demangled": "game_rint(float)",
+      "group": "game-or-other",
+      "symbol": "_Z9game_rintf"
+    },
+    {
+      "demangled": "playSound(unsigned int, unsigned int, _D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z9playSoundjjP10_D3DVECTOR"
+    },
+    {
+      "demangled": "CGridCursor::GetCell()",
+      "group": "game-or-other",
+      "symbol": "_ZN11CGridCursor7GetCellEv"
+    },
+    {
+      "demangled": "CGridCursor::IsActive()",
+      "group": "game-or-other",
+      "symbol": "_ZN11CGridCursor8IsActiveEv"
+    },
+    {
+      "demangled": "CMessageBox::setMessage(char*, int, unsigned int, int)",
+      "group": "game-or-other",
+      "symbol": "_ZN11CMessageBox10setMessageEPciji"
+    },
+    {
+      "demangled": "CMessageBox::CheckAnyPadInput()",
+      "group": "game-or-other",
+      "symbol": "_ZN11CMessageBox16CheckAnyPadInputEv"
+    },
+    {
+      "demangled": "CMessageBox::CheckOwnerPadInput()",
+      "group": "game-or-other",
+      "symbol": "_ZN11CMessageBox18CheckOwnerPadInputEv"
+    },
+    {
+      "demangled": "CMessageBox::CMessageBox(CActBase*, eACTID, eACTFLAG, char*, int, unsigned int, int)",
+      "group": "game-or-other",
+      "symbol": "_ZN11CMessageBoxC1EP8CActBase6eACTID8eACTFLAGPciji"
+    },
+    {
+      "demangled": "CMissionMap::Exec0Default()",
+      "group": "game-or-other",
+      "symbol": "_ZN11CMissionMap12Exec0DefaultEv"
+    },
+    {
+      "demangled": "CMissionMap::DrawListDefault(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN11CMissionMap15DrawListDefaultEj"
+    },
+    {
+      "demangled": "CProjectile::PushOutOfStage()",
+      "group": "game-or-other",
+      "symbol": "_ZN11CProjectile14PushOutOfStageEv"
+    },
+    {
+      "demangled": "CVersusMenu::ShownPage()",
+      "group": "game-or-other",
+      "symbol": "_ZN11CVersusMenu9ShownPageEv"
+    },
+    {
+      "demangled": "CVersusMenu::CVersusMenu(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN11CVersusMenuC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "FileManager::FinishRead()",
+      "group": "game-or-other",
+      "symbol": "_ZN11FileManager10FinishReadEv"
+    },
+    {
+      "demangled": "FileManager::BeginReadFromPath(char*, void**)",
+      "group": "game-or-other",
+      "symbol": "_ZN11FileManager17BeginReadFromPathEPcPPv"
+    },
+    {
+      "demangled": "CCarriedBall::GetPosition(_D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_ZN12CCarriedBall11GetPositionEP10_D3DVECTOR"
+    },
+    {
+      "demangled": "CFadeManager::Exec0Default()",
+      "group": "game-or-other",
+      "symbol": "_ZN12CFadeManager12Exec0DefaultEv"
+    },
+    {
+      "demangled": "CGraffitiMenu::CGraffitiMenu(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CGraffitiMenuC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CTalkRegistry::GetCharacters()",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTalkRegistry13GetCharactersEv"
+    },
+    {
+      "demangled": "CTextRenderer::CTextRenderer(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextRendererC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CTextureSlots::getTexIndex(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextureSlots11getTexIndexEj"
+    },
+    {
+      "demangled": "CTextureSlots::ParseTexture(void*)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextureSlots12ParseTextureEPv"
+    },
+    {
+      "demangled": "CTextureSlots::ReleaseTexture(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextureSlots14ReleaseTextureEj"
+    },
+    {
+      "demangled": "CTextureSlots::CreateRenderTargetKey(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextureSlots21CreateRenderTargetKeyEj"
+    },
+    {
+      "demangled": "CTrtSoundXbox::CTrtSoundXbox(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTrtSoundXboxC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CCharacterGrid::IsSharingPad(int)",
+      "group": "game-or-other",
+      "symbol": "_ZN14CCharacterGrid12IsSharingPadEi"
+    },
+    {
+      "demangled": "CCharacterGrid::GetCellVTexMatrix(int, float*)",
+      "group": "game-or-other",
+      "symbol": "_ZN14CCharacterGrid17GetCellVTexMatrixEiPf"
+    },
+    {
+      "demangled": "CCharacterGrid::CCharacterGrid(CActBase*, eACTID, eACTFLAG, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN14CCharacterGridC1EP8CActBase6eACTID8eACTFLAGj"
+    },
+    {
+      "demangled": "CSysTagManager::RunQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CSysTagManager10RunQueriesEv"
+    },
+    {
+      "demangled": "CSysTagManager::getTagList()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CSysTagManager10getTagListEv"
+    },
+    {
+      "demangled": "CSysTagManager::ClearQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CSysTagManager12ClearQueriesEv"
+    },
+    {
+      "demangled": "CFullScreenView::CFullScreenView(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN15CFullScreenViewC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CMissionManager::CMissionManager(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN15CMissionManagerC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CResourceManager::FreeAllResources()",
+      "group": "game-or-other",
+      "symbol": "_ZN16CResourceManager16FreeAllResourcesEv"
+    },
+    {
+      "demangled": "CXboxSaveManager::SaveDataExists(SXboxSaveInfoHeader*)",
+      "group": "game-or-other",
+      "symbol": "_ZN16CXboxSaveManager14SaveDataExistsEP19SXboxSaveInfoHeader"
+    },
+    {
+      "demangled": "CXboxSaveManager::GetBlocksNeeded(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN16CXboxSaveManager15GetBlocksNeededEj"
+    },
+    {
+      "demangled": "CXboxSaveManager::CanSave(SXboxSaveInfoHeader*)",
+      "group": "game-or-other",
+      "symbol": "_ZN16CXboxSaveManager7CanSaveEP19SXboxSaveInfoHeader"
+    },
+    {
+      "demangled": "CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN24CTrtADXStreamManagerXboxC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CBall::SetRestPosition(_D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_ZN5CBall15SetRestPositionEP10_D3DVECTOR"
+    },
+    {
+      "demangled": "CModel::CountNodes(ModelNode*, unsigned int*, unsigned int*)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel10CountNodesEP9ModelNodePjS2_"
+    },
+    {
+      "demangled": "CModel::CreateShared(CMGameGL*, CBufferEntryList*, ModelNode*)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel12CreateSharedEP8CMGameGLP16CBufferEntryListP9ModelNode"
+    },
+    {
+      "demangled": "CModel::ReadDrawKind(ModelNode*, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel12ReadDrawKindEP9ModelNodej"
+    },
+    {
+      "demangled": "CModel::SetPartColour(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel13SetPartColourEj"
+    },
+    {
+      "demangled": "CModel::GetPartTexture(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel14GetPartTextureEj"
+    },
+    {
+      "demangled": "CModel::CreateWithOutline(CMGameGL*, CDrawFactory*, ModelNode*)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel17CreateWithOutlineEP8CMGameGLP12CDrawFactoryP9ModelNode"
+    },
+    {
+      "demangled": "CModel::UnlinkLastSibling(ModelNode*)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel17UnlinkLastSiblingEP9ModelNode"
+    },
+    {
+      "demangled": "CModel::CreateSharedWithOutline(CMGameGL*, CBufferEntryList*, ModelNode*)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel23CreateSharedWithOutlineEP8CMGameGLP16CBufferEntryListP9ModelNode"
+    },
+    {
+      "demangled": "CModel::Draw(Motion*, float)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel4DrawEP6Motionf"
+    },
+    {
+      "demangled": "CModel::BuildTree(ModelNode*, ModelMesh**, int*)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel9BuildTreeEP9ModelNodePP9ModelMeshPi"
+    },
+    {
+      "demangled": "CModel::CModel()",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModelC1Ev"
+    },
+    {
+      "demangled": "CModel::CModel()",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModelC2Ev"
+    },
+    {
+      "demangled": "CModel::~CModel()",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModelD2Ev"
+    },
+    {
+      "demangled": "CPeople::DrawShadow()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople10DrawShadowEv"
+    },
+    {
+      "demangled": "CPeople::StayLanded()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople10StayLandedEv"
+    },
+    {
+      "demangled": "CPeople::WaitUnseen()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople10WaitUnseenEv"
+    },
+    {
+      "demangled": "CPeople::DrawOutline()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople11DrawOutlineEv"
+    },
+    {
+      "demangled": "CPeople::PlayLanding()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople11PlayLandingEv"
+    },
+    {
+      "demangled": "CPeople::StartFleeing()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople12StartFleeingEv"
+    },
+    {
+      "demangled": "CPeople::IsPlayerComing()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople14IsPlayerComingEv"
+    },
+    {
+      "demangled": "CPeople::Draw()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople4DrawEv"
+    },
+    {
+      "demangled": "CPeople::Flee()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople4FleeEv"
+    },
+    {
+      "demangled": "CPeople::Walk()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople4WalkEv"
+    },
+    {
+      "demangled": "CPeople::Place()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople5PlaceEv"
+    },
+    {
+      "demangled": "CPeople::Stand()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople5StandEv"
+    },
+    {
+      "demangled": "CPeople::Update()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople6UpdateEv"
+    },
+    {
+      "demangled": "CPeople::TryFlee()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople7TryFleeEv"
+    },
+    {
+      "demangled": "CPeople::DrawFaded()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople9DrawFadedEv"
+    },
+    {
+      "demangled": "CPeople::PlayToEnd()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeople9PlayToEndEv"
+    },
+    {
+      "demangled": "CPeople::CPeople(unsigned char*)",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeopleC2EPh"
+    },
+    {
+      "demangled": "CPeople::~CPeople()",
+      "group": "game-or-other",
+      "symbol": "_ZN7CPeopleD2Ev"
+    },
+    {
+      "demangled": "CRumble::Update(int, unsigned int, IInputDevice*)",
+      "group": "game-or-other",
+      "symbol": "_ZN7CRumble6UpdateEijP12IInputDevice"
+    },
+    {
+      "demangled": "Language::Get()",
+      "group": "game-or-other",
+      "symbol": "_ZN8Language3GetEv"
+    },
+    {
+      "demangled": "StageBin::RadixPass(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN8StageBin9RadixPassEj"
+    },
+    {
+      "demangled": "CSaveData::SaveDataBackup()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData14SaveDataBackupEv"
+    },
+    {
+      "demangled": "CSaveData::IncreaseChapter()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData15IncreaseChapterEv"
+    },
+    {
+      "demangled": "CSaveData::GetSpawnPosIndex()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData16GetSpawnPosIndexEv"
+    },
+    {
+      "demangled": "CSaveData::IncreasePlaytime()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData16IncreasePlaytimeEv"
+    },
+    {
+      "demangled": "CSaveData::SetSpawnPosIndex(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData16SetSpawnPosIndexEj"
+    },
+    {
+      "demangled": "CSaveData::ResetSelectedTags()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData17ResetSelectedTagsEv"
+    },
+    {
+      "demangled": "CSaveData::GetReturnChapterNo()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData18GetReturnChapterNoEv"
+    },
+    {
+      "demangled": "CSaveData::GetReturnMissionNo()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData18GetReturnMissionNoEv"
+    },
+    {
+      "demangled": "CSaveData::SetReturnMissionNo(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData18SetReturnMissionNoEj"
+    },
+    {
+      "demangled": "CSaveData::SaveDataResetTestRun()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData20SaveDataResetTestRunEv"
+    },
+    {
+      "demangled": "CSaveData::SaveDataResetTutorial()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData21SaveDataResetTutorialEv"
+    },
+    {
+      "demangled": "CSaveData::SaveDataResetVsMission()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData22SaveDataResetVsMissionEv"
+    },
+    {
+      "demangled": "CSaveData::SaveDataRestoreTestRun()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData22SaveDataRestoreTestRunEv"
+    },
+    {
+      "demangled": "CSaveData::SaveDataRestoreTutorial()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData23SaveDataRestoreTutorialEv"
+    },
+    {
+      "demangled": "CSaveData::SaveDataRestoreVsMission()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData24SaveDataRestoreVsMissionEv"
+    },
+    {
+      "demangled": "CSaveData::Reset()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveData5ResetEv"
+    },
+    {
+      "demangled": "CSaveMenu::InputLoad()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveMenu9InputLoadEv"
+    },
+    {
+      "demangled": "CSaveMenu::InputSave()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CSaveMenu9InputSaveEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::c_str() const",
+      "group": "game-or-other",
+      "symbol": "_ZNKSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE5c_strEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_data() const",
+      "group": "game-or-other",
+      "symbol": "_ZNKSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE7_M_dataEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::operator std::basic_string_view<char, std::char_traits<char> >() const",
+      "group": "game-or-other",
+      "symbol": "_ZNKSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEcvSt17basic_string_viewIcS2_EEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::c_str() const",
+      "group": "game-or-other",
+      "symbol": "_ZNKSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE5c_strEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::_M_data() const",
+      "group": "game-or-other",
+      "symbol": "_ZNKSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE7_M_dataEv"
+    },
+    {
+      "demangled": "std::__exception_ptr::exception_ptr::_M_release()",
+      "group": "game-or-other",
+      "symbol": "_ZNSt15__exception_ptr13exception_ptr10_M_releaseEv"
+    },
+    {
+      "demangled": "std::__exception_ptr::exception_ptr::_M_addref()",
+      "group": "game-or-other",
+      "symbol": "_ZNSt15__exception_ptr13exception_ptr9_M_addrefEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_dispose()",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE10_M_disposeEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_capacity(unsigned long)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE11_M_capacityEm"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_Alloc_hider::_Alloc_hider(char*, std::allocator<char> const&)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE12_Alloc_hiderC1EPcRKS3_"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_local_data()",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE13_M_local_dataEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_set_length(unsigned long)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE13_M_set_lengthEm"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_S_copy_chars(char*, char*, char*)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE13_S_copy_charsEPcS5_S5_"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_data(char*)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE7_M_dataEPc"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::reserve(unsigned long)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE7reserveEm"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_create(unsigned long&, unsigned long)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE9_M_createERmm"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::basic_string(char const*, unsigned long, std::allocator<char> const&)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEC1EPKcmRKS3_"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::basic_string()",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEC1Ev"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::~basic_string()",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEED1Ev"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::_M_dispose()",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE10_M_disposeEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::_M_capacity(unsigned long)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE11_M_capacityEm"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::_Alloc_hider::_Alloc_hider(wchar_t*, std::allocator<wchar_t> const&)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE12_Alloc_hiderC1EPwRKS3_"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::_M_local_data()",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE13_M_local_dataEv"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::_M_set_length(unsigned long)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE13_M_set_lengthEm"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::_M_data(wchar_t*)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE7_M_dataEPw"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::_M_create(unsigned long&, unsigned long)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEE9_M_createERmm"
+    },
+    {
+      "demangled": "std::__cxx11::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t> >::basic_string(wchar_t const*, unsigned long, std::allocator<wchar_t> const&)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEEC1EPKwmRKS3_"
+    },
+    {
+      "demangled": "std::__detail::_List_node_base::_M_transfer(std::__detail::_List_node_base*, std::__detail::_List_node_base*)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt8__detail15_List_node_base11_M_transferEPS0_S1_"
+    },
+    {
+      "demangled": "std::__detail::_List_node_base::swap(std::__detail::_List_node_base&, std::__detail::_List_node_base&)",
+      "group": "game-or-other",
+      "symbol": "_ZNSt8__detail15_List_node_base4swapERS0_S1_"
+    },
+    {
+      "demangled": "std::_Hash_bytes(void const*, unsigned long, unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt11_Hash_bytesPKvmm"
+    },
+    {
+      "demangled": "std::_Fnv_hash_bytes(void const*, unsigned long, unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt15_Fnv_hash_bytesPKvmm"
+    },
+    {
+      "demangled": "std::__throw_bad_alloc()",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt17__throw_bad_allocv"
+    },
+    {
+      "demangled": "std::current_exception()",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt17current_exceptionv"
+    },
+    {
+      "demangled": "std::rethrow_exception(std::__exception_ptr::exception_ptr)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE"
+    },
+    {
+      "demangled": "std::__throw_logic_error(char const*)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt19__throw_logic_errorPKc"
+    },
+    {
+      "demangled": "std::__throw_domain_error(char const*)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt20__throw_domain_errorPKc"
+    },
+    {
+      "demangled": "std::__throw_length_error(char const*)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt20__throw_length_errorPKc"
+    },
+    {
+      "demangled": "std::__throw_out_of_range(char const*)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt20__throw_out_of_rangePKc"
+    },
+    {
+      "demangled": "std::__throw_runtime_error(char const*)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt21__throw_runtime_errorPKc"
+    },
+    {
+      "demangled": "std::__throw_invalid_argument(char const*)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt24__throw_invalid_argumentPKc"
+    },
+    {
+      "demangled": "std::__throw_out_of_range_fmt(char const*, ...)",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt24__throw_out_of_range_fmtPKcz"
+    },
+    {
+      "demangled": "std::__throw_bad_array_new_length()",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt28__throw_bad_array_new_lengthv"
+    },
+    {
+      "demangled": "std::terminate()",
+      "group": "runtime-cxx",
+      "symbol": "_ZSt9terminatev"
+    },
+    {
+      "demangled": "typeinfo for CModel",
+      "group": "game-or-other",
+      "symbol": "_ZTI6CModel"
+    },
+    {
+      "demangled": "typeinfo for CPeople",
+      "group": "game-or-other",
+      "symbol": "_ZTI7CPeople"
+    },
+    {
+      "demangled": "vtable for CGizaModel",
+      "group": "game-or-other",
+      "symbol": "_ZTV10CGizaModel"
+    },
+    {
+      "demangled": "vtable for CQuadBatch",
+      "group": "game-or-other",
+      "symbol": "_ZTV10CQuadBatch"
+    },
+    {
+      "demangled": "vtable for CBufferBase",
+      "group": "game-or-other",
+      "symbol": "_ZTV11CBufferBase"
+    },
+    {
+      "demangled": "vtable for CCarriedBall",
+      "group": "game-or-other",
+      "symbol": "_ZTV12CCarriedBall"
+    },
+    {
+      "demangled": "vtable for CDrawFactory",
+      "group": "game-or-other",
+      "symbol": "_ZTV12CDrawFactory"
+    },
+    {
+      "demangled": "vtable for CPixelShader",
+      "group": "game-or-other",
+      "symbol": "_ZTV12CPixelShader"
+    },
+    {
+      "demangled": "vtable for CLayeredModel",
+      "group": "game-or-other",
+      "symbol": "_ZTV13CLayeredModel"
+    },
+    {
+      "demangled": "vtable for CVertexBuffer",
+      "group": "game-or-other",
+      "symbol": "_ZTV13CVertexBuffer"
+    },
+    {
+      "demangled": "vtable for CVertexShader",
+      "group": "game-or-other",
+      "symbol": "_ZTV13CVertexShader"
+    },
+    {
+      "demangled": "vtable for CMissionComponent",
+      "group": "game-or-other",
+      "symbol": "_ZTV17CMissionComponent"
+    },
+    {
+      "demangled": "vtable for CShadowVolumeList",
+      "group": "game-or-other",
+      "symbol": "_ZTV17CShadowVolumeList"
+    },
+    {
+      "demangled": "vtable for CMGameGL",
+      "group": "game-or-other",
+      "symbol": "_ZTV8CMGameGL"
+    },
+    {
+      "demangled": "vtable for __cxxabiv1::__class_type_info",
+      "group": "runtime-cxx",
+      "symbol": "_ZTVN10__cxxabiv117__class_type_infoE"
+    },
+    {
+      "demangled": "vtable for __cxxabiv1::__si_class_type_info",
+      "group": "runtime-cxx",
+      "symbol": "_ZTVN10__cxxabiv120__si_class_type_infoE"
+    },
+    {
+      "demangled": "vtable for std::bad_typeid",
+      "group": "game-or-other",
+      "symbol": "_ZTVSt10bad_typeid"
+    },
+    {
+      "demangled": "vtable for std::bad_exception",
+      "group": "game-or-other",
+      "symbol": "_ZTVSt13bad_exception"
+    },
+    {
+      "demangled": "vtable for std::nested_exception",
+      "group": "game-or-other",
+      "symbol": "_ZTVSt16nested_exception"
+    },
+    {
+      "demangled": "vtable for std::bad_array_new_length",
+      "group": "game-or-other",
+      "symbol": "_ZTVSt20bad_array_new_length"
+    },
+    {
+      "demangled": "vtable for std::bad_cast",
+      "group": "game-or-other",
+      "symbol": "_ZTVSt8bad_cast"
+    },
+    {
+      "demangled": "vtable for std::bad_alloc",
+      "group": "game-or-other",
+      "symbol": "_ZTVSt9bad_alloc"
+    },
+    {
+      "demangled": "vtable for std::exception",
+      "group": "game-or-other",
+      "symbol": "_ZTVSt9exception"
+    },
+    {
+      "demangled": "vtable for std::type_info",
+      "group": "game-or-other",
+      "symbol": "_ZTVSt9type_info"
+    },
+    {
+      "demangled": "operator delete(void*)",
+      "group": "runtime-cxx",
+      "symbol": "_ZdlPv"
+    },
+    {
+      "demangled": "operator delete(void*, unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_ZdlPvm"
+    },
+    {
+      "demangled": "operator new[](unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_Znam"
+    },
+    {
+      "demangled": "operator new(unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_Znwm"
+    },
+    {
+      "demangled": "__cxa_atexit",
+      "group": "runtime-cxx",
+      "symbol": "__cxa_atexit"
+    },
+    {
+      "demangled": "__cxa_throw_bad_array_new_length",
+      "group": "runtime-cxx",
+      "symbol": "__cxa_throw_bad_array_new_length"
+    },
+    {
+      "demangled": "__dso_handle",
+      "group": "game-or-other",
+      "symbol": "__dso_handle"
+    },
+    {
+      "demangled": "__errno_location",
+      "group": "game-or-other",
+      "symbol": "__errno_location"
+    },
+    {
+      "demangled": "__gxx_personality_v0",
+      "group": "game-or-other",
+      "symbol": "__gxx_personality_v0"
+    },
+    {
+      "demangled": "__iscanonicall",
+      "group": "game-or-other",
+      "symbol": "__iscanonicall"
+    },
+    {
+      "demangled": "__iseqsig",
+      "group": "game-or-other",
+      "symbol": "__iseqsig"
+    },
+    {
+      "demangled": "__iseqsigf",
+      "group": "game-or-other",
+      "symbol": "__iseqsigf"
+    },
+    {
+      "demangled": "__iseqsigf128",
+      "group": "game-or-other",
+      "symbol": "__iseqsigf128"
+    },
+    {
+      "demangled": "__iseqsigl",
+      "group": "game-or-other",
+      "symbol": "__iseqsigl"
+    },
+    {
+      "demangled": "__isoc23_strtol",
+      "group": "game-or-other",
+      "symbol": "__isoc23_strtol"
+    },
+    {
+      "demangled": "__isoc23_strtoll",
+      "group": "game-or-other",
+      "symbol": "__isoc23_strtoll"
+    },
+    {
+      "demangled": "__isoc23_strtoul",
+      "group": "game-or-other",
+      "symbol": "__isoc23_strtoul"
+    },
+    {
+      "demangled": "__isoc23_strtoull",
+      "group": "game-or-other",
+      "symbol": "__isoc23_strtoull"
+    },
+    {
+      "demangled": "__isoc23_wcstol",
+      "group": "game-or-other",
+      "symbol": "__isoc23_wcstol"
+    },
+    {
+      "demangled": "__isoc23_wcstoll",
+      "group": "game-or-other",
+      "symbol": "__isoc23_wcstoll"
+    },
+    {
+      "demangled": "__isoc23_wcstoul",
+      "group": "game-or-other",
+      "symbol": "__isoc23_wcstoul"
+    },
+    {
+      "demangled": "__isoc23_wcstoull",
+      "group": "game-or-other",
+      "symbol": "__isoc23_wcstoull"
+    },
+    {
+      "demangled": "__issignaling",
+      "group": "game-or-other",
+      "symbol": "__issignaling"
+    },
+    {
+      "demangled": "__issignalingf",
+      "group": "game-or-other",
+      "symbol": "__issignalingf"
+    },
+    {
+      "demangled": "__issignalingf128",
+      "group": "game-or-other",
+      "symbol": "__issignalingf128"
+    },
+    {
+      "demangled": "__issignalingl",
+      "group": "game-or-other",
+      "symbol": "__issignalingl"
+    },
+    {
+      "demangled": "__multf3",
+      "group": "game-or-other",
+      "symbol": "__multf3"
+    },
+    {
+      "demangled": "__uselocale",
+      "group": "game-or-other",
+      "symbol": "__uselocale"
+    },
+    {
+      "demangled": "acosf",
+      "group": "game-or-other",
+      "symbol": "acosf"
+    },
+    {
+      "demangled": "acoshf",
+      "group": "game-or-other",
+      "symbol": "acoshf"
+    },
+    {
+      "demangled": "acoshl",
+      "group": "game-or-other",
+      "symbol": "acoshl"
+    },
+    {
+      "demangled": "acosl",
+      "group": "game-or-other",
+      "symbol": "acosl"
+    },
+    {
+      "demangled": "asinf",
+      "group": "game-or-other",
+      "symbol": "asinf"
+    },
+    {
+      "demangled": "asinhf",
+      "group": "game-or-other",
+      "symbol": "asinhf"
+    },
+    {
+      "demangled": "asinhl",
+      "group": "game-or-other",
+      "symbol": "asinhl"
+    },
+    {
+      "demangled": "asinl",
+      "group": "game-or-other",
+      "symbol": "asinl"
+    },
+    {
+      "demangled": "atan2f",
+      "group": "game-or-other",
+      "symbol": "atan2f"
+    },
+    {
+      "demangled": "atan2l",
+      "group": "game-or-other",
+      "symbol": "atan2l"
+    },
+    {
+      "demangled": "atanf",
+      "group": "game-or-other",
+      "symbol": "atanf"
+    },
+    {
+      "demangled": "atanhf",
+      "group": "game-or-other",
+      "symbol": "atanhf"
+    },
+    {
+      "demangled": "atanhl",
+      "group": "game-or-other",
+      "symbol": "atanhl"
+    },
+    {
+      "demangled": "atanl",
+      "group": "game-or-other",
+      "symbol": "atanl"
+    },
+    {
+      "demangled": "cbrtf",
+      "group": "game-or-other",
+      "symbol": "cbrtf"
+    },
+    {
+      "demangled": "cbrtl",
+      "group": "game-or-other",
+      "symbol": "cbrtl"
+    },
+    {
+      "demangled": "charNames",
+      "group": "game-or-other",
+      "symbol": "charNames"
+    },
+    {
+      "demangled": "cosf",
+      "group": "game-or-other",
+      "symbol": "cosf"
+    },
+    {
+      "demangled": "coshf",
+      "group": "game-or-other",
+      "symbol": "coshf"
+    },
+    {
+      "demangled": "coshl",
+      "group": "game-or-other",
+      "symbol": "coshl"
+    },
+    {
+      "demangled": "cosl",
+      "group": "game-or-other",
+      "symbol": "cosl"
+    },
+    {
+      "demangled": "erfcf",
+      "group": "game-or-other",
+      "symbol": "erfcf"
+    },
+    {
+      "demangled": "erfcl",
+      "group": "game-or-other",
+      "symbol": "erfcl"
+    },
+    {
+      "demangled": "erff",
+      "group": "game-or-other",
+      "symbol": "erff"
+    },
+    {
+      "demangled": "erfl",
+      "group": "game-or-other",
+      "symbol": "erfl"
+    },
+    {
+      "demangled": "exp2f",
+      "group": "game-or-other",
+      "symbol": "exp2f"
+    },
+    {
+      "demangled": "exp2l",
+      "group": "game-or-other",
+      "symbol": "exp2l"
+    },
+    {
+      "demangled": "expf",
+      "group": "game-or-other",
+      "symbol": "expf"
+    },
+    {
+      "demangled": "expl",
+      "group": "game-or-other",
+      "symbol": "expl"
+    },
+    {
+      "demangled": "expm1f",
+      "group": "game-or-other",
+      "symbol": "expm1f"
+    },
+    {
+      "demangled": "expm1l",
+      "group": "game-or-other",
+      "symbol": "expm1l"
+    },
+    {
+      "demangled": "fdimf",
+      "group": "game-or-other",
+      "symbol": "fdimf"
+    },
+    {
+      "demangled": "fdiml",
+      "group": "game-or-other",
+      "symbol": "fdiml"
+    },
+    {
+      "demangled": "fmaf",
+      "group": "game-or-other",
+      "symbol": "fmaf"
+    },
+    {
+      "demangled": "fmal",
+      "group": "game-or-other",
+      "symbol": "fmal"
+    },
+    {
+      "demangled": "fmaxf",
+      "group": "game-or-other",
+      "symbol": "fmaxf"
+    },
+    {
+      "demangled": "fmaxl",
+      "group": "game-or-other",
+      "symbol": "fmaxl"
+    },
+    {
+      "demangled": "fminf",
+      "group": "game-or-other",
+      "symbol": "fminf"
+    },
+    {
+      "demangled": "fminl",
+      "group": "game-or-other",
+      "symbol": "fminl"
+    },
+    {
+      "demangled": "fmodf",
+      "group": "game-or-other",
+      "symbol": "fmodf"
+    },
+    {
+      "demangled": "fmodl",
+      "group": "game-or-other",
+      "symbol": "fmodl"
+    },
+    {
+      "demangled": "frexpf",
+      "group": "game-or-other",
+      "symbol": "frexpf"
+    },
+    {
+      "demangled": "frexpl",
+      "group": "game-or-other",
+      "symbol": "frexpl"
+    },
+    {
+      "demangled": "g_CarriedBall",
+      "group": "game-or-other",
+      "symbol": "g_CarriedBall"
+    },
+    {
+      "demangled": "g_Language",
+      "group": "game-or-other",
+      "symbol": "g_Language"
+    },
+    {
+      "demangled": "g_ResourceManager",
+      "group": "game-or-other",
+      "symbol": "g_ResourceManager"
+    },
+    {
+      "demangled": "g_SaveData",
+      "group": "game-or-other",
+      "symbol": "g_SaveData"
+    },
+    {
+      "demangled": "g_XboxSaveManager",
+      "group": "game-or-other",
+      "symbol": "g_XboxSaveManager"
+    },
+    {
+      "demangled": "g_graphSearch",
+      "group": "game-or-other",
+      "symbol": "g_graphSearch"
+    },
+    {
+      "demangled": "g_graphicsSettingsSource",
+      "group": "game-or-other",
+      "symbol": "g_graphicsSettingsSource"
+    },
+    {
+      "demangled": "g_lightStack",
+      "group": "game-or-other",
+      "symbol": "g_lightStack"
+    },
+    {
+      "demangled": "g_lpTagManager",
+      "group": "game-or-other",
+      "symbol": "g_lpTagManager"
+    },
+    {
+      "demangled": "g_missionPlayer",
+      "group": "game-or-other",
+      "symbol": "g_missionPlayer"
+    },
+    {
+      "demangled": "g_perfCounters",
+      "group": "game-or-other",
+      "symbol": "g_perfCounters"
+    },
+    {
+      "demangled": "g_rumble",
+      "group": "game-or-other",
+      "symbol": "g_rumble"
+    },
+    {
+      "demangled": "g_soundSystem",
+      "group": "game-or-other",
+      "symbol": "g_soundSystem"
+    },
+    {
+      "demangled": "g_stageCameraAngles",
+      "group": "game-or-other",
+      "symbol": "g_stageCameraAngles"
+    },
+    {
+      "demangled": "g_stageCameraPositions",
+      "group": "game-or-other",
+      "symbol": "g_stageCameraPositions"
+    },
+    {
+      "demangled": "g_stageCameraTargets",
+      "group": "game-or-other",
+      "symbol": "g_stageCameraTargets"
+    },
+    {
+      "demangled": "g_stagePathCounts",
+      "group": "game-or-other",
+      "symbol": "g_stagePathCounts"
+    },
+    {
+      "demangled": "g_stageRegions",
+      "group": "game-or-other",
+      "symbol": "g_stageRegions"
+    },
+    {
+      "demangled": "g_talkRegistry",
+      "group": "game-or-other",
+      "symbol": "g_talkRegistry"
+    },
+    {
+      "demangled": "g_textureSlots",
+      "group": "game-or-other",
+      "symbol": "g_textureSlots"
+    },
+    {
+      "demangled": "g_videoModeByStandard",
+      "group": "game-or-other",
+      "symbol": "g_videoModeByStandard"
+    },
+    {
+      "demangled": "hasJoinedYou",
+      "group": "game-or-other",
+      "symbol": "hasJoinedYou"
+    },
+    {
+      "demangled": "hypotf",
+      "group": "game-or-other",
+      "symbol": "hypotf"
+    },
+    {
+      "demangled": "hypotl",
+      "group": "game-or-other",
+      "symbol": "hypotl"
+    },
+    {
+      "demangled": "ilogbf",
+      "group": "game-or-other",
+      "symbol": "ilogbf"
+    },
+    {
+      "demangled": "ilogbl",
+      "group": "game-or-other",
+      "symbol": "ilogbl"
+    },
+    {
+      "demangled": "ioMessages",
+      "group": "game-or-other",
+      "symbol": "ioMessages"
+    },
+    {
+      "demangled": "ldexpf",
+      "group": "game-or-other",
+      "symbol": "ldexpf"
+    },
+    {
+      "demangled": "ldexpl",
+      "group": "game-or-other",
+      "symbol": "ldexpl"
+    },
+    {
+      "demangled": "ldiv",
+      "group": "game-or-other",
+      "symbol": "ldiv"
+    },
+    {
+      "demangled": "lgammaf",
+      "group": "game-or-other",
+      "symbol": "lgammaf"
+    },
+    {
+      "demangled": "lgammal",
+      "group": "game-or-other",
+      "symbol": "lgammal"
+    },
+    {
+      "demangled": "llrintf",
+      "group": "game-or-other",
+      "symbol": "llrintf"
+    },
+    {
+      "demangled": "llrintl",
+      "group": "game-or-other",
+      "symbol": "llrintl"
+    },
+    {
+      "demangled": "llroundf",
+      "group": "game-or-other",
+      "symbol": "llroundf"
+    },
+    {
+      "demangled": "llroundl",
+      "group": "game-or-other",
+      "symbol": "llroundl"
+    },
+    {
+      "demangled": "log10f",
+      "group": "game-or-other",
+      "symbol": "log10f"
+    },
+    {
+      "demangled": "log10l",
+      "group": "game-or-other",
+      "symbol": "log10l"
+    },
+    {
+      "demangled": "log1pf",
+      "group": "game-or-other",
+      "symbol": "log1pf"
+    },
+    {
+      "demangled": "log1pl",
+      "group": "game-or-other",
+      "symbol": "log1pl"
+    },
+    {
+      "demangled": "log2f",
+      "group": "game-or-other",
+      "symbol": "log2f"
+    },
+    {
+      "demangled": "log2l",
+      "group": "game-or-other",
+      "symbol": "log2l"
+    },
+    {
+      "demangled": "logbf",
+      "group": "game-or-other",
+      "symbol": "logbf"
+    },
+    {
+      "demangled": "logbl",
+      "group": "game-or-other",
+      "symbol": "logbl"
+    },
+    {
+      "demangled": "logf",
+      "group": "game-or-other",
+      "symbol": "logf"
+    },
+    {
+      "demangled": "logl",
+      "group": "game-or-other",
+      "symbol": "logl"
+    },
+    {
+      "demangled": "lrintf",
+      "group": "game-or-other",
+      "symbol": "lrintf"
+    },
+    {
+      "demangled": "lrintl",
+      "group": "game-or-other",
+      "symbol": "lrintl"
+    },
+    {
+      "demangled": "lroundf",
+      "group": "game-or-other",
+      "symbol": "lroundf"
+    },
+    {
+      "demangled": "lroundl",
+      "group": "game-or-other",
+      "symbol": "lroundl"
+    },
+    {
+      "demangled": "memchr",
+      "group": "game-or-other",
+      "symbol": "memchr"
+    },
+    {
+      "demangled": "memcmp",
+      "group": "game-or-other",
+      "symbol": "memcmp"
+    },
+    {
+      "demangled": "memcpy",
+      "group": "game-or-other",
+      "symbol": "memcpy"
+    },
+    {
+      "demangled": "memmove",
+      "group": "game-or-other",
+      "symbol": "memmove"
+    },
+    {
+      "demangled": "memset",
+      "group": "game-or-other",
+      "symbol": "memset"
+    },
+    {
+      "demangled": "modff",
+      "group": "game-or-other",
+      "symbol": "modff"
+    },
+    {
+      "demangled": "modfl",
+      "group": "game-or-other",
+      "symbol": "modfl"
+    },
+    {
+      "demangled": "nearbyintf",
+      "group": "game-or-other",
+      "symbol": "nearbyintf"
+    },
+    {
+      "demangled": "nearbyintl",
+      "group": "game-or-other",
+      "symbol": "nearbyintl"
+    },
+    {
+      "demangled": "nextafterf",
+      "group": "game-or-other",
+      "symbol": "nextafterf"
+    },
+    {
+      "demangled": "nextafterl",
+      "group": "game-or-other",
+      "symbol": "nextafterl"
+    },
+    {
+      "demangled": "nexttowardf",
+      "group": "game-or-other",
+      "symbol": "nexttowardf"
+    },
+    {
+      "demangled": "nexttowardl",
+      "group": "game-or-other",
+      "symbol": "nexttowardl"
+    },
+    {
+      "demangled": "powf",
+      "group": "game-or-other",
+      "symbol": "powf"
+    },
+    {
+      "demangled": "powl",
+      "group": "game-or-other",
+      "symbol": "powl"
+    },
+    {
+      "demangled": "remainderf",
+      "group": "game-or-other",
+      "symbol": "remainderf"
+    },
+    {
+      "demangled": "remainderl",
+      "group": "game-or-other",
+      "symbol": "remainderl"
+    },
+    {
+      "demangled": "remquof",
+      "group": "game-or-other",
+      "symbol": "remquof"
+    },
+    {
+      "demangled": "remquol",
+      "group": "game-or-other",
+      "symbol": "remquol"
+    },
+    {
+      "demangled": "roundf",
+      "group": "game-or-other",
+      "symbol": "roundf"
+    },
+    {
+      "demangled": "roundl",
+      "group": "game-or-other",
+      "symbol": "roundl"
+    },
+    {
+      "demangled": "scalblnf",
+      "group": "game-or-other",
+      "symbol": "scalblnf"
+    },
+    {
+      "demangled": "scalblnl",
+      "group": "game-or-other",
+      "symbol": "scalblnl"
+    },
+    {
+      "demangled": "scalbnf",
+      "group": "game-or-other",
+      "symbol": "scalbnf"
+    },
+    {
+      "demangled": "scalbnl",
+      "group": "game-or-other",
+      "symbol": "scalbnl"
+    },
+    {
+      "demangled": "sinf",
+      "group": "game-or-other",
+      "symbol": "sinf"
+    },
+    {
+      "demangled": "sinhf",
+      "group": "game-or-other",
+      "symbol": "sinhf"
+    },
+    {
+      "demangled": "sinhl",
+      "group": "game-or-other",
+      "symbol": "sinhl"
+    },
+    {
+      "demangled": "sinl",
+      "group": "game-or-other",
+      "symbol": "sinl"
+    },
+    {
+      "demangled": "sqrt",
+      "group": "game-or-other",
+      "symbol": "sqrt"
+    },
+    {
+      "demangled": "sqrtf",
+      "group": "game-or-other",
+      "symbol": "sqrtf"
+    },
+    {
+      "demangled": "sqrtl",
+      "group": "game-or-other",
+      "symbol": "sqrtl"
+    },
+    {
+      "demangled": "strcmp",
+      "group": "game-or-other",
+      "symbol": "strcmp"
+    },
+    {
+      "demangled": "strlen",
+      "group": "game-or-other",
+      "symbol": "strlen"
+    },
+    {
+      "demangled": "strtod",
+      "group": "game-or-other",
+      "symbol": "strtod"
+    },
+    {
+      "demangled": "strtof",
+      "group": "game-or-other",
+      "symbol": "strtof"
+    },
+    {
+      "demangled": "strtold",
+      "group": "game-or-other",
+      "symbol": "strtold"
+    },
+    {
+      "demangled": "tanf",
+      "group": "game-or-other",
+      "symbol": "tanf"
+    },
+    {
+      "demangled": "tanhf",
+      "group": "game-or-other",
+      "symbol": "tanhf"
+    },
+    {
+      "demangled": "tanhl",
+      "group": "game-or-other",
+      "symbol": "tanhl"
+    },
+    {
+      "demangled": "tanl",
+      "group": "game-or-other",
+      "symbol": "tanl"
+    },
+    {
+      "demangled": "tgammaf",
+      "group": "game-or-other",
+      "symbol": "tgammaf"
+    },
+    {
+      "demangled": "tgammal",
+      "group": "game-or-other",
+      "symbol": "tgammal"
+    },
+    {
+      "demangled": "vsnprintf",
+      "group": "game-or-other",
+      "symbol": "vsnprintf"
+    },
+    {
+      "demangled": "wcslen",
+      "group": "game-or-other",
+      "symbol": "wcslen"
+    },
+    {
+      "demangled": "wcstod",
+      "group": "game-or-other",
+      "symbol": "wcstod"
+    },
+    {
+      "demangled": "wcstof",
+      "group": "game-or-other",
+      "symbol": "wcstof"
+    },
+    {
+      "demangled": "wcstold",
+      "group": "game-or-other",
+      "symbol": "wcstold"
+    },
+    {
+      "demangled": "wmemchr",
+      "group": "game-or-other",
+      "symbol": "wmemchr"
+    },
+    {
+      "demangled": "wmemcmp",
+      "group": "game-or-other",
+      "symbol": "wmemcmp"
+    },
+    {
+      "demangled": "wmemcpy",
+      "group": "game-or-other",
+      "symbol": "wmemcpy"
+    },
+    {
+      "demangled": "wmemmove",
+      "group": "game-or-other",
+      "symbol": "wmemmove"
+    },
+    {
+      "demangled": "wmemset",
+      "group": "game-or-other",
+      "symbol": "wmemset"
+    },
+    {
+      "demangled": "wsprintfA",
+      "group": "game-or-other",
+      "symbol": "wsprintfA"
+    }
+  ],
+  "bootstrap_initial_external": 123,
+  "bootstrap_direct_supplied": [
+    {
+      "demangled": "InitInputs()",
+      "group": "game-or-other",
+      "symbol": "_Z10InitInputsv"
+    },
+    {
+      "demangled": "IsFadeOver()",
+      "group": "game-or-other",
+      "symbol": "_Z10IsFadeOverv"
+    },
+    {
+      "demangled": "DisarmButtons()",
+      "group": "game-or-other",
+      "symbol": "_Z13DisarmButtonsv"
+    },
+    {
+      "demangled": "SetFadeEndColour(unsigned int, float)",
+      "group": "game-or-other",
+      "symbol": "_Z16SetFadeEndColourjf"
+    },
+    {
+      "demangled": "readInput()",
+      "group": "game-or-other",
+      "symbol": "_Z9readInputv"
+    },
+    {
+      "demangled": "CActSequence::CActSequence(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN12CActSequenceC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CFadeManager::CFadeManager(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN12CFadeManagerC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CTalkRegistry::TestTriggers()",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTalkRegistry12TestTriggersEv"
+    },
+    {
+      "demangled": "CTalkRegistry::ClearTriggers()",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTalkRegistry13ClearTriggersEv"
+    },
+    {
+      "demangled": "CPointRegistry::RunQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CPointRegistry10RunQueriesEv"
+    },
+    {
+      "demangled": "CPointRegistry::ClearQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CPointRegistry12ClearQueriesEv"
+    },
+    {
+      "demangled": "CLightingAction::setAmbientColour(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN15CLightingAction16setAmbientColourEj"
+    },
+    {
+      "demangled": "CLightingAction::setColour(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN15CLightingAction9setColourEj"
+    },
+    {
+      "demangled": "CSysColiManager::RunAllQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN15CSysColiManager13RunAllQueriesEv"
+    },
+    {
+      "demangled": "CSysColiManager::reset()",
+      "group": "game-or-other",
+      "symbol": "_ZN15CSysColiManager5resetEv"
+    },
+    {
+      "demangled": "GraphicsSettings::getGraphicsSetting(eGRAPHICSSETTINGTYPE)",
+      "group": "game-or-other",
+      "symbol": "_ZN16GraphicsSettings18getGraphicsSettingE20eGRAPHICSSETTINGTYPE"
+    },
+    {
+      "demangled": "CSysPortalManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN17CSysPortalManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysRacePathManager::UpdateMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN19CSysRacePathManager13UpdateMembersEv"
+    },
+    {
+      "demangled": "CSysBoxRegionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN20CSysBoxRegionManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysDeathWarpManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN20CSysDeathWarpManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysTeleporterManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN21CSysTeleporterManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysPlaneRegionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN22CSysPlaneRegionManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysCameraRegionManager::calledDuringExec()",
+      "group": "game-or-other",
+      "symbol": "_ZN23CSysCameraRegionManager16calledDuringExecEv"
+    },
+    {
+      "demangled": "CSysRouteSectionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN23CSysRouteSectionManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysExitNameRegionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN25CSysExitNameRegionManager11TestMembersEv"
+    },
+    {
+      "demangled": "CSysChallengeRegionManager::TestMembers()",
+      "group": "game-or-other",
+      "symbol": "_ZN26CSysChallengeRegionManager11TestMembersEv"
+    },
+    {
+      "demangled": "FRNG::seed(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN4FRNG4seedEj"
+    },
+    {
+      "demangled": "Timer::calculateElapsedTime(LARGE_INTEGER*, LARGE_INTEGER, LARGE_INTEGER)",
+      "group": "game-or-other",
+      "symbol": "_ZN5Timer20calculateElapsedTimeEP13LARGE_INTEGERS0_S0_"
+    },
+    {
+      "demangled": "CMusashi::CreateShaders()",
+      "group": "game-or-other",
+      "symbol": "_ZN8CMusashi13CreateShadersEv"
+    },
+    {
+      "demangled": "CProgress::Hide()",
+      "group": "game-or-other",
+      "symbol": "_ZN9CProgress4HideEv"
+    },
+    {
+      "demangled": "g_BoxRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_BoxRegionManager"
+    },
+    {
+      "demangled": "g_CameraRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_CameraRegionManager"
+    },
+    {
+      "demangled": "g_ChallengeRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_ChallengeRegionManager"
+    },
+    {
+      "demangled": "g_DeathWarpManager",
+      "group": "game-or-other",
+      "symbol": "g_DeathWarpManager"
+    },
+    {
+      "demangled": "g_ExitNameRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_ExitNameRegionManager"
+    },
+    {
+      "demangled": "g_PlaneRegionManager",
+      "group": "game-or-other",
+      "symbol": "g_PlaneRegionManager"
+    },
+    {
+      "demangled": "g_PortalManager",
+      "group": "game-or-other",
+      "symbol": "g_PortalManager"
+    },
+    {
+      "demangled": "g_RacePathManager",
+      "group": "game-or-other",
+      "symbol": "g_RacePathManager"
+    },
+    {
+      "demangled": "g_TeleporterManager",
+      "group": "game-or-other",
+      "symbol": "g_TeleporterManager"
+    },
+    {
+      "demangled": "g_activeController",
+      "group": "game-or-other",
+      "symbol": "g_activeController"
+    },
+    {
+      "demangled": "g_alphaBlendEnabled",
+      "group": "game-or-other",
+      "symbol": "g_alphaBlendEnabled"
+    },
+    {
+      "demangled": "g_collisionManager",
+      "group": "game-or-other",
+      "symbol": "g_collisionManager"
+    },
+    {
+      "demangled": "g_drawFactory",
+      "group": "game-or-other",
+      "symbol": "g_drawFactory"
+    },
+    {
+      "demangled": "g_fRng",
+      "group": "game-or-other",
+      "symbol": "g_fRng"
+    },
+    {
+      "demangled": "g_fogEnable",
+      "group": "game-or-other",
+      "symbol": "g_fogEnable"
+    },
+    {
+      "demangled": "g_gammaRamp",
+      "group": "game-or-other",
+      "symbol": "g_gammaRamp"
+    },
+    {
+      "demangled": "g_graphicsSettings",
+      "group": "game-or-other",
+      "symbol": "g_graphicsSettings"
+    },
+    {
+      "demangled": "g_inputManager",
+      "group": "game-or-other",
+      "symbol": "g_inputManager"
+    },
+    {
+      "demangled": "g_inputManagerRecreated",
+      "group": "game-or-other",
+      "symbol": "g_inputManagerRecreated"
+    },
+    {
+      "demangled": "g_inputs",
+      "group": "game-or-other",
+      "symbol": "g_inputs"
+    },
+    {
+      "demangled": "g_lighting",
+      "group": "game-or-other",
+      "symbol": "g_lighting"
+    },
+    {
+      "demangled": "g_lpActMan",
+      "group": "game-or-other",
+      "symbol": "g_lpActMan"
+    },
+    {
+      "demangled": "g_lpMusashi",
+      "group": "game-or-other",
+      "symbol": "g_lpMusashi"
+    },
+    {
+      "demangled": "g_lpProgress",
+      "group": "game-or-other",
+      "symbol": "g_lpProgress"
+    },
+    {
+      "demangled": "g_lpTimesNewRoman",
+      "group": "game-or-other",
+      "symbol": "g_lpTimesNewRoman"
+    },
+    {
+      "demangled": "g_objectCount",
+      "group": "game-or-other",
+      "symbol": "g_objectCount"
+    },
+    {
+      "demangled": "g_pMGameGLInterface",
+      "group": "game-or-other",
+      "symbol": "g_pMGameGLInterface"
+    },
+    {
+      "demangled": "g_pointRegistry",
+      "group": "game-or-other",
+      "symbol": "g_pointRegistry"
+    },
+    {
+      "demangled": "g_quadBatch",
+      "group": "game-or-other",
+      "symbol": "g_quadBatch"
+    },
+    {
+      "demangled": "g_routeSectionManager",
+      "group": "game-or-other",
+      "symbol": "g_routeSectionManager"
+    },
+    {
+      "demangled": "g_specularEnable",
+      "group": "game-or-other",
+      "symbol": "g_specularEnable"
+    },
+    {
+      "demangled": "g_texIndex",
+      "group": "game-or-other",
+      "symbol": "g_texIndex"
+    },
+    {
+      "demangled": "g_texIndexPerStage",
+      "group": "game-or-other",
+      "symbol": "g_texIndexPerStage"
+    },
+    {
+      "demangled": "g_textureOps",
+      "group": "game-or-other",
+      "symbol": "g_textureOps"
+    },
+    {
+      "demangled": "g_timer",
+      "group": "game-or-other",
+      "symbol": "g_timer"
+    }
+  ],
+  "bootstrap_direct_remaining": [
+    {
+      "demangled": "CloseHandle",
+      "group": "system",
+      "symbol": "CloseHandle"
+    },
+    {
+      "demangled": "CreateFileA",
+      "group": "system",
+      "symbol": "CreateFileA"
+    },
+    {
+      "demangled": "QueryPerformanceCounter",
+      "group": "system",
+      "symbol": "QueryPerformanceCounter"
+    },
+    {
+      "demangled": "Sleep",
+      "group": "system",
+      "symbol": "Sleep"
+    },
+    {
+      "demangled": "XDEVICE_TYPE_GAMEPAD_TABLE",
+      "group": "game-or-other",
+      "symbol": "XDEVICE_TYPE_GAMEPAD_TABLE"
+    },
+    {
+      "demangled": "XGetDevices",
+      "group": "graphics",
+      "symbol": "XGetDevices"
+    },
+    {
+      "demangled": "_Unwind_Resume",
+      "group": "runtime-cxx",
+      "symbol": "_Unwind_Resume"
+    },
+    {
+      "demangled": "PushMatrix()",
+      "group": "math",
+      "symbol": "_Z10PushMatrixv"
+    },
+    {
+      "demangled": "SeedRandom(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z10SeedRandomj"
+    },
+    {
+      "demangled": "ShutdownAdx()",
+      "group": "audio",
+      "symbol": "_Z11ShutdownAdxv"
+    },
+    {
+      "demangled": "StoreMatrix(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z11StoreMatrixPf"
+    },
+    {
+      "demangled": "FadeOutMusic(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z12FadeOutMusicj"
+    },
+    {
+      "demangled": "MGameGLCreate(CMGameGL**)",
+      "group": "graphics",
+      "symbol": "_Z13MGameGLCreatePP8CMGameGL"
+    },
+    {
+      "demangled": "StopAllSounds()",
+      "group": "game-or-other",
+      "symbol": "_Z13StopAllSoundsv"
+    },
+    {
+      "demangled": "IdentityMatrix()",
+      "group": "game-or-other",
+      "symbol": "_Z14IdentityMatrixv"
+    },
+    {
+      "demangled": "TranslateCoord(float*)",
+      "group": "game-or-other",
+      "symbol": "_Z14TranslateCoordPf"
+    },
+    {
+      "demangled": "getVblankCount()",
+      "group": "game-or-other",
+      "symbol": "_Z14getVblankCountv"
+    },
+    {
+      "demangled": "DrawDebugExtras()",
+      "group": "game-or-other",
+      "symbol": "_Z15DrawDebugExtrasv"
+    },
+    {
+      "demangled": "initFileManager(CActRoot*)",
+      "group": "game-or-other",
+      "symbol": "_Z15initFileManagerP8CActRoot"
+    },
+    {
+      "demangled": "MMath_Initialize()",
+      "group": "math",
+      "symbol": "_Z16MMath_Initializev"
+    },
+    {
+      "demangled": "CreateDrawFactory(CMGameGL*, CDrawFactory**)",
+      "group": "game-or-other",
+      "symbol": "_Z17CreateDrawFactoryP8CMGameGLPP12CDrawFactory"
+    },
+    {
+      "demangled": "CreateSoundSystem(unsigned int, IUnknown**, IUnknown*)",
+      "group": "game-or-other",
+      "symbol": "_Z17CreateSoundSystemjPP8IUnknownS0_"
+    },
+    {
+      "demangled": "setVBlankCallback(void (*)(_D3DVBLANKDATA*))",
+      "group": "game-or-other",
+      "symbol": "_Z17setVBlankCallbackPFvP14_D3DVBLANKDATAE"
+    },
+    {
+      "demangled": "CreateInputManager(unsigned int, unsigned int, unsigned int, IInputManager**, IUnknown*)",
+      "group": "game-or-other",
+      "symbol": "_Z18CreateInputManagerjjjPP13IInputManagerP8IUnknown"
+    },
+    {
+      "demangled": "MMatrix_Initialize(unsigned int)",
+      "group": "math",
+      "symbol": "_Z18MMatrix_Initializej"
+    },
+    {
+      "demangled": "UninitializeSinCos()",
+      "group": "game-or-other",
+      "symbol": "_Z18UninitializeSinCosv"
+    },
+    {
+      "demangled": "MMath_ExportLibrary()",
+      "group": "math",
+      "symbol": "_Z19MMath_ExportLibraryv"
+    },
+    {
+      "demangled": "MMatrix_Uninitialize()",
+      "group": "math",
+      "symbol": "_Z20MMatrix_Uninitializev"
+    },
+    {
+      "demangled": "MMatrix_ExportLibrary()",
+      "group": "math",
+      "symbol": "_Z21MMatrix_ExportLibraryv"
+    },
+    {
+      "demangled": "rdtsc()",
+      "group": "game-or-other",
+      "symbol": "_Z5rdtscv"
+    },
+    {
+      "demangled": "LookAt(float*, float*, int)",
+      "group": "game-or-other",
+      "symbol": "_Z6LookAtPfS_i"
+    },
+    {
+      "demangled": "FileGet(eFILETYPE, unsigned int, unsigned int, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z7FileGet9eFILETYPEjjj"
+    },
+    {
+      "demangled": "StartADX()",
+      "group": "audio",
+      "symbol": "_Z8StartADXv"
+    },
+    {
+      "demangled": "setMusic(int, unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_Z8setMusicij"
+    },
+    {
+      "demangled": "PopMatrix()",
+      "group": "math",
+      "symbol": "_Z9PopMatrixv"
+    },
+    {
+      "demangled": "playSound(unsigned int, unsigned int, _D3DVECTOR*)",
+      "group": "game-or-other",
+      "symbol": "_Z9playSoundjjP10_D3DVECTOR"
+    },
+    {
+      "demangled": "CTextureSlots::ReleaseTexture(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextureSlots14ReleaseTextureEj"
+    },
+    {
+      "demangled": "CTextureSlots::CreateRenderTargetKey(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTextureSlots21CreateRenderTargetKeyEj"
+    },
+    {
+      "demangled": "CTrtSoundXbox::CTrtSoundXbox(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN13CTrtSoundXboxC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CSysTagManager::RunQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CSysTagManager10RunQueriesEv"
+    },
+    {
+      "demangled": "CSysTagManager::ClearQueries()",
+      "group": "game-or-other",
+      "symbol": "_ZN14CSysTagManager12ClearQueriesEv"
+    },
+    {
+      "demangled": "CXboxSaveManager::SaveDataExists(SXboxSaveInfoHeader*)",
+      "group": "game-or-other",
+      "symbol": "_ZN16CXboxSaveManager14SaveDataExistsEP19SXboxSaveInfoHeader"
+    },
+    {
+      "demangled": "CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase*, eACTID, eACTFLAG)",
+      "group": "game-or-other",
+      "symbol": "_ZN24CTrtADXStreamManagerXboxC1EP8CActBase6eACTID8eACTFLAG"
+    },
+    {
+      "demangled": "CModel::SetPartColour(unsigned int)",
+      "group": "game-or-other",
+      "symbol": "_ZN6CModel13SetPartColourEj"
+    },
+    {
+      "demangled": "CRumble::Update(int, unsigned int, IInputDevice*)",
+      "group": "game-or-other",
+      "symbol": "_ZN7CRumble6UpdateEijP12IInputDevice"
+    },
+    {
+      "demangled": "vtable for __cxxabiv1::__class_type_info",
+      "group": "runtime-cxx",
+      "symbol": "_ZTVN10__cxxabiv117__class_type_infoE"
+    },
+    {
+      "demangled": "vtable for __cxxabiv1::__si_class_type_info",
+      "group": "runtime-cxx",
+      "symbol": "_ZTVN10__cxxabiv120__si_class_type_infoE"
+    },
+    {
+      "demangled": "operator delete(void*, unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_ZdlPvm"
+    },
+    {
+      "demangled": "operator new(unsigned long)",
+      "group": "runtime-cxx",
+      "symbol": "_Znwm"
+    },
+    {
+      "demangled": "__gxx_personality_v0",
+      "group": "game-or-other",
+      "symbol": "__gxx_personality_v0"
+    },
+    {
+      "demangled": "g_XboxSaveManager",
+      "group": "game-or-other",
+      "symbol": "g_XboxSaveManager"
+    },
+    {
+      "demangled": "g_lightStack",
+      "group": "game-or-other",
+      "symbol": "g_lightStack"
+    },
+    {
+      "demangled": "g_lpTagManager",
+      "group": "game-or-other",
+      "symbol": "g_lpTagManager"
+    },
+    {
+      "demangled": "g_rumble",
+      "group": "game-or-other",
+      "symbol": "g_rumble"
+    },
+    {
+      "demangled": "g_soundSystem",
+      "group": "game-or-other",
+      "symbol": "g_soundSystem"
+    },
+    {
+      "demangled": "g_talkRegistry",
+      "group": "game-or-other",
+      "symbol": "g_talkRegistry"
+    },
+    {
+      "demangled": "g_textureSlots",
+      "group": "game-or-other",
+      "symbol": "g_textureSlots"
+    },
+    {
+      "demangled": "memset",
+      "group": "game-or-other",
+      "symbol": "memset"
+    }
+  ]
+}

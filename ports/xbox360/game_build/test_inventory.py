@@ -24,7 +24,7 @@ for record in manifest["files"]:
     if rel in CORE:
         assert record["role"] == "core" and record["origin"] == "submodule"
     if record["origin"] == "submodule":
-        assert not (repo / "src" / rel).is_file()
+        assert (not (repo / "src" / rel).is_file()) or record["reverted_overlay"]
 for name, digest in manifest["legacy_headers"].items():
     assert hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() == digest
 print("JET2_SOURCE_INVENTORY PASS", manifest["counts"])

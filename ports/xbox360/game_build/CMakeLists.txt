@@ -10,6 +10,7 @@ if(NOT JET2_CORE_HOST AND NOT COMMAND xsdk_add_xex)
 endif()
 set(SOURCE "${JET2_PREPARED}/src")
 include("${JET2_PREPARED}/core_sources.cmake")
+include("${JET2_PREPARED}/bootstrap_sources.cmake")
 add_library(jet2_game_core STATIC ${JET2_CORE_SOURCES} guid.cpp)
 target_include_directories(jet2_game_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/include" "${JET2_PREPARED}/compat" "${JET2_PREPARED}/compat/jet2_legacy"
@@ -18,6 +19,24 @@ target_include_directories(jet2_game_core PUBLIC
 set_target_properties(jet2_game_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
 # Il costruttore inline originale viene chiamato da altre unità: deve essere emesso.
 target_compile_options(jet2_game_core PRIVATE -include xtl_calling.hpp -fkeep-inline-functions -ffunction-sections -fdata-sections -Wno-write-strings -ffp-contract=off -fno-strict-aliasing)
+add_library(jet2_game_bootstrap STATIC ${JET2_BOOTSTRAP_SOURCES})
+target_link_libraries(jet2_game_bootstrap PUBLIC jet2_game_core)
+set_target_properties(jet2_game_bootstrap PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_options(jet2_game_bootstrap PRIVATE -include xtl_calling.hpp -ffunction-sections -fdata-sections -Wno-write-strings -ffp-contract=off -fno-strict-aliasing)
+# L'eseguibile completo è un gate esplicito, non un test simulato.
+option(JET2_LINK_BOOTSTRAP "Link del main originale con i backend reali" OFF)
+set(JET2_BOOTSTRAP_LIBRARIES "" CACHE STRING "Librerie reali dei backend nativi (nessuna fixture)")
+if(JET2_LINK_BOOTSTRAP)
+  if(NOT JET2_BOOTSTRAP_LIBRARIES)
+    message(FATAL_ERROR "Fornire i backend reali prima del link del gioco")
+  endif()
+  add_executable(jet2_360_game "${SOURCE}/JSRF/Jet2.cpp")
+  target_link_libraries(jet2_360_game PRIVATE jet2_game_bootstrap jet2_game_core ${JET2_BOOTSTRAP_LIBRARIES})
+  target_link_options(jet2_360_game PRIVATE -Wl,--gc-sections)
+  if(NOT JET2_CORE_HOST)
+    xsdk_add_xex(jet2_360_game NAME "Jet2 360 game")
+  endif()
+endif()
 add_executable(jet2_360_game_core_test test_game_core.cpp test_graph.cpp test_regions.cpp test_abi.cpp native_log.cpp)
 target_link_libraries(jet2_360_game_core_test PRIVATE jet2_game_core)
 # Gli header D3D/DSound includono metodi inline che chiamano i backend.

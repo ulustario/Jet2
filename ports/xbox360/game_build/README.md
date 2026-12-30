@@ -206,3 +206,83 @@ python3 -B ports/xbox360/game_build/audit_batch.py --prepared build/xbox360-game
 ```
 Ripetere con offset successivo, oppure --all per tutte le TU.
 Il report raggruppa automaticamente la prima causa d'errore.
+
+## Primo bootstrap originale
+
+ActMan.cpp, Action.cpp e CTitleScreen.cpp usano esplicitamente le versioni
+Jet2Decomp nella source tree nativa, senza interferire con gli overlay desktop.
+La scelta è motivata dal confronto compilato: ActMan overlay richiede HWND e
+m_GlobalPointers (ABI PC), il TitleScreen overlay introduce Host/NetLobby.
+Il TitleScreen originale riduce il set di riferimenti indefiniti.
+Il manifest registra reverted_overlay e mantiene hash origine/preparato.
+JSRF/Jet2.cpp mantiene il flusso originale CActMan -> Init -> RunMainLoop,
+con main int, restituzione esplicita e reset del puntatore globale.
+Musashi evita la troncatura di un puntatore istanza host LP64; su PPC32
+l'effetto resta quello originale. Sleep è un simbolo operativo esterno.
+
+Cinque TU del nucleo di avvio (main, Musashi, Action, ActMan, TitleScreen)
+compilate come veri oggetti G++ host e archiviate in jet2_game_bootstrap;
+nessun link fittizio di servizi. Opzione JET2_LINK_BOOTSTRAP=ON per il
+link reale, obbliga a specificare JET2_BOOTSTRAP_LIBRARIES. Non va eseguito
+finché tutte le dipendenze operative e i percorsi errore di CMusashi::Init
+e CActMan sono verificati. Il main esiste ma non è ancora gioco avviabile.
+
+```sh
+python3 -B ports/xbox360/game_build/audit_batch.py --prepared build/xbox360-game --bootstrap
+python3 ports/xbox360/game_build/link_inventory.py build-ppc/libjet2_game_bootstrap.a build-ppc/libjet2_game_core.a
+```
+
+Per l'analisi dei simboli PPC usare --nm e --cxxfilt della toolchain.
+Il report sottrae i simboli definiti nelle librerie incluse dall'unione
+degli indefiniti: è un limite superiore (GC e selezione membri dell'archivio
+possono ridurlo), non l'effettivo elenco degli errori del linker.
+Nel primo audit di 80 altre unità JSRF, 79 hanno prodotto oggetti: 20 fold/filler
+x86 non sono promozioni di logica. L'unico errore è il tipo eccezioni
+PopMatrix noexcept in unità attore. Il report è batch_80_actor_host_report.json.
+
+Inventario verificato sui cinque oggetti bootstrap: 123 simboli esterni
+al gruppo (103 game/other, 7 matematica, 5 runtime C++, 4 sistema, 2 grafica,
+2 audio); il report contiene ciascun simbolo, non stima percentuali di gioco.
+
+## Chiusura delle dipendenze del bootstrap
+
+Audit guidato dai simboli effettivamente richiesti: 27 TU, 19 compilate.
+Promosse 15 unità originali (dati globali, shader lato game, input game,
+regioni, collisioni, punti, lighting, timer, progressi e missioni).
+Nel nuovo test GraphSearch **g_scratchPad proviene dal vero oggetto
+JSRF/data_00231D40.cpp**: eliminata la definizione fixture. Il core reale
+contiene 47 unità originali + supporto GUID; archivio di 48 oggetti.
+Il bootstrap contiene cinque ulteriori unità in un archivio distinto.
+Compilazione, archivio, link del programma test ed esecuzione host
+con quattro marker di successo confermati.
+
+Dai 123 simboli diretti esterni al solo bootstrap, il core ne fornisce 65,
+58 rimangono esterni. Sommando tutte le unità dei due archivi, l'unione
+degli indefiniti non risolti è 475 (limite superiore, include le sezioni
+che il linker potrebbe non estrarre). Non è una percentuale di gioco.
+I file closure_host_report.json e bootstrap_closure_inventory_host.json
+danno diagnostiche e simboli, inclusi quelli diretti forniti e rimanenti.
+
+## Integrazione dei servizi reali (confini concordati)
+
+- Matematica: MMath/MMatrix/CollisionPlane staging nativo e
+  MatrixStack/MatrixQuaternions overlay, compat intrin PPC. Questi devono
+  sostituire le rimanenti fixture GraphSearch/regioni quanto il link
+  riutilizza le funzioni reali; allocatore da CPU.
+- Sistema: host/xbox360/sys_runtime.cpp, host/posix/kernel.cpp target
+  e xapi_names.cpp -> host/files.cpp / memoria esplicita, senza stubs.
+- Input/audio: host/xbox360/pads.cpp e sys_audio.cpp; PadHost e altri
+  punti originali vengono compilati nel core, restano backend
+  CreateInputManager, StartADX/ShutdownAdx/CreateSoundSystem e wrapper
+  effettivi. Non promuovere automaticamente gli overlay PC.
+- Grafica: ModelShaders e ModelMeshDraw compilati; MGameGLCreate,
+  CreateDrawFactory, texture slots e percorso vblank devono collegare
+  il backend Xenos reale. CTextureSlots ha un cast a DWORD valido
+  PPC32, resta da verificare con le correzioni endian dedicate.
+- File: FileGet/initFileManager derivano da FileTypeReaders; servono
+  pipeline native32_endian, sized loader e gestione ownership della
+  copia. I dati gioco restano esterni e non sono necessari al compile.
+
+Non avviare un eseguibile gioco finché i simboli operativi non hanno
+implementazioni native e i percorsi errore di inizializzazione sono
+verificati. Le fixture restano esclusivamente nel test.

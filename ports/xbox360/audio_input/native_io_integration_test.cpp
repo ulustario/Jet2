@@ -4,13 +4,14 @@
 #include "../../../host/pad_state.h"
 #include "../../../host/posix/sys.h"
 #include "native_io.hpp"
+#include <xsdk/thread.h>
 #include <cassert>
 #include <cstdio>
 
 extern "C" int HostTouchShown(void);
 extern "C" float HostKeyboard(void);
 
-static int starts=0, main_ready=0;
+static int starts=0, main_ready=0, priorities=0;
 static uint32_t state_calls=0, rumble_calls=0, got_port=99;
 static bool connected[4]={false,false,true,false};
 static INPUT_VIBRATION last_rumble[4]{};
@@ -32,7 +33,13 @@ extern "C" NTSTATUS xsdk_audio_speakers(XsdkAudioSpeakers* out) {
     *out=speaker_cfg; return speaker_status;
 }
 
+extern "C" NTSTATUS xsdk_thread_set_priority(HANDLE thread,int32_t priority,int32_t* previous) {
+    assert(thread==XSDK_CURRENT_THREAD && priority==1 && !previous);
+    ++priorities; return 0;
+}
+
 int main() {
+    sys::SoundThread(); assert(priorities==1);
     assert(!pads::Read(2).connected && state_calls==0);
     assert(!pads::Rumble(2,1,1) && rumble_calls==0);
     pads::End(); assert(rumble_calls==0);

@@ -664,10 +664,17 @@ int GetThreadPriority(HANDLE handle) {
 BOOL SetThreadPriorityBoost(HANDLE, BOOL) { return TRUE; }
 
 BOOL QueryThreadCycleTime(HANDLE, ULONG64 * cycles) {
+#ifdef JET2_XBOX360_TARGET
+	// xsdk non espone CLOCK_THREAD_CPUTIME_ID; il clock monotono misura tempo
+	// trascorso, non tempo CPU del thread. Non restituire un valore inventato.
+	SetLastError(cycles ? 50 : ERROR_INVALID_PARAMETER); // ERROR_NOT_SUPPORTED
+	return FALSE;
+#else
 	timespec used;
 	clock_gettime(CLOCK_THREAD_CPUTIME_ID, &used);
 	*cycles = (ULONG64)used.tv_sec * 1000000000ull + used.tv_nsec;
 	return TRUE;
+#endif
 }
 
 DWORD QueueUserAPC(PAPCFUNC routine, HANDLE handle, ULONG_PTR parameter) {

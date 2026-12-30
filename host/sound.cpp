@@ -10,6 +10,8 @@
 #include "audio_wav.h"
 #include "audio_pcm.h"
 #ifdef JET2_XBOX360_TARGET
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL_main.h>
 #include "xbox360/audio_output.hpp"
 #endif
 #include <windows.h>
@@ -1510,7 +1512,13 @@ unsigned __stdcall MixerThread(void *) {
 	}
 	if (!muted) {
 		AskDevice();
+#ifdef JET2_XBOX360_TARGET
+        HANDLE query=(HANDLE)_beginthreadex(nullptr,0,DeviceThread,nullptr,0,nullptr);
+        if(query) CloseHandle(query);
+        else HostLog("sound: speaker query thread did not start");
+#else
 		CloseHandle((HANDLE)_beginthreadex(nullptr, 0, DeviceThread, nullptr, 0, nullptr));
+#endif
 	}
 	// without a device the sound is still mixed, to keep the cursors moving
 	SDL_AudioStream * stream = nullptr;
@@ -1530,18 +1538,32 @@ unsigned __stdcall MixerThread(void *) {
 		if (s_output < 0 || InterlockedExchange(&s_outputAsked, 0) || (double)(now.QuadPart - looked.QuadPart) / frequency.QuadPart >= 1.0) {
 			looked = now;
 			spatial::Output wanted = WantedOutput();
-			if (s_output != wanted) {
+			if (s_output != wanted
+#ifdef JET2_XBOX360_TARGET
+                || (!stream && !muted)
+#endif
+            ) {
 #ifdef JET2_XBOX360_TARGET
                 xbox360audio::close(stream);
 #else
 				if (stream) SDL_DestroyAudioStream(stream);
 #endif
 				stream = muted ? nullptr : OpenDevice(wanted);
+#ifdef JET2_XBOX360_TARGET
+                if(s_output!=wanted) spatial::Configure(wanted);
+#else
 				spatial::Configure(wanted);
+#endif
 				InterlockedExchange(&s_output, wanted);
 				HostLog("sound: the output is %s%s%s", spatial::Name(wanted), g_options.speakers == SETTING_AUTO ? ", as the system's device is" : "",
 				        muted ? " (no device)" : stream ? "" : " (the device did not open)");
+#ifdef JET2_XBOX360_TARGET
+                // Non perdere l'elapsed della simulazione mute durante un
+                // tentativo di riapertura fallito.
+                if(stream || s_output<0) QueryPerformanceCounter(&last);
+#else
 				QueryPerformanceCounter(&last);
+#endif
 				filled = false;
 			}
 		}
@@ -1557,6 +1579,15 @@ unsigned __stdcall MixerThread(void *) {
 		// keep depth blocks queued. An empty queue is a gap in the sound.
 		const int blockBytes = BLOCK * spatial::Channels(spatial::Current()) * (int)sizeof(float);
 		int queued = SDL_GetAudioStreamQueued(stream);
+#ifdef JET2_XBOX360_TARGET
+        if(queued<0) {
+            HostLog("sound: queue query failed (%s)",SDL_GetError());
+            xbox360audio::close(stream);
+            QueryPerformanceCounter(&last);
+            filled=false;
+            continue;
+        }
+#endif
 		if (filled && queued <= 0) {
 			starved++;
 			if (depth < BLOCKS) {
@@ -1571,15 +1602,30 @@ unsigned __stdcall MixerThread(void *) {
 		}
 		for (; queued <= (depth - 1) * blockBytes; queued += blockBytes) {
 			Mix(samples);
+#ifdef JET2_XBOX360_TARGET
+            if(!SDL_PutAudioStreamData(stream,samples,blockBytes)) {
+                HostLog("sound: stream write failed (%s)",SDL_GetError());
+                xbox360audio::close(stream);
+                QueryPerformanceCounter(&last);
+                filled=false;
+                break;
+            }
+#else
 			SDL_PutAudioStreamData(stream, samples, blockBytes);
+#endif
 		}
+#ifdef JET2_XBOX360_TARGET
+        filled=stream!=nullptr;
+#else
 		filled = true;
+#endif
 		Sleep(1);
 	}
 }
 
-void Start() {
-	if (s_started) return;
+bool Start() {
+    static bool mixerStarted=false;
+	if (s_started) return mixerStarted;
 	s_started = true;
 	InitializeCriticalSection(&s_lock);
 	BuildSinc();
@@ -1589,8 +1635,18 @@ void Start() {
 		s_capture = fopen(path, "wb");
 		if (s_capture) CaptureHeader();
 	}
-	HANDLE thread = (HANDLE)_beginthreadex(nullptr, 0, MixerThread, nullptr, 0, nullptr);
-	SetThreadPriority(thread, THREAD_PRIORITY_TIME_CRITICAL);
+#ifdef JET2_XBOX360_TARGET
+    SDL_SetMainReady();
+    HANDLE thread=(HANDLE)_beginthreadex(nullptr,0x20000,MixerThread,nullptr,0,nullptr);
+    mixerStarted=thread!=nullptr;
+    if(thread) CloseHandle(thread); // il mixer e attivo per tutta la vita del gioco
+    else HostLog("sound: mixer thread did not start");
+#else
+    HANDLE thread=(HANDLE)_beginthreadex(nullptr,0,MixerThread,nullptr,0,nullptr);
+    SetThreadPriority(thread,THREAD_PRIORITY_TIME_CRITICAL);
+    mixerStarted=true; // preserva il comportamento desktop
+#endif
+    return mixerStarted;
 }
 
 void Once(const char * what) {
@@ -1601,6 +1657,39 @@ void Once(const char * what) {
 }
 
 }  // namespace
+
+#if defined(JET2_XBOX360_TARGET) && defined(JET2_AUDIO_HOST_TEST)
+// Test del mixer reale, senza dispositivo o thread: valori PCM sintetici.
+// Il DSP non necessita immagine per il percorso direct-to-bins.
+extern "C" bool HostAudioSyntheticFrame(bool native,bool surround,float* measured) {
+    static bool ready=false;
+    if(!ready) { InitializeCriticalSection(&s_lock); ready=true; }
+    if(!measured || !s_buffers.empty()) return false;
+    Buffer b;
+    b.tag=1;b.bits=16;b.channels=2;b.rate=RATE;b.pitchRegister=0;
+    b.pcmOrder=native?soundbytes::Pcm16Order::Native:soundbytes::Pcm16Order::DiscLittle;
+    uint8_t bytes[512*4];
+    for(size_t i=0;i<512;++i) {
+        const int16_t pair[]={8192,-4096};
+        if(native) std::memcpy(bytes+i*4,pair,4);
+        else {
+            soundbytes::store_le(bytes+i*4,uint16_t(pair[0]));
+            soundbytes::store_le(bytes+i*4+2,uint16_t(pair[1]));
+        }
+    }
+    b.data=bytes;b.bytes=sizeof bytes;b.playing=true;
+    b.mixBinCount=2;b.mixBins[0]=0;b.mixBins[1]=1;
+    spatial::Configure(surround?spatial::FIVE_ONE:spatial::STEREO);
+    const int channels=spatial::Channels(spatial::Current());
+    float output[FRAME*spatial::MAX_CHANNELS]{};
+    s_buffers.push_back(&b);
+    // Filtro e limiter di 64 campioni devono raggiungere il regime.
+    for(int i=0;i<10;++i) Frame(output);
+    s_buffers.pop_back();
+    for(int c=0;c<6;++c) measured[c]=c<channels?output[(FRAME-1)*channels+c]:0;
+    return true;
+}
+#endif
 
 // The Sound Output setting (host/window.cpp)
 int HostSoundOutputs() { return SETTING_COUNT; }
@@ -1627,7 +1716,11 @@ static int s_directSound;
 extern "C" {
 
 HRESULT __stdcall DirectSoundCreate(const void *, void ** out, void *) {
+#ifdef JET2_XBOX360_TARGET
+    if(!Start()) { *out=nullptr; return E_FAIL; }
+#else
 	Start();
+#endif
 	*out = &s_directSound;
 	return S_OK;
 }

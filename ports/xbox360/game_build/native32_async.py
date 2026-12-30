@@ -142,4 +142,111 @@ def apply_async_fixups(rel, data):
 """
         data=replace_once(data,old,new,rel)
 
+    if rel == "JSRF/Files/FileTypeReaders.cpp":
+        data=replace_once(data,'BOOL FileManager::FinishRead() {',
+            '#include "Xbox360FileRead.hpp"\n[[noreturn]] extern void HostFatal(const char* format,...);\nBOOL FileManager::FinishRead() {',rel)
+        def replace_function(sig,next_anchor,body,required):
+            nonlocal data
+            first=data.find(sig.encode());last=data.find(next_anchor.encode(),first)
+            if first<0 or last<0 or data.count(sig.encode())!=1:
+                raise ValueError(f"{rel}: funzione lettura non riconosciuta")
+            old=data[first:last].decode()
+            if any(anchor not in old for anchor in required):
+                raise ValueError(f"{rel}: corpo originale lettura non riconosciuto")
+            data=replace_once(data,old,body+"\n\n",rel)
+        replace_function("BOOL FileManager::FinishRead() {","// Address: 0x000255C0",
+            """BOOL FileManager::FinishRead() {
+    if(!this->pathFilePending)return TRUE;
+    if(!jet2::xbox360::file_read::complete(this->fileSize,
+        this->pathFileOverlapped.Internal,this->pathFileOverlapped.InternalHigh))
+        HostFatal("FileManager: completamento lettura non valido");
+    CloseHandle(this->file);
+    this->file=INVALID_HANDLE_VALUE;
+    // Le syscall xsdk sono sincrone. La cache non modifica il risultato
+    // della lettura e copia esclusivamente i byte effettivi del file.
+    if(this->pathFileShouldBeCached){
+        char final[260],marker[260];
+        strcpy(final,this->pathFileName);final[0]='Z';
+        strcpy(marker,final);strcat(marker,"~");
+        HANDLE flag=CreateFile(marker,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,0x80,NULL);
+        if(flag!=INVALID_HANDLE_VALUE){
+            CloseHandle(flag);
+            HANDLE cache=CreateFile(final,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,0x80,NULL);
+            if(cache!=INVALID_HANDLE_VALUE){
+                DWORD written=0;
+                const BOOL ok=WriteFile(cache,*this->pathFileBuf,this->fileSize,&written,NULL)&&
+                    written==this->fileSize&&FlushFileBuffers(cache);
+                CloseHandle(cache);
+                if(!ok)DeleteFile(final);
+            }
+            DeleteFile(marker);
+        }
+    }
+    this->tempFileExists=0;
+    this->pathFileShouldBeCached=0;
+    this->pathFilePending=0;
+    return TRUE;
+}""", ["this->pathFileOverlapped.Internal != 0x103","this->tempFileExists","this->pathFileShouldBeCached"])
+        replace_function("BOOL FileManager::BeginReadFromPath(char * filePath, void ** buf) {","// Address: 0x00026010",
+            """BOOL FileManager::BeginReadFromPath(char * filePath, void ** buf) {
+    if(!filePath||!buf||this->pathFilePending)return FALSE;
+    size_t length=0;
+    while(length<258&&filePath[length])++length;
+    if(!length||length==258)return FALSE;
+    this->pathFileBuf=buf;
+    this->pathFileShouldBeCached=0;
+    this->tempFileExists=0;
+    this->fileSize=0;
+    this->file=INVALID_HANDLE_VALUE;
+    auto size=[&](HANDLE file)->bool {
+        DWORD hi=0,lo=GetFileSize(file,&hi),checked=0;
+        if(!jet2::xbox360::file_read::size(lo,hi,checked))return false;
+        this->fileSize=checked;return true;
+    };
+    char path[260];
+    strcpy(this->pathFileName,filePath);
+    if(filePath[0]=='D'){
+        strcpy(path,filePath);path[0]='Z';
+        char marker[260];strcpy(marker,path);strcat(marker,"~");
+        WIN32_FIND_DATA found;
+        HANDLE f=FindFirstFile(marker,&found);
+        if(f!=INVALID_HANDLE_VALUE){
+            FindClose(f);DeleteFile(path);DeleteFile(marker);
+        } else {
+            this->file=CreateFile(path,GENERIC_READ,0,NULL,OPEN_EXISTING,0x80,NULL);
+            if(this->file!=INVALID_HANDLE_VALUE&&!size(this->file)){
+                CloseHandle(this->file);this->file=INVALID_HANDLE_VALUE;
+            }
+        }
+        this->pathFileShouldBeCached=this->file==INVALID_HANDLE_VALUE;
+    }
+    if(this->file==INVALID_HANDLE_VALUE){
+        strcpy(path,filePath);if(path[0]=='A')path[0]='D';
+        this->file=CreateFile(path,GENERIC_READ,0,NULL,OPEN_EXISTING,0x80,NULL);
+        if(this->file!=INVALID_HANDLE_VALUE&&!size(this->file)){
+            CloseHandle(this->file);this->file=INVALID_HANDLE_VALUE;
+        }
+    }
+    if(this->file!=INVALID_HANDLE_VALUE){
+        void* data=VirtualAlloc(NULL,this->fileSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
+        if(data){
+            memset(&this->pathFileOverlapped,0,sizeof(this->pathFileOverlapped));
+            const BOOL ok=ReadFile(this->file,data,this->fileSize,NULL,&this->pathFileOverlapped);
+            if(ok&&jet2::xbox360::file_read::complete(this->fileSize,
+                this->pathFileOverlapped.Internal,this->pathFileOverlapped.InternalHigh)){
+                *this->pathFileBuf=data;
+                this->pathFilePending=1;
+                this->readAttempts=0;
+                QueryPerformanceCounter(&this->pathFilePerfCount);
+                return TRUE;
+            }
+            VirtualFree(data,0,MEM_RELEASE);
+        }
+        CloseHandle(this->file);
+        this->file=INVALID_HANDLE_VALUE;
+    }
+    this->readAttempts++;
+    return FALSE;
+}""", ["this->pathFilePending == 0","XGetDiskSectorSize","this->pathFileOverlapped"])
+
     return data

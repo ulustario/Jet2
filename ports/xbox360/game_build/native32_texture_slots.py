@@ -170,3 +170,19 @@ def apply_texture_consumer_fixups(rel,text):
     if (n,m)!=counts[rel]:
         raise RuntimeError(f"Texture consumer {rel}: expected {counts[rel]}, got {(n,m)}")
     return "extern void HostFatal(const char*,...);\n"+text
+
+def apply_texture_resource_fixups(rel,text):
+    if rel!="MUSASHI/MGameGL.cpp":return text
+    text=text.replace("\r\n","\n")
+    # D3DDevice_GetBackBuffer del provider Jet2 effettua AddRef. Rilascia
+    # la reference temporanea una volta letto il descriptor.
+    before="\t\t\t\t\tD3DSurface_GetDesc(back, &backDesc);\n\t\t\t\t\tUINT width = backDesc.Width;"
+    after="\t\t\t\t\tD3DSurface_GetDesc(back, &backDesc);\n\t\t\t\t\tD3DResource_Release((D3DResource*)back);\n\t\t\t\t\tUINT width = backDesc.Width;"
+    if text.count(before)!=1:raise RuntimeError("MGameGL backbuffer anchor")
+    text=text.replace(before,after,1)
+    # Il render target è ancora locale se CheckDeviceFormat o depth tile
+    # fallisce: FreeTextures(slot) non può raggiungerlo. Rilasciarlo qui.
+    before="\t\t\t\t\tif (hr >= 0) {\n\t\t\t\t\t\tg_textures[slot] = depthTexture;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\treturn hr;"
+    after="\t\t\t\t\tif (hr >= 0) {\n\t\t\t\t\t\tg_textures[slot] = depthTexture;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tif(hr<0) D3DResource_Release((D3DResource*)depthTexture);\n\t\t\t}\n\t\t}\n\t}\n\treturn hr;"
+    if text.count(before)!=1:raise RuntimeError("MGameGL partial render target anchor")
+    return text.replace(before,after,1)

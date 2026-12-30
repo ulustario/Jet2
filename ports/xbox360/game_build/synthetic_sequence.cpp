@@ -1,0 +1,133 @@
+// Gate distinto: costruttore e Init reali, prima del cache builder/Logo/Title.
+// Le risorse sono dati sintetici del bundle; nessun servizio finto.
+#include "JSRF/Event/Action.hpp"
+#include "JSRF/Event/ActSequence.hpp"
+#include "JSRF/Files/Files.hpp"
+#include "JSRF/Files/LoadedFiles.hpp"
+#include "JSRF/Mission/CProgressObject.hpp"
+#include "JSRF/Mission/CModel.hpp"
+#include "JSRF/Files/MotionFile.hpp"
+#include "JSRF/Effect/CLensFlare.hpp"
+#include "JSRF/Hud/CTextRenderer.hpp"
+#include "JSRF/Sound/CTrtSoundXbox.hpp"
+#include "JSRF/Core/CTextureSlots.hpp"
+#include "MUSASHI/MGameGL.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+extern "C" void jet2_core_log(const char*);
+extern "C" int Jet2LifecycleClean();
+
+static bool ready_fixture() {
+    // xsdk risolve game:/ al titolo. Richiedere marker esatto prima di puntare
+    // il FileManager ai dati e ai save di prova, mai alla Media commerciale.
+    const char marker[]="JET2_SEQUENCE_FIXTURE_V1\n";
+    FILE* f=std::fopen("game:/fixture/synthetic_sequence.id","rb");
+    if(!f)return false;
+    char data[sizeof marker]{};
+    const auto got=std::fread(data,1,sizeof data,f);
+    const bool ok=got==sizeof(marker)-1 && !std::memcmp(data,marker,sizeof(marker)-1) && !std::ferror(f);
+    std::fclose(f);
+    return ok && !setenv("JSRF_DATA","game:/fixture",1) &&
+                 !setenv("JSRF_SAVE","game:/fixture/save",1);
+}
+static int finish(int code,const char* msg) {
+    if(code)jet2_core_log(msg);
+    delete g_lpActMan;
+    g_lpActMan=nullptr;
+    if(!Jet2LifecycleClean()) {
+        jet2_core_log("JET2_SYNTHETIC_SEQUENCE FAIL: shutdown ownership");
+        return 90;
+    }
+    if(!code)jet2_core_log("JET2_SYNTHETIC_SEQUENCE PASS: original Init, progress, font, bank8, text renderer, clean shutdown");
+    return code;
+}
+static bool real_progress() {
+    if(!FileCheck(eFILETYPE_PROGRESS,0)||!g_lpProgress)return false;
+    auto* p=static_cast<ProgressFile*>(FileGet(eFILETYPE_PROGRESS,0,0,0));
+    if(!p||!p->read||!p->motion||p->motion->frames!=2||p->motion->bones!=1||p->models[2])return false;
+    for(unsigned i=0;i<2;++i) {
+        auto* m=p->models[i];
+        if(!m||m->matrixCount!=1||!m->meshes||!m->meshes[0].entry||!m->entryList)return false;
+    }
+    return true;
+}
+static bool real_font(const CTextRenderer* t) {
+    if(!FileCheck(eFILETYPE_FONT,0)||!t||!t->quad)return false;
+    int seen[6]{};
+    for(unsigned i=0;i<6;++i) {
+        auto key=static_cast<DWORD>(reinterpret_cast<uintptr_t>(FileGet(eFILETYPE_FONT,i,0,0)));
+        if(!key||key==0xffffffffu)return false;
+        int idx=g_textureSlots.getTexIndex(key);
+        if(idx<0||idx>=g_textureCount||!g_textures||!g_textures[idx])return false;
+        for(unsigned j=0;j<i;++j)if(seen[j]==idx)return false;
+        seen[i]=idx;
+        D3DSURFACE_DESC d{};
+        D3DTexture_GetLevelDesc(g_textures[idx],0,&d);
+        if(d.Width!=4||d.Height!=4)return false;
+    }
+    for(unsigned sheet=0;sheet<2;++sheet) {
+        const auto& spec=g_fontSheets[sheet];
+        if(spec.pages<=0||spec.pages>5||spec.firstFile<0||spec.firstFile+spec.pages>6)return false;
+        for(int p=0;p<spec.pages;++p)
+            for(unsigned buf=0;buf<2;++buf)
+                if(t->buffers[buf][sheet].texture[p]!=seen[spec.firstFile+p])return false;
+    }
+    return true;
+}
+static bool real_bank() {
+    auto* s=static_cast<CTrtSoundXbox*>(g_lpActMan->GetAction(eACTID_SOUNDMANAGER));
+    if(!s||!s->managers[8])return false;
+    const int i=s->FindWavInfo(8);
+    if(i<0||!s->wavInfoArrs[i])return false;
+    const auto* w=s->wavInfoArrs[i];
+    if(w->id!=8||w->count!=16||!w->dataSizes||!w->formats)return false;
+    // Le RIFF sono state acquisite tramite il vero FileManager/AddWavInfo.
+    // formats punta al buffer file originale ormai rilasciato: non dereferenziare.
+    for(unsigned j=0;j<w->count;++j)if(w->dataSizes[j]!=300)return false;
+    return true;
+}
+int main() {
+    if(!ready_fixture()) {
+        jet2_core_log("JET2_SYNTHETIC_SEQUENCE FAIL: fixture marker or isolation");
+        return 1;
+    }
+    g_lpActMan=new CActMan(nullptr,0);
+    if(!g_lpActMan||g_lpActMan->m_InitState<0)
+        return finish(2,"JET2_SYNTHETIC_SEQUENCE FAIL: constructor");
+    g_lpActMan->Init();
+    auto* seq=static_cast<CActSequence*>(g_lpActMan->GetAction(eACTID_ACTSEQUENCE));
+    if(!seq||!g_lpActMan->m_lpActExecRoot||
+       !g_lpActMan->GetAction(eACTID_FILEMANAGER)||
+       !g_lpActMan->GetAction(eACTID_SOUNDMANAGER)||
+       !g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER)||
+       !g_lpActMan->GetAction(eACTID_FADEMANAGER)||
+       seq->m_NextMethod!=eSEQUENCE_Init)
+        return finish(3,"JET2_SYNTHETIC_SEQUENCE FAIL: ActRoot registration");
+    jet2_core_log("JET2_SYNTHETIC_SEQUENCE INIT root/file/sequence/sound/fade");
+    bool seenProgress=false;
+    for(unsigned tick=0;tick<240;++tick) {
+        // Usa l'intero scheduler reale e quindi anche il reader FileManager.
+        // Non RunFrame/Present, non oltre il primo stato.
+        g_lpActMan->ActionExec();
+        if(g_lpActMan->m_bFatal)return finish(4,"JET2_SYNTHETIC_SEQUENCE FAIL: scheduler fatal");
+        if(!seenProgress&&real_progress()) {
+            seenProgress=true;
+            jet2_core_log("JET2_SYNTHETIC_SEQUENCE PROGRESS two mesh buffers + two-frame motion");
+        }
+        if(seq->m_NextMethod!=eSEQUENCE_Init) {
+            if(seq->m_NextMethod!=eSEQUENCE_StartBuildCache||g_lpActMan->GetGlobal(eGLOBAL_SAVELOADERR)!=0)
+                return finish(5,"JET2_SYNTHETIC_SEQUENCE FAIL: unexpected save/sequence state");
+            if(!seenProgress||!real_progress())return finish(6,"JET2_SYNTHETIC_SEQUENCE FAIL: progress");
+            auto* text=static_cast<CTextRenderer*>(g_lpActMan->GetAction(eACTID_TEXTRENDERER));
+            if(!real_font(text))return finish(7,"JET2_SYNTHETIC_SEQUENCE FAIL: font/text texture");
+            if(!real_bank())return finish(8,"JET2_SYNTHETIC_SEQUENCE FAIL: actual bank8");
+            jet2_core_log("JET2_SYNTHETIC_SEQUENCE FONT six textures/text renderer");
+            jet2_core_log("JET2_SYNTHETIC_SEQUENCE BANK8 16 PCM entries and real manager");
+            jet2_core_log("JET2_SYNTHETIC_SEQUENCE STATE StartBuildCache (not executed)");
+            return finish(0,nullptr);
+        }
+        Sleep(1);
+    }
+    return finish(9,"JET2_SYNTHETIC_SEQUENCE FAIL: timeout before StartBuildCache");
+}

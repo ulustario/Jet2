@@ -28,6 +28,12 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
                "JSRF/Files/ProgressFileLoaders.cpp","JSRF/Files/FontGarageFiles.cpp","JSRF/Files/LogoFiles.cpp","JSRF/Files/IconAndSprNormLoaders.cpp",
                "JSRF/Files/TitleFiles.cpp","JSRF/Files/CPlayDemo.cpp"):
         selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b]
+        if rel=="JSRF/Files/FontGarageFiles.cpp":
+            selected.append(("\t\t\tAddWavInfo(8, this->fonts.file);",
+                "\t\t\tif (!AddWavInfo(8, this->fonts.file)) {\n"
+                "\t\t\t\tvirtualFree(this->fonts.file); this->fonts.file=NULL;\n"
+                "\t\t\t\tthis->fonts.soundLoaded=FALSE; this->fonts.state=7; return FALSE;\n"
+                "\t\t\t}"))
     elif rel=="JSRF/Files/CacheCarEndingFiles.cpp":
         selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b]
         selected += [("\t\tSCacheTable * fbuf = this->cacheTableFileBuf;\n\t\tfbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);\n\t\tfor (UINT i = 0; i < this->cacheTableFileBuf->count; i++) {\n\t\t\tUINT * path = (UINT *)&this->cacheTableFileBuf->paths[i];\n\t\t\t*path = *path + (UINT)fbuf;\n\t\t}\n","\t\tif (!WideRelocateCacheTable(this->cacheTableFileBuf,this->fileSize)) {\n\t\t\tVirtualFree(this->cacheTableFileBuf,0,MEM_RELEASE); this->cacheTableFileBuf=NULL;\n\t\t\tthis->cacheTableReadState=2; return FALSE;\n\t\t}\n"),

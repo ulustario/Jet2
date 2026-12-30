@@ -29,11 +29,15 @@ def within(root,p):
     return p
 def component(root,driver,name):
     resolved=command(driver,"-print-prog-name="+name)
-    # Richiedere un percorso effettivamente risolto dal GCC; non prendere as
-    # dall'host PATH se il driver non lo conosce.
+    # GCC puo' rispondere con un basename quando usa execvp/PATH.
+    # Accetta solo il programma effettivamente risolto nell'ambiente attuale
+    # e dentro il prefisso XSDK; mai as/cc1 host, mai aggiungere PATH qui.
     p=Path(resolved)
     if not p.is_absolute():
-        raise ValueError(f"GCC did not resolve internal {name} to absolute path")
+        if p.name!=resolved:raise ValueError(f"Ambiguous GCC component {name}")
+        found=shutil.which(resolved)
+        if not found:raise ValueError(f"GCC component {name} not found")
+        p=Path(found)
     return within(root,p)
 def os_release():
     release={}

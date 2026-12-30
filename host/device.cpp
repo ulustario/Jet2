@@ -85,7 +85,11 @@ struct _D3DMATRIX { float m[4][4]; };
 extern _D3DMATRIX g_projectionBuffer;     // MUSASHI's projection matrix
 
 gpu::Device * g_gpu;
+#if defined(JET2_XBOX360_TARGET)
+static std::atomic<bool> s_device{false}; // pubblica il device ai worker audio
+#else
 static bool s_device;   // set by InitDevice: g_gpu can draw
+#endif
 static UINT s_guestWidth = 640, s_guestHeight = 480;
 static UINT s_backWidth, s_backHeight;    // back buffer size on the host
 static UINT s_pictureWidth, s_pictureHeight;   // size it's shown at, smaller when supersampled (the render scale)
@@ -537,6 +541,26 @@ void __stdcall XGSetIndexBufferHeader(UINT, DWORD, DWORD, DWORD, XResource * buf
 
 }  // extern "C"
 
+#if defined(JET2_XBOX360_TARGET)
+using NativeVBlankCallback=void(__cdecl *)(XVBlankData*);
+static std::atomic<NativeVBlankCallback> s_vblankCallback{nullptr};
+static std::atomic<DWORD> s_vblankCount{0},s_swapCount{0};
+// QPC è disponibile anche prima di InitDevice (worker CRI/ADX). Non cambiare
+// origine del tempo alla creazione del renderer: evita divisione per zero/salti.
+struct NativeClock {
+    LARGE_INTEGER frequency{},start{};
+    NativeClock(){
+        if(!QueryPerformanceFrequency(&frequency)||frequency.QuadPart<=0||
+           !QueryPerformanceCounter(&start))HostFatal("Xenos performance counter unavailable");
+    }
+};
+static double Seconds(){
+    static const NativeClock clock;
+    LARGE_INTEGER now{};
+    if(!QueryPerformanceCounter(&now))HostFatal("Xenos performance counter failed");
+    return double(now.QuadPart-clock.start.QuadPart)/clock.frequency.QuadPart;
+}
+#else
 static void(__cdecl * volatile s_vblankCallback)(XVBlankData *);
 static volatile DWORD s_vblankCount, s_swapCount;
 static LARGE_INTEGER s_frequency, s_start;
@@ -546,6 +570,7 @@ static double Seconds() {
 	QueryPerformanceCounter(&now);
 	return double(now.QuadPart - s_start.QuadPart) / s_frequency.QuadPart;
 }
+#endif
 
 double HostSeconds() { return Seconds(); }
 double g_spent[SPENT_KINDS];
@@ -606,17 +631,48 @@ void HostInFront(bool front) {
 static void WaitInFront() { WaitForSingleObject(FrontEvent(), INFINITE); }
 
 static unsigned __stdcall VBlankThread(void *) {
+#if defined(JET2_XBOX360_TARGET) && defined(JET2_XBOX360_DISPLAY_RENDERER)
+    gpu::XenosPresentCounters counters{};
+    if(!gpu::XenosReadPresentCounters(g_gpu,counters))HostFatal("Xenos present counters unavailable");
+    uint32_t previous=counters.vblanks;
+    unsigned timeouts=0;
+    for(;;){
+        if(!gpu::XenosWaitVBlank(g_gpu,previous,1000,counters)){
+            if(++timeouts==1||(timeouts%10)==0)HostLog("Xenos vblank wait timed out (%u)",timeouts);
+            continue;
+        }
+        timeouts=0;
+        const uint32_t delta=counters.vblanks-previous;
+        // Delta modulo 32 bit valido anche al wrap. Evitare callback inventate
+        // su un discontinuity del contatore hardware.
+        if(!delta||delta>120)HostFatal("Xenos invalid vblank delta %u",delta);
+        previous=counters.vblanks;
+        WaitInFront();
+        for(uint32_t n=0;n<delta;++n){
+            const DWORD count=++s_vblankCount;
+            if(auto callback=s_vblankCallback.load()){
+                XVBlankData data={count,s_swapCount.load(),0};
+                callback(&data);
+            }
+        }
+    }
+#else
 	for (;;) {
 		double next = (floor(Seconds() * REFRESH) + 1) / REFRESH;
 		WaitUntil(next, false);
 		WaitInFront();
 		s_vblankCount = s_vblankCount + 1;
+#if defined(JET2_XBOX360_TARGET)
+        auto callback=s_vblankCallback.load();
+#else
 		auto callback = s_vblankCallback;
+#endif
 		if (callback) {
 			XVBlankData data = { s_vblankCount, s_swapCount, 0 };
 			callback(&data);
 		}
 	}
+#endif
 }
 
 #if !defined(JET2_XBOX360_TARGET)
@@ -866,7 +922,11 @@ static void ResizeSwapBuffers() { g_gpu->Resize(OutputWidth(), OutputHeight()); 
 // The game's clock is its tick count over the tick rate. Scripted input, screenshots and the exit use it, so tests
 // run the same at any speed. JSRF_EXIT=s: exits at that game time ("p5": 5 s after play begins, "m5": after the Load
 // Game menu comes up).
+#if defined(JET2_XBOX360_TARGET)
+static std::atomic<unsigned long> s_ticks{0};
+#else
 static unsigned long s_ticks;
+#endif
 static bool s_ticked;   // HostSkipDraw counted this frame's tick (the port's ActMan), else Present does
 static double s_playStart = -1;   // game clock when play first began (HostPlaying), or -1
 #ifdef JET2_TESTS
@@ -901,7 +961,13 @@ static void ApplyTickRate() {
 	}
 	s_newTickRate = 0;
 }
-extern "C" int HostFast(void) { return s_fast; }
+extern "C" int HostFast(void) {
+#if defined(JET2_XBOX360_TARGET)
+    return 0; // profilo gameplay originale, niente fast-forward launcher
+#else
+    return s_fast;
+#endif
+}
 // The player takes over from a replay (host/inputlog.cpp): back to real speed
 void HostFastOff() { s_fast = false; }
 
@@ -1717,14 +1783,20 @@ static void Present() {
 	next += 1.0 / (REFRESH * g_options.logic / 60) * net::Pace() / (s_fast && s_fastTimes > 1 ? s_fastTimes : 1);
 #endif
 	s_swapCount = s_swapCount + 1;
+#if !defined(JET2_XBOX360_DISPLAY_RENDERER)
 	if (s_fast) {
 		// one vblank per frame, which the game counts to wait (CActMan::RunFrame)
 		s_vblankCount = s_vblankCount + 1;
+#if defined(JET2_XBOX360_TARGET)
+        if(auto callback=s_vblankCallback.load()){
+#else
 		if (auto callback = s_vblankCallback) {
+#endif
 			XVBlankData data = { s_vblankCount, s_swapCount, 0 };
 			callback(&data);
 		}
 	}
+#endif
 	HostTextureFrame();
 	GeometryFrame();
 #if !defined(JET2_XBOX360_TARGET)
@@ -1851,8 +1923,12 @@ static void InitDevice() {
 #if !defined(JET2_XBOX360_TARGET)
 	HostCreateWindow();
 #endif
+#if defined(JET2_XBOX360_TARGET)
+    (void)Seconds(); // condivide l'origine QPC con l'audio, nessun reset
+#else
 	QueryPerformanceFrequency(&s_frequency);
 	QueryPerformanceCounter(&s_start);
+#endif
 #if defined(JET2_XBOX360_TARGET)
 #if defined(JET2_XBOX360_OFFSCREEN_RENDERER)
 #if defined(JET2_XENIA_EXPAND_INDICES)
@@ -2134,15 +2210,33 @@ void __stdcall D3DDevice_Swap(DWORD flags) {
 void __stdcall D3DDevice_SetVerticalBlankCallback(void(__cdecl * callback)(XVBlankData *)) { s_vblankCallback = callback; }
 
 void __stdcall D3DDevice_BlockUntilVerticalBlank() {
+#if defined(JET2_XBOX360_TARGET) && defined(JET2_XBOX360_DISPLAY_RENDERER)
+    // Dopo la creazione WSI attendere il contatore reale, non simulare scanline.
+    if(s_device.load()){
+        gpu::XenosPresentCounters counters{};
+        if(!gpu::XenosReadPresentCounters(g_gpu,counters)||
+           !gpu::XenosWaitVBlank(g_gpu,counters.vblanks,1000,counters))
+            HostFatal("Xenos hardware vblank unavailable");
+        WaitInFront();
+        return;
+    }
+    // Prima di WSI i worker audio necessitano pacing 59.94 Hz, non una
+    // misura vblank fisica (non ancora esiste il dispositivo).
+#endif
 	if (!s_fast) WaitUntil((floor(Seconds() * REFRESH) + 1) / REFRESH, false);
 	WaitInFront();
 }
 
 void __stdcall D3DDevice_GetRasterStatus(XRasterStatus * status) {
+#if defined(JET2_XBOX360_TARGET) && defined(JET2_XBOX360_DISPLAY_RENDERER)
+    (void)status;
+    HostFatal("Xenos raster scanline status unavailable; use real vblank wait");
+#else
 	double phase = Seconds() * REFRESH;
 	phase -= floor(phase);
 	status->InVBlank = phase > 0.9;
 	status->ScanLine = phase > 0.9 ? 0 : (UINT)(phase / 0.9 * 480) + 1;
+#endif
 }
 
 void __stdcall D3DDevice_GetBackBuffer(INT index, DWORD, XHostResource ** out) {

@@ -150,6 +150,75 @@ def reflect(data,stage,plan):
             raise ShaderError(f"tipo descriptor non supportato: binding {binding}, storage {storage}, tipo {target_type}")
     return words,found
 
+# GLSL.std.450 #80 NMax prefers the non-NaN operand. SM3 Xenos MAX
+# is ordered GE(a,b)?a:b (Canary dxbc_shader_translator_alu.cc), hence
+# a finite literal in slot b makes MAX exactly NMax for IEEE values.
+# Do not convert arbitrary NMax or commute first-slot zero (signed zero).
+def lower_literal_nmax(data):
+    if len(data)%4 or len(data)<20:
+        raise ShaderError("SPIR-V troncato")
+    words=list(struct.unpack("<"+"I"*(len(data)//4),data))
+    if words[0]!=0x07230203 or words[1]!=0x00010000:
+        raise ShaderError("richiesto SPIR-V 1.0")
+    instructions=[]
+    at=5
+    while at<len(words):
+        count=words[at]>>16
+        op=words[at]&0xffff
+        if not count or at+count>len(words):
+            raise ShaderError("istruzione SPIR-V non valida")
+        instructions.append((at,op,words[at+1:at+count]))
+        at+=count
+    glsl=set()
+    f32=set()
+    vectors={}
+    constants={}
+    for at,op,a in instructions:
+        if op==11: # OpExtInstImport
+            name=struct.pack("<"+"I"*(len(a)-1),*a[1:]).split(b"\0",1)[0]
+            if name==b"GLSL.std.450":glsl.add(a[0])
+        elif op==22 and len(a)==2 and a[1]==32:
+            f32.add(a[0])
+        elif op==23 and len(a)==3 and a[1] in f32 and 2<=a[2]<=4:
+            vectors[a[0]]=a[2]
+        elif op==43 and len(a)==3 and a[0] in f32: # scalar OpConstant
+            bits=a[2]
+            exponent=bits>>23&255
+            if exponent!=255 and (exponent or not bits&0x7fffff):
+                constants[a[1]]=(a[0],(bits,)) # normale finito o zero
+        elif op==44 and a[0] in vectors and len(a)==2+vectors[a[0]]:
+            if all(component in constants and constants[component][0] in f32 for component in a[2:]):
+                constants[a[1]]=(a[0],tuple(constants[component][1][0] for component in a[2:]))
+        elif op==46 and len(a)==2:
+            if a[0] in f32:constants[a[1]]=(a[0],(0,))
+            if a[0] in vectors:constants[a[1]]=(a[0],(0,)*vectors[a[0]])
+    changes=[]
+    for at,op,a in instructions:
+        if op!=12 or len(a)<4 or a[2] not in glsl or a[3]!=80:
+            continue
+        if len(a)!=6 or (a[0] not in f32 and a[0] not in vectors):
+            raise ShaderError("NMax non float32/scalar-vector")
+        typ,result,_,_,first,second=a
+        literal=constants.get(second)
+        swapped=False
+        if not literal or literal[0]!=typ:
+            literal=constants.get(first)
+            if not literal or literal[0]!=typ:
+                raise ShaderError(f"NMax %{result}: nessun literal finito dimostrato")
+            if any((v&0x7fffffff)==0 for v in literal[1]):
+                # SPIR-V 1.0 NMax ties return x, so swapping first-slot zero
+                # with runtime x can alter sign. Do not silently relax.
+                raise ShaderError(f"NMax %{result}: primo literal zero, swap signed-zero non dimostrato")
+            first,second=second,first
+            swapped=True
+        words[at+4]=40 # same ext set, FMax
+        words[at+5]=first
+        words[at+6]=second
+        changes.append({"result_id":result,"from":"NMax","to":"FMax",
+                        "finite_literal_id":second,"swapped":swapped,
+                        "literal_bits":[f"{v:08x}" for v in literal[1]]})
+    return struct.pack("<"+"I"*len(words),*words),changes
+
 def compile_stage(dxc,val,source,stage):
     converted,plan=annotate(source)
     with tempfile.TemporaryDirectory(prefix="xenos-hlsl-") as tmp:
@@ -162,11 +231,19 @@ def compile_stage(dxc,val,source,stage):
             result=subprocess.run(command,capture_output=True,text=True)
             if result.returncode:
                 raise ShaderError((result.stderr or result.stdout or f"exit {result.returncode}").strip())
-        data=dst.read_bytes()
+        original_data=dst.read_bytes()
+        data,changes=lower_literal_nmax(original_data)
+        if changes:
+            dst.write_bytes(data)
+            result=subprocess.run([val,"--target-env","vulkan1.0",str(dst)],capture_output=True,text=True)
+            if result.returncode:
+                raise ShaderError("rewrite NMax non valido: "+result.stderr)
     words,bindings=reflect(data,stage,plan)
     return words,{"source_sha256":hashlib.sha256(source.encode()).hexdigest(),
                   "converted_sha256":hashlib.sha256(converted.encode()).hexdigest(),
                   "spirv_sha256":hashlib.sha256(data).hexdigest(),
+                  "original_spirv_sha256":hashlib.sha256(original_data).hexdigest(),
+                  "rewrites":changes,
                   "pairing":plan,"bindings":bindings,"flags":args[1:]}
 
 def main():

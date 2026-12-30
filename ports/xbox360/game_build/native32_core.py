@@ -2,6 +2,22 @@
 from native32_math import one
 
 def apply_core_fixups(rel, data):
+    if rel=="JSRF/Player/PlayerParams.cpp":
+        # InitKeys rifiuta indirizzi non multipli di 16. Allineare le
+        # definizioni evita copie e mantiene i punti originali per tutti i player.
+        text=data.decode("latin-1").replace("\r\n","\n")
+        for table,count in (("jump",13),("unusedBlend",11),("blend",11)):
+            declaration=f"float g_{table}CurvePoints[{count}][4] ="
+            text=one(text,declaration,"alignas(16) "+declaration)
+        return text.encode("latin-1")
+    if rel=="JSRF/Stage/FallingStageObjectsExec.cpp":
+        # La factory azzera l'uscita su errore. Non tentare Release su
+        # una curva assente durante la distruzione di un player parziale.
+        text=data.decode("latin-1").replace("\r\n","\n")
+        for curve in ("jumpCurve","unusedBlendCurve","blendCurve"):
+            release=f"this->{curve}->Release() != 0"
+            text=one(text,release,f"this->{curve} && {release}")
+        return text.encode("latin-1")
     if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp","JSRF/Mission/CModel.cpp","JSRF/Actor/ThrownPickup.cpp","JSRF/Stage/CStageObjectSet.cpp","JSRF/Player/PlayerHelpers.cpp","JSRF/Player/CCarriedBall.cpp"):
         return data
     text=data.decode("latin-1").replace("\r\n","\n")

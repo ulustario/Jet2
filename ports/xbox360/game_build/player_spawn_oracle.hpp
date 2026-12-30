@@ -2,6 +2,7 @@
 #include <initializer_list>
 #include "character_script_oracle.hpp"
 #include "JSRF/Player/CPlayer.hpp"
+#include "MUSASHI/Curves.hpp"
 
 namespace jet2_spawn_fixture {
 using jet2_character_fixture::flag;
@@ -85,6 +86,8 @@ inline void sample(const CPlayer* p) {
 struct Observation {
     eACTID child=eACTID_NOTINDEXED;
     unsigned frames=0, contacts=0;
+    const int initialCurves=g_cubicCurveCount;
+    const float* initialWeights=g_cubicWeights;
 
     const char* inspect(CMission* m,CPlayerSlots* slots,FileManager* fm) {
         auto* input=static_cast<CPlayerInput*>(g_lpActMan->GetAction(inputID));
@@ -109,6 +112,11 @@ struct Observation {
             const auto& start=setup.member->startPosition;
             if(start.x!=1.0f||start.y!=0.0f||start.z!=-1.0f)
                 return "JET2_SYNTHETIC_PLAYER_SPAWN FAIL: start coordinate";
+            if(!p->jumpCurve||!p->blendCurve||!p->unusedBlendCurve||
+               p->jumpCurveCount!=13||p->blendCurveCount!=11||p->unusedBlendCurveCount!=11||
+               !g_cubicWeights||g_cubicCurveCount!=initialCurves+3)
+                return "JET2_SYNTHETIC_PLAYER_SPAWN FAIL: cubic curves";
+            jet2_core_log("JET2_SYNTHETIC_PLAYER_SPAWN CURVES: three cubic curves and shared weights");
             child=input->childActID;
             jet2_core_log("JET2_SYNTHETIC_PLAYER_SPAWN ACTOR: CMD73, slot4, input and player without camera");
         }
@@ -196,6 +204,8 @@ inline const char* run(CMission* m,CMissionManager* mgr) {
                     if(actor.frames<2||!actor.contacts)return "JET2_SYNTHETIC_PLAYER_SPAWN FAIL: missing physics or floor";
                 }
                 if(!removed&&emptyScene()) {
+                    if(g_cubicCurveCount!=actor.initialCurves||g_cubicWeights!=actor.initialWeights)
+                        return "JET2_SYNTHETIC_PLAYER_SPAWN FAIL: curve cleanup";
                     removed=true;
                     jet2_core_log("JET2_SYNTHETIC_PLAYER_SPAWN REMOVE: CMD77 after 60 ticks, both actions gone before free");
                 } else if(removed&&!emptyScene())return "JET2_SYNTHETIC_PLAYER_SPAWN FAIL: actor returned";

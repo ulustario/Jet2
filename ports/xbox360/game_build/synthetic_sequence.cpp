@@ -1,4 +1,5 @@
-// Gate distinto: costruttore e Init reali, prima del cache builder/Logo/Title.
+// Esegue la sequenza fino a StartBuildCache. La variante DISPLAY usa
+// RunFrame e lo stesso backend di presentazione del candidato per console.
 // Le risorse sono dati sintetici del bundle; nessun servizio finto.
 #include "JSRF/Event/Action.hpp"
 #include "JSRF/Event/ActSequence.hpp"
@@ -18,6 +19,10 @@
 #include <cstring>
 extern "C" void jet2_core_log(const char*);
 extern "C" int Jet2LifecycleClean();
+#ifdef JET2_SYNTHETIC_DISPLAY
+unsigned long HostTicks();
+extern "C" unsigned long HostFrameNumber();
+#endif
 
 static bool ready_fixture() {
     // xsdk risolve game:/ al titolo. Richiedere marker esatto prima di puntare
@@ -94,6 +99,9 @@ int main() {
         return 1;
     }
     if(int status=jet2::xbox360::check_boot_media())return status;
+#ifdef JET2_SYNTHETIC_DISPLAY
+    jet2_core_log("JET2_DISPLAY ENTRY: native display backend");
+#endif
     g_lpActMan=new CActMan(nullptr,0);
     if(!g_lpActMan||g_lpActMan->m_InitState<0)
         return finish(2,"JET2_SYNTHETIC_SEQUENCE FAIL: constructor");
@@ -108,10 +116,20 @@ int main() {
         return finish(3,"JET2_SYNTHETIC_SEQUENCE FAIL: ActRoot registration");
     jet2_core_log("JET2_SYNTHETIC_SEQUENCE INIT root/file/sequence/sound/fade");
     bool seenProgress=false;
+#ifdef JET2_SYNTHETIC_DISPLAY
+    const auto firstFrame=HostFrameNumber();
+    const auto firstTick=HostTicks();
+    const auto firstCount=g_lpActMan->m_dwFrameCount;
+#endif
     for(unsigned tick=0;tick<240;++tick) {
-        // Usa l'intero scheduler reale e quindi anche il reader FileManager.
-        // Non RunFrame/Present, non oltre il primo stato.
+#ifdef JET2_SYNTHETIC_DISPLAY
+        g_lpActMan->RunFrame();
+        if(HostTicks()-firstTick!=tick+1||g_lpActMan->m_dwFrameCount-firstCount!=tick+1)
+            return finish(10,"JET2_DISPLAY FAIL: logic counters");
+        if(tick==0)jet2_core_log("JET2_DISPLAY FRAME: first RunFrame completed");
+#else
         g_lpActMan->ActionExec();
+#endif
         if(g_lpActMan->m_bFatal)return finish(4,"JET2_SYNTHETIC_SEQUENCE FAIL: scheduler fatal");
         if(!seenProgress&&real_progress()) {
             seenProgress=true;
@@ -127,9 +145,19 @@ int main() {
             jet2_core_log("JET2_SYNTHETIC_SEQUENCE FONT six textures/text renderer");
             jet2_core_log("JET2_SYNTHETIC_SEQUENCE BANK8 16 PCM entries and real manager");
             jet2_core_log("JET2_SYNTHETIC_SEQUENCE STATE StartBuildCache (not executed)");
+#ifdef JET2_SYNTHETIC_DISPLAY
+            const auto drawings=HostFrameNumber()-firstFrame;
+            char line[120];
+            std::snprintf(line,sizeof line,"JET2_DISPLAY COUNTERS logic=%lu frames=%lu",HostTicks()-firstTick,drawings);
+            jet2_core_log(line);
+            if(!drawings||drawings>tick+1)return finish(11,"JET2_DISPLAY FAIL: present count");
+            jet2_core_log("JET2_DISPLAY PRESENT: frame submitted during Init");
+#endif
             return finish(0,nullptr);
         }
+#ifndef JET2_SYNTHETIC_DISPLAY
         Sleep(1);
+#endif
     }
     return finish(9,"JET2_SYNTHETIC_SEQUENCE FAIL: timeout before StartBuildCache");
 }

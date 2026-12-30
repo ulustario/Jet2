@@ -6,6 +6,15 @@ from native32_lifecycle import apply_lifecycle_fixups
 p=argparse.ArgumentParser()
 p.add_argument("decomp_src",type=Path)
 args=p.parse_args()
+params="JSRF/Player/PlayerParams.cpp"
+points=(args.decomp_src/params).read_bytes()
+aligned=apply_core_fixups(params,points)
+assert aligned.count(b"alignas(16) float g_")==3
+assert aligned.replace(b"alignas(16) ",b"")==points.replace(b"\r\n",b"\n")
+release="JSRF/Stage/FallingStageObjectsExec.cpp"
+curves=apply_core_fixups(release,(args.decomp_src/release).read_bytes())
+for name in ("jumpCurve","unusedBlendCurve","blendCurve"):
+    assert f"this->{name} && this->{name}->Release()".encode() in curves
 out={}
 for rel in ("JSRF/Musashi.cpp","JSRF/Event/ActMan.cpp","JSRF/Jet2.cpp"):
     raw=(args.decomp_src/rel).read_bytes()

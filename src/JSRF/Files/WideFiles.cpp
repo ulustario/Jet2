@@ -11,6 +11,8 @@
 #include "Xbox360Garage.hpp"
 #include "Xbox360Icons.hpp"
 #include "Xbox360MissionDat.hpp"
+#include "Xbox360Objects.hpp"
+#include "Xbox360CollisionTree.hpp"
 #include "Xbox360BootResources.hpp"
 #include "Xbox360Cache.hpp"
 #include "Xbox360Demo.hpp"
@@ -24,6 +26,7 @@
 #include "PlayerFileLoaders.hpp"
 #include "MapStageLoaders.hpp"
 #include "FileTypeReaders.hpp"
+#include "EffectAndStageObjFiles.hpp"
 #include "../Menu/CUncoveredPauseMenu.hpp"
 #include "../Mission/CMission.hpp"
 #include "../Core/CBatchBuffer.hpp"
@@ -1472,5 +1475,109 @@ bool WideBuildPeopleDat(PeopleFile* rec,const void* data,size_t size){
     }
     for(size_t i=0;i<models.size();++i)mt.get()[i]=models[i].release();
     rec->models=mt.release();rec->modelCount=models.size();rec->textureKeys=tt.release();rec->textureCount=textures.size();refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+CollisionTreeNode* WideCopyCollisionTree(const void* data,size_t size){
+    using namespace jet2::xbox360::disc;
+    static_assert(sizeof(CollisionTreeNode)==0x30&&sizeof(CollisionTreeSource)==0x10&&sizeof(void*)==4);
+    CollisionTreePlan p;if(!collision_tree_plan(data,size,p))return nullptr;
+    auto copy=static_cast<BYTE*>(operator new(size));if(!copy)return nullptr;
+    if(!normalize_collision_tree(data,size,p,copy)){operator delete(copy);return nullptr;}
+    for(auto at:p.pointers){
+        UINT off=0;memcpy(&off,copy+at,4);void* ptr=copy+off;
+        memcpy(copy+at,&ptr,4);
+    }
+    return reinterpret_cast<CollisionTreeNode*>(copy);
+}
+namespace {
+struct ObjectDatBuild {
+    jet2::xbox360::disc::MapPlan plan;
+    TextureRefs refs;
+    std::unique_ptr<DWORD,RawDelete> textures[2];
+    std::unique_ptr<CModel*,RawDelete> modelTables[2];
+    std::vector<std::unique_ptr<ModelNodes>> built[2];
+    std::vector<std::unique_ptr<CModel>> models[2];
+    bool prepare(const void* data,size_t size,bool car){
+        using namespace jet2::xbox360::disc;
+        if(!object_dat_plan(data,size,car,plan))return false;
+        refs.keys.reserve(plan.groups[0].entries.size()+plan.groups[1].entries.size());
+        for(unsigned j=0;j<(car?2u:1u);++j){
+            auto& m=plan.groups[j+2].entries;built[j].resize(m.size());models[j].resize(m.size());
+            modelTables[j].reset(static_cast<CModel**>(operator new(m.size()*sizeof(CModel*))));
+            if(m.size()&&!modelTables[j])return false;
+            for(size_t i=0;i<m.size();++i){
+                modelTables[j].get()[i]=nullptr;
+                if(m[i].data){
+                    built[j][i].reset(new ModelNodes(m[i].data,m[i].size));
+                    if(!built[j][i]||!built[j][i]->nodes)return false;
+                    models[j][i].reset(new CModel);if(!models[j][i])return false;
+                    modelTables[j].get()[i]=models[j][i].get();
+                }
+            }
+        }
+        for(unsigned j=0;j<2;++j){
+            auto& t=plan.groups[j].entries;
+            textures[j].reset(static_cast<DWORD*>(operator new(t.size()*sizeof(DWORD))));
+            if(t.size()&&!textures[j])return false;
+            for(size_t i=0;i<t.size();++i){
+                DWORD key=0;if(t[i].data&&!refs.acquire(t[i].data,t[i].size,key))return false;
+                textures[j].get()[i]=key;
+            }
+        }
+        return true;
+    }
+    CModel** releaseModels(unsigned j){
+        for(size_t i=0;i<models[j].size();++i)modelTables[j].get()[i]=models[j][i].release();
+        return modelTables[j].release();
+    }
+};
+}
+void SetupStageObjectModel(StageObjFile* file,UINT index,ModelNode* nodes);
+bool WideStageObjectTextureRefsValid(UINT fileNumber,UINT index,UINT textureCount);
+bool WideBuildStageObjDat(StageObjFile* file,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!file||!file->bin||file->textures1||file->textures2||file->models||file->device)return false;
+    ObjectDatBuild b;if(!b.prepare(bytes,size,false))return false;
+    size_t entries=0;
+    for(size_t i=0;i<b.built[0].size();++i)if(b.built[0][i]){
+        if(!file->partTextures||i>=file->partTexturesCount||!WideStageObjectTextureRefsValid(file->fileNumber,i,b.plan.groups[0].entries.size()))return false;
+        UINT count=0;View(b.plan.groups[2].entries[i].data,b.plan.groups[2].entries[i].size).le32(4,count);
+        if(count>65536-entries)return false;entries+=count;
+    }
+    CBufferEntryList* list=nullptr;
+    HRESULT hr=g_drawFactory->CreateEntryList(entries,0,&list);
+    std::unique_ptr<CBufferEntryList,ReleaseEntryList> owner(list);
+    if(hr<0||!list)return false;
+    StageObjFile temp=*file;temp.device=list;
+    temp.models=b.modelTables[0].get();temp.textures1=b.textures[0].get();temp.textures2=b.textures[1].get();
+    temp.textures1Count=b.plan.groups[0].entries.size();temp.textures2Count=b.plan.groups[1].entries.size();
+    for(size_t i=0;i<b.built[0].size();++i)if(b.built[0][i]){
+        SetupStageObjectModel(&temp,i,b.built[0][i]->nodes);temp.models[i]->partTextures=file->partTextures[i];
+    }
+    file->device=owner.release();file->models=b.releaseModels(0);file->modelCount=b.built[0].size();
+    file->textures1=b.textures[0].release();file->textures1Count=temp.textures1Count;
+    file->textures2=b.textures[1].release();file->textures2Count=temp.textures2Count;
+    b.refs.committed=true;return true;
+}
+bool WideBuildCarDat(CarObject* file,const void* bytes,size_t size){
+    if(!file||!file->dat||file->textures1||file->textures2||file->models1||file->models2)return false;
+    ObjectDatBuild b;if(!b.prepare(bytes,size,true))return false;
+    for(unsigned j=0;j<2;++j)for(size_t i=0;i<b.built[j].size();++i)if(b.built[j][i]){
+        auto parts=j?file->partTextures2:file->partTextures1;
+        auto count=j?file->partTextures2Count:file->partTextures1Count;
+        if(!parts||i>=count||(!j&&b.plan.groups[0].entries.empty()))return false;
+        auto m=b.models[j][i].get();
+        if(!j){m->flags|=2;m->shaderIndex=2;}
+        m->Create(g_pMGameGLInterface,g_drawFactory,b.built[j][i]->nodes);
+        if(!j)m->stage1Key=b.textures[0].get()[0];
+        m->drawMode=2;m->partTextures=parts[i];
+    }
+    file->models1=b.releaseModels(0);file->models1Count=b.built[0].size();
+    file->models2=b.releaseModels(1);file->models2Count=b.built[1].size();
+    file->textures1=b.textures[0].release();file->textures1Count=b.plan.groups[0].entries.size();
+    file->textures2=b.textures[1].release();file->textures2Count=b.plan.groups[1].entries.size();
+    b.refs.committed=true;return true;
 }
 #endif

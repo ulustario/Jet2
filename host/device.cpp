@@ -40,6 +40,7 @@
 #endif
 #ifdef JET2_XBOX360_TARGET
 #include "xbox360/native_vertex_bridge.hpp"
+#include "xbox360/decoded_geometry.hpp"
 #endif
 extern "C" void HostNetCancel(void);   // host/online.cpp: leaves the online world
 
@@ -4288,6 +4289,8 @@ static void Submit(gpu::Topology topology, uint16_t attributes, UINT vertexCount
 
 #ifdef JET2_XBOX360_TARGET
 static bool s_nativeFetchOk;
+static jet2::xbox360::graphics::VertexDecodeCache s_nativeVertexDecode{6u<<20,512u<<10};
+static jet2::xbox360::graphics::IndexDecodeCache s_nativeIndexDecode{2u<<20,512u<<10};
 // Reuse the desktop attribute map, but fetch through the bounded PPC bridge.
 static uint16_t NativeFetch(UINT first, UINT count, const BYTE *up, UINT upStride) {
     using namespace jet2::xbox360;
@@ -4333,10 +4336,9 @@ static uint16_t NativeFetch(UINT first, UINT count, const BYTE *up, UINT upStrid
         return reject("stride, capacity or memory range");
     // Reserve at most 32 MiB for a single CPU expansion on the 512 MiB console.
     if(args.floats>8*1024*1024) return reject("vertex expansion exceeds native budget");
-    s_fetched.resize(args.floats);
-    if(!args.mask){s_nativeFetchOk=true;return 0;} // default-only vertex inputs
-    fvf::FetchInfo info;
-    if(!fvf::expand_vertex_declaration(declaration,args.streams,first,count,s_fetched.data(),s_fetched.size(),info))
+    if(!args.mask){s_fetched.clear();s_nativeFetchOk=true;return 0;} // default-only vertex inputs
+    graphics::DecodedVertices info;
+    if(!graphics::decode_vertices(s_nativeVertexDecode,declaration,args,first,count,!up&&!Dumping(),s_fetched,info))
         return reject("attribute expansion");
     s_nativeFetchOk=true;
     return info.attributes;
@@ -4740,28 +4742,34 @@ static void DrawIndices(DWORD type, UINT count, const WORD * indices, UINT base,
 #ifdef JET2_XBOX360_TARGET
     if (!indices || (reinterpret_cast<uintptr_t>(indices)&1) || count>SIZE_MAX/sizeof(WORD) ||
         !NativeVertexReadable(indices,count*sizeof(WORD))) return;
-    // The desktop geometry cache probes guest memory before validation.
-    // Keep it off until native resource lifetime tracking is complete.
+    // Desktop raw geometry cache remains disabled. The target caches only
+    // exact decoded snapshots from validated native inputs below.
 #else
 	if (!up) {
 		if (DrawKept(type, count, indices, base)) return;
 		watching = s_watching;
 	}
 #endif
+#ifdef JET2_XBOX360_TARGET
+    jet2::xbox360::graphics::DecodedIndices decoded;
+    auto expand=[](DWORD t,UINT n,std::vector<uint32_t>& output,auto index){return Expand(t,n,output,index);};
+    if(!jet2::xbox360::graphics::decode_indices(s_nativeIndexDecode,indices,count,type,!up&&!Dumping(),s_expanded,decoded))return;
+    const UINT low=decoded.low,high=decoded.high;
+    if(base>UINT32_MAX-low)return;
+    const UINT vertices=high-low+1;
+    const uint16_t attributes=Fetch(base+low,vertices,up,stride);
+    if(!s_nativeFetchOk)return;
+    const auto topology=static_cast<gpu::Topology>(decoded.topology);
+#else
 	UINT low = 0xFFFFFFFF, high = 0;
 	for (UINT i = 0; i < count; i++) {
 		low = std::min<UINT>(low, indices[i]);
 		high = std::max<UINT>(high, indices[i]);
 	}
 	UINT vertices = high - low + 1;
-#ifdef JET2_XBOX360_TARGET
-    if(base>UINT32_MAX-low)return;
-#endif
 	uint16_t attributes = Fetch(base + low, vertices, up, stride);
-#ifdef JET2_XBOX360_TARGET
-    if(!s_nativeFetchOk)return;
-#endif
 	gpu::Topology topology = Expand(type, count, s_expanded, [&](UINT i) { return (uint32_t)(indices[i] - low); });
+#endif
 	Submit(topology, attributes, vertices);
 	if (watching) Watch(*watching, indices, count, base, low, vertices, attributes, topology);
 }

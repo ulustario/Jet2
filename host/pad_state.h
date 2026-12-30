@@ -11,4 +11,14 @@ struct State {
 	uint8_t lt, rt;       // the triggers, 0 to 255
 	short lx, ly, rx, ry; // the sticks, up and right positive
 };
+
+// API comune: una sola implementazione deve essere collegata per ogni target.
+// Su desktop host/pads.cpp, su Xbox 360 host/xbox360/pads.cpp.
+void Load();    // chiamata all'avvio, prima di main nei target che lo richiedono
+void Start();
+State Read(int port);
+bool Connected(int port);
+int PlayStation(int port);
+bool Rumble(int port, uint16_t left, uint16_t right);
+void End();
 } // namespace pads

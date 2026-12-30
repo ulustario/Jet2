@@ -6,6 +6,10 @@
 #include "../audio_input/native_io.hpp"
 #include "../gpu/xenos_bootstrap.hpp"
 int run_page_probe();
+int run_virtual_memory_probe();
+int run_curve_regression();
+int run_section_motion_test();
+int run_dsp_endian_test();
 static int platform_probe();
 static_assert(sizeof(void*) == 4, "Il target deve usare puntatori a 32 bit");
 static_assert(__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__, "Il target deve essere big endian");
@@ -82,6 +86,11 @@ static int platform_probe() {
         return fail("FAIL: endian toolkit 64-bit");
     xsdk_log_write("PASS: toolkit endian BE/LE 64-bit runtime");
     if (run_page_probe()!=0) return 1;
+    if (run_virtual_memory_probe()!=0) return 1;
+    if (run_curve_regression()!=0) return 1;
+    if (run_section_motion_test()!=0) return 1;
+    if (run_dsp_endian_test()!=0) return 1;
+    xsdk_log_write("JET2_EXTENDED_PROBE PASS: virtual memory ABI, curve, motion, DSP endian");
     using namespace jet2::xbox360::io;
     INPUT_GAMEPAD gamepad{};
     gamepad.buttons=INPUT_GAMEPAD_A|INPUT_GAMEPAD_DPAD_UP;

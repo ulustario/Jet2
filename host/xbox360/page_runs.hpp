@@ -35,6 +35,14 @@ public:
         return test(taken_, address / piece);
     }
 
+    // Base esatta della riserva che contiene un indirizzo, oppure zero.
+    std::uint32_t base_of(std::uint32_t address) const noexcept {
+        auto i = address / piece;
+        if (!test(taken_, i)) return 0;
+        while (i != 0 && !test(first_, i)) --i;
+        return i * piece;
+    }
+
     // I run adiacenti restano distinti; un indirizzo interno non è una base valida.
     std::uint32_t run_bytes(std::uint32_t base) const noexcept {
         if (base & (piece - 1)) return 0;
@@ -104,3 +112,4 @@ private:
     PageRuns32 runs_{};
 };
 } // namespace jet2::xbox360
+

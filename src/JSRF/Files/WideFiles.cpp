@@ -1,3 +1,6 @@
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#include "Xbox360Motion.hpp"
+#endif
 #include <string.h>
 #include "WideFiles.hpp"
 #include "../Core/KeyframeAnimation.hpp"
@@ -143,6 +146,9 @@ Motion * WideLoadMotion(const MotionDisc * disc) {
 }
 
 Motion * WideLoadMotionCopy(const void * data, UINT size) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	return jet2::xbox360::disc::build_motion_copy<Motion, BoneKeys, D3DVECTOR, AngleTriple>(data, size);
+#else
 	if (data == NULL || size < sizeof(MotionDisc)) {
 		return NULL;
 	}
@@ -155,6 +161,7 @@ Motion * WideLoadMotionCopy(const void * data, UINT size) {
 	memcpy(block + head, data, size);
 	WideBuildMotion((Motion *)block, (const MotionDisc *)(block + head));
 	return (Motion *)block;
+#endif
 }
 
 static void WideVectorKeys(CameraKeyVector * out, const CameraKeyVectorDisc * in, UINT count) {

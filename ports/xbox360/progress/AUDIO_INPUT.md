@@ -90,3 +90,6 @@ possono ancora rilevare regressioni.
 
 ## Stream ADX sintetico completo (nuovo gate)
 Preparato `jet2_game_audio_init_probe_stream` con fixture ADX a 48 kHz stereo non musicale, file temporaneo, due playback CRI completi sullo stesso handle, avanzamento campioni e contatori SDL realmente accettati. Sintassi host e struttura constexpr superate; il gate Xenia è da eseguire. Vedi `../audio_probe/ADX_STREAM.md`.
+
+### Diagnostica del run 52774398038
+Frame mixer, ADX codec e WXCI compilati; l'archivio C++ ha esposto tre errori precisamente identificati: scope di `copy` VC7 in SoundBankPlay, sentinel int del CStageSoundQueue e macro XSDK intrin.h importate dal seed shuffle. Staging corretto con nuova dichiarazione `UINT copy`, `-1` e QPC reale per il seed, desktop intatto. Test staging PASS; ricompilazione PPC da verificare.

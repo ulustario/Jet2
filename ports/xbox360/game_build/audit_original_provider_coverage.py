@@ -13,6 +13,11 @@ def analyze(repo,prepared):
     m=re.search(r"set\(_units\s+([^)]*)\)",(tool/"renderer_runtime.cmake").read_text())
     if not m:raise ValueError("Registro renderer originale mancante")
     renderer={"MUSASHI/"+name+".cpp" for name in m.group(1).split()}
+    core_cmake=(tool/"CMakeLists.txt").read_text()
+    extra_core=re.search(r"target_sources\(jet2_game_core\s+PRIVATE\s+([^)]*)\)",core_cmake)
+    if not extra_core: raise ValueError("Registro math nativo originale mancante")
+    core_math=set(re.findall(r"MUSASHI/[\w/]+\.cpp",extra_core.group(1)))
+    if len(core_math)!=5: raise ValueError("Registro math nativo inatteso")
     counts=collections.Counter(); result=[]; missing=[]; fold=[]
     original=repo/"Jet2Decomp/src"
     for prefix in ("JSRF","MUSASHI"):
@@ -21,7 +26,9 @@ def analyze(repo,prepared):
             if path.name.startswith(("fold_","unwind_")):
                 fold.append(rel); continue
             role=roles.get(rel)
-            if role in ("core","bootstrap","native-data"):
+            if rel in core_math:
+                provider="core"
+            elif role in ("core","bootstrap","native-data"):
                 provider=role
             elif rel in renderer:
                 provider="renderer"

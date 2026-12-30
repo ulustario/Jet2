@@ -14,14 +14,14 @@ Il più importante provider originale ancora non selezionato era `JSRF/Player/Pl
 
 | Provider | TU originali |
 |---|---:|
-| core | 279 |
+| core (incluse 3 TU math originali) | 282 |
 | bootstrap | 5 |
 | native-data | 61 |
-| renderer | 18 |
+| renderer | 15 |
 | audio | 47 |
 | **Totale** | **410** |
 
-Il gruppo native-data contiene inoltre **1** overlay WideFiles e **32** alias originali generati, per 94 complessive. La matematica originale è aggiunta al core CMake tramite `JET2_USE_REAL_MATH` ed è già distinta dai conteggi di assegnazione del manifest. Gli SDK XDK/CRT originali non appartengono alla copertura JSRF/MUSASHI: sono adattati dai provider PPC nativi, non compilati come blob x86. Il middleware CRI viene costruito dal proprio registro C separato.
+Il gruppo native-data contiene inoltre **1** overlay WideFiles e **32** alias originali generati, per 94 complessive. La matematica è aggiunta al core CMake tramite `JET2_USE_REAL_MATH`: 3 TU originali e 2 overlay MatrixStack/MatrixQuaternions. Il checker attribuisce le 3 TU originali al core effettivo (282 originali + 2 overlay = 284 TU compilate), evitando di contarle anche nel renderer. Gli SDK XDK/CRT originali non appartengono alla copertura JSRF/MUSASHI: sono adattati dai provider PPC nativi, non compilati come blob x86. Il middleware CRI viene costruito dal proprio registro C separato.
 
 Restano intenzionalmente esclusi gli overlay desktop-only (Net*, TickRate, custom language/online stats, PauseSettings, wide desktop, neve aggiuntiva). `JSRF/Stage/Snow.cpp` è solo un effetto nuovo del port desktop e non esiste nel decomp originale: nessuna funzione stock persa.
 

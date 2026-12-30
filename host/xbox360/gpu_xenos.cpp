@@ -99,7 +99,7 @@ class XenosDevice final : public Device {
     VkPhysicalDeviceMemoryProperties memory{};
     VkCommandPool pool=VK_NULL_HANDLE;
     VkCommandBuffer cmd=VK_NULL_HANDLE;
-    bool expanded=false,af=false,display_enabled=false;
+    bool expanded=false,af=false,wireframe=false,display_enabled=false;
     x::Display display{};
     VkSwapchainKHR swapchain=VK_NULL_HANDLE;
     VkFence acquire_fence=VK_NULL_HANDLE;
@@ -273,8 +273,8 @@ public:
 #endif
         }
         VkPhysicalDeviceFeatures available{};vkGetPhysicalDeviceFeatures(physical,&available);
-        af=available.samplerAnisotropy;
-        if(x::create_device(vkGetInstanceProcAddr,instance,physical,display.surface,{af,false},v)!=VK_SUCCESS)return false;
+        af=available.samplerAnisotropy;wireframe=available.fillModeNonSolid;
+        if(x::create_device(vkGetInstanceProcAddr,instance,physical,display.surface,{af,wireframe},v)!=VK_SUCCESS)return false;
         vkGetPhysicalDeviceProperties(physical,&props);vkGetPhysicalDeviceMemoryProperties(physical,&memory);
         VkCommandPoolCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         ci.queueFamilyIndex=v.family;ci.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -307,10 +307,23 @@ public:
     Texture * CreateTexture(const TextureDesc& desc,const SubData* initial) override {
         // Prima fase fedele: sample singolo, mip già forniti; niente
         // generateMips o render target cube/3D nascosto.
-        if(!desc.width||!desc.height||!desc.depth||!desc.levels||desc.levels>16||desc.samples!=1||
+        if(desc.kind==KIND_3D&&desc.levels!=1) {
+            std::fprintf(stderr,"JET2 XENOS texture: 3D mip chain unsupported (%u levels)\n",desc.levels);
+            return nullptr;
+        }
+        if(desc.generateMips||desc.samples!=1) {
+            std::fprintf(stderr,"JET2 XENOS texture: unsupported generateMips=%u samples=%u\n",
+                unsigned(desc.generateMips),desc.samples);
+            return nullptr;
+        }
+        if(desc.target&&(desc.width>1920||desc.height>1080)) {
+            std::fprintf(stderr,"JET2 XENOS texture: render target exceeds 1080p (%ux%u)\n",desc.width,desc.height);
+            return nullptr;
+        }
+        if(!desc.width||!desc.height||!desc.depth||!desc.levels||desc.levels>16||
            desc.width>props.limits.maxImageDimension2D||desc.height>props.limits.maxImageDimension2D||
-           desc.depth>props.limits.maxImageDimension3D||desc.generateMips||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1||desc.width>1920||desc.height>1080))||
-           (desc.kind==KIND_3D&&desc.levels!=1)||(desc.kind!=KIND_3D&&desc.depth!=1)||
+           desc.depth>props.limits.maxImageDimension3D||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1))||
+           (desc.kind!=KIND_3D&&desc.depth!=1)||
            (desc.format==FORMAT_DEPTH&&(!desc.target||initial)))return nullptr;
         auto* t=new(std::nothrow) Texture;if(!t)return nullptr;
         t->desc=desc;t->format=format(desc.format);
@@ -512,7 +525,7 @@ public:
         Targets target{};x::DrawPipeline pipe{};VkDescriptorPool dp=VK_NULL_HANDLE;VkDescriptorSet set=VK_NULL_HANDLE;
         Buffer uniforms[2]{};VkSampler samplers[4]{};x::MaterialBindings material{};
         bool ok=create_targets(r.colour,r.depth,r.whole,target)&&
-            x::create_draw_pipeline(v.handle,target.pass,VK_SAMPLE_COUNT_1_BIT,r.state,r.depth!=nullptr,false,r.stencilRef,
+            x::create_draw_pipeline(v.handle,target.pass,VK_SAMPLE_COUNT_1_BIT,r.state,r.depth!=nullptr,wireframe,r.stencilRef,
                 r.vertexShader->cached,r.pixelShader->cached,r.vertexShader->attributes,g->stride,
                 props.limits.maxVertexInputAttributes,pipe)==VK_SUCCESS;
         if(ok) {

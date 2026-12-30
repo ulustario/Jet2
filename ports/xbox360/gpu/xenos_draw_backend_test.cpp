@@ -6,7 +6,10 @@ int main() {
     gpu::Sampler sampler{};sampler.address[0]=gpu::ADDRESS_WRAP;sampler.address[1]=gpu::ADDRESS_CLAMP;
     sampler.minLinear=sampler.magLinear=1;sampler.maxLod=12;VkSamplerCreateInfo si{};
     assert(sampler_info(sampler,false,si)&&si.addressModeV==VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE&&si.minFilter==VK_FILTER_LINEAR);
-    sampler.anisotropic=1;sampler.maxAnisotropy=4;assert(!sampler_info(sampler,false,si)&&sampler_info(sampler,true,si));
+    sampler.anisotropic=1;sampler.maxAnisotropy=4;
+    sampler.minLinear=sampler.magLinear=sampler.mipLinear=0;
+    assert(!sampler_info(sampler,false,si)&&sampler_info(sampler,true,si));
+    assert(si.minFilter==VK_FILTER_LINEAR&&si.magFilter==VK_FILTER_LINEAR&&si.mipmapMode==VK_SAMPLER_MIPMAP_MODE_LINEAR);
     sampler.address[1]=gpu::ADDRESS_BORDER;sampler.border[0]=.5f;assert(!sampler_info(sampler,true,si));
     gpu::Draw draw{};draw.viewport[0]=0;draw.viewport[1]=0;draw.viewport[2]=128;draw.viewport[3]=72;
     draw.scissor={-12,-10,140,68};DrawViewport view{};

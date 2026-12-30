@@ -36,9 +36,9 @@ inline bool sampler_info(const Sampler& s,bool af_enabled,VkSamplerCreateInfo& o
     }
     if(!std::isfinite(s.lodBias)||std::abs(s.lodBias)>15||!std::isfinite(s.maxLod)||s.maxLod<0)return false;
     out.mipLodBias=s.lodBias;out.maxLod=s.maxLod;
-    out.minFilter=s.minLinear?VK_FILTER_LINEAR:VK_FILTER_NEAREST;
-    out.magFilter=s.magLinear?VK_FILTER_LINEAR:VK_FILTER_NEAREST;
-    out.mipmapMode=s.mipLinear?VK_SAMPLER_MIPMAP_MODE_LINEAR:VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    out.minFilter=(s.minLinear||s.anisotropic)?VK_FILTER_LINEAR:VK_FILTER_NEAREST;
+    out.magFilter=(s.magLinear||s.anisotropic)?VK_FILTER_LINEAR:VK_FILTER_NEAREST;
+    out.mipmapMode=(s.mipLinear||s.anisotropic)?VK_SAMPLER_MIPMAP_MODE_LINEAR:VK_SAMPLER_MIPMAP_MODE_NEAREST;
     if(s.anisotropic&&(!af_enabled||s.maxAnisotropy<1||s.maxAnisotropy>16))return false;
     out.anisotropyEnable=s.anisotropic;out.maxAnisotropy=s.anisotropic?s.maxAnisotropy:1;
     return true;

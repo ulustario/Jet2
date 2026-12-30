@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.25)
+project(jet2_xenos_direct_index CXX)
+add_executable(jet2_xenos_direct_index direct_index_probe.cpp)
+set_target_properties(jet2_xenos_direct_index PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_options(jet2_xenos_direct_index PRIVATE -Wall -Wextra -Werror)
+target_include_directories(jet2_xenos_direct_index PRIVATE "${XSDK_ROOT}/tests")
+xsdk_add_xex(jet2_xenos_direct_index NAME "Jet2 direct SDK index diagnostics")

@@ -6,7 +6,7 @@ target_compile_options(jet2_360_memory_probe PRIVATE -Wall -Wextra -Werror)
 xsdk_add_xex(jet2_360_memory_probe NAME "Jet2 360 memory probe")
 
 add_executable(jet2_360_vm_probe virtual_memory_probe.cpp ../../../host/xbox360/memory_abi.cpp)
-set_target_properties(jet2_360_vm_probe PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+set_target_properties(jet2_360_vm_probe PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED YES)
 target_compile_definitions(jet2_360_vm_probe PRIVATE JET2_VIRTUAL_MEMORY_TEST_STUB=1)
 target_compile_options(jet2_360_vm_probe PRIVATE -Wall -Wextra -Werror)
 xsdk_add_xex(jet2_360_vm_probe NAME "Jet2 360 virtual memory ABI probe")

@@ -10,7 +10,9 @@ import re
 UNITS = ("JSRF/", "MUSASHI/", "CRI/", "XDK/Uuid/")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
-CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp")
+CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp",
+        "JSRF/Hud/HudLayout.cpp", "JSRF/Sound/CharacterSoundTables.cpp",
+        "JSRF/Stage/GraphSearch.cpp")
 PATTERNS = {
     "x86": r"(?i)\b(?:__asm|_asm|__m128\w*|_mm_\w+|__rdtsc)\b",
     "msvc": r"\b(?:__fastcall|__stdcall|__declspec|__ptr32|__int64)\b",

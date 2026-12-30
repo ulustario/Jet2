@@ -1,8 +1,9 @@
-# Primo target di gioco nativo PPC32
+# Target di unità di gioco native PPC32
 
-Non è il renderer né il port giocabile. Compila due unità **originali del gioco**
-(FRNG e KeyNames) senza riscriverne la logica. L'inventario della source tree è
-separato per rendere misurabile la selezione delle prossime unità.
+Non è il renderer né il port giocabile. Compila cinque unità **originali**
+del gioco: FRNG, KeyNames, HudLayout, CharacterSoundTables e GraphSearch.
+Le unità vivono nella libreria statica jet2_game_core; il test XEX è un
+consumatore di quella libreria, non una seconda implementazione del gioco.
 
 ## Preparazione e test
 ```sh
@@ -16,12 +17,23 @@ cmake --build build/xbox360-game-ppc
 ```
 
 Eseguire jet2_360_game_core_test.xex con il job Xenia già validato e
-verificare il marker JET2_GAME_CORE PASS e l'uscita con codice zero. Il test
-verifica il costruttore, la sequenza del generatore, il seed e il collegamento
-della tabella originale. L'ABI è verificata con static_assert.
+verificare entrambi i marker JET2_GAME_CORE PASS e JET2_GAME_LOGIC PASS,
+oltre all'uscita con codice zero. Il test usa il generatore originale,
+le tabelle del gioco e l'algoritmo originale di ricerca della strada in
+GraphSearch: due archi, costo di percorso, confini delle regioni e percorso
+non raggiungibile. Le verifiche ABI PPC sono static_assert. Non ci sono file
+di musica o altri asset di gioco.
+
+Il caso GraphSearch con matrice non è ancora verificato: i quattro simboli
+di MMatrix sono fixture del test che terminano se invocati, e soltanto il
+test fornisce scratchpad e vDistSquared. Il target statico del gioco lascia
+quelle dipendenze aperte e dovrà collegare le implementazioni del port
+matematico e SaveData. Non usare le fixture nel futuro eseguibile gioco.
+
 Per test host senza xsdk: configurare una directory distinta con
 -DJET2_CORE_HOST=ON e -DJET2_PREPARED=..., compilare e usare ctest.
-Nessun asset di gioco o ISO incluso.
+Compilazione, linking ed esecuzione host G++ C++17 delle cinque unità reali
+e del test passati il 30 dicembre; prova PPC/Xenia da avviare.
 
 ## Selezione
 Il preparatore riprende la precedenza src/ sopra Jet2Decomp/src e le quattro
@@ -55,20 +67,16 @@ adattate alla nuova ABI e verificate al link (non sono comprese nel core).
   offline, lettori LE espliciti (a differenza del disco GameCube BE).
 
 ## Espansione
-1. Far passare le due unità su xsdk, link e Xenia.
-2. Estrarre dal manifest le unità game logic prive di dipendenze grafiche;
+1. Far passare le cinque unità su xsdk, link e Xenia.
+2. Integrare MMatrix, MMath e scratchpad reale: GraphSearch.cpp include
+   direttamente SaveData.hpp e MMatrix.hpp, che ora compilano senza
+   estese API XTL; le implementazioni restano da collegare.
+3. Estrarre dal manifest le unità game logic prive di dipendenze grafiche;
    aggiungere gruppi CMake espliciti e diagnostiche macchina per unità,
    con errori di include, ABI e linker classificati separatamente.
-3. Definire ABI nativa e adapter XTL/CRT sulla base delle API xsdk;
-   sostituzioni SIMD portabili o VMX a livello di singola funzione;
-   ripristinare/controllare i layout delle strutture originali.
-4. Adottare le patch portabili e i lettori endian-target già isolati,
+4. Adottare patch portabili e lettori endian-target già isolati,
    senza applicare in blocco i cambiamenti per puntatori x64.
 5. Link completo con backend null e caricamento dati, poi Xenos/Vulkan 1.0,
    input/audio reali e shader offline; collaudo su Xenia e su console.
 
-Verifica iniziale locale: inventario ripetuto e digest per file passati
-sul checkout precedente al checkpoint (589 unità, 2 ammesse, 587 da
-riesaminare); la compilazione PPC è non ancora eseguita sul ramo, la
-toolchain non è presente in questo ambiente. I test su checkpoint
-integrato saranno il prossimo gate. I target desktop restano intatti.
+I target desktop restano intatti.

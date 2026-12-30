@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 17:14 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 17:18 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -57,8 +57,12 @@ Ultima campagna [52786627024](https://github.com/ulustario/Jet2/actions/runs/527
 - [Run 52786627024](https://github.com/ulustario/Jet2/actions/runs/52786627024): core, loader nativi effettivi (step 80), renderer (81), CRI/ADX (110) compilati; solo archivio audio/input (112) fallito. 18 job Xenia eseguiti e riusciti. Le prove grafiche non selezionate in questa campagna restano distinte da quelle riuscite nelle campagne precedenti.
 - [Diagnostica compatta](https://github.com/ulustario/Jet2/actions/runs/52786627024/artifacts/18257120499); collegamento finale hardware non ancora tentato in questo run. Il log riporta tre diagnostiche in due punti: `CStreamSound.cpp:685` (`GetTickCount` non dichiarato) e `RiffReader.cpp:1055` (due accessi all'implementazione privata `_Mynode` dell'iteratore VC7). Correzione in corso; va verificata sulla toolchain PowerPC.
 
+## Campagna 22 — 30 dicembre, 17:18 CET (avviata)
+- [Commit integrato 649ff313](https://github.com/ulustario/Jet2/commit/649ff31355bc7e43da6a3dfd626dd93724d25479): [correzioni audio](https://github.com/ulustario/Jet2/commit/ae8fc8c4e86a4b91befb35644aa78e4ab544ff56), dichiarazione del clock effettivo in header comune, iteratori standard con sentinella della lista al posto di accessi privati VC7. Verifiche di staging e sintassi host completate (RiffReader rigorosa; stream con permissività soltanto per ABI LP64 host preesistente, nessuna modifica dei flag PPC). Esito PowerPC da verificare.
+- [Correzione CI](https://github.com/ulustario/Jet2/commit/4632d450209a025a82f38d10416fb91322bcc533): il collegamento hardware era condizionato erroneamente a un cambiamento GPU. Ora dipende direttamente dal pacchetto shader verificato ripristinato, senza duplicare i test grafici non interessati. YAML e condizioni downstream validate. Nessun XEX del gioco confermato.
+ 
 ## Errori aperti e prossima campagna
-- Isolare e correggere l'errore effettivo rimasto nell'archivio audio/input della campagna 21, verificare staging e rilanciare una singola build con diagnostiche compatte. Test host e guest distinti.
+- Verificare l'archivio audio/input corretto della campagna 22 e il nuovo gate di collegamento; analizzare solo errori effettivi rimanenti. Test host e guest distinti.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area

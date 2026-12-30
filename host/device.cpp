@@ -36,6 +36,10 @@
 // La factory offscreen è solo per i test; manca ancora il display fisico.
 #if defined(JET2_XBOX360_OFFSCREEN_RENDERER) || defined(JET2_XBOX360_DISPLAY_RENDERER)
 #include "xbox360/gpu_xenos.hpp"
+#if defined(JET2_XBOX360_DISPLAY_RENDERER) && defined(JET2_XBOX360_PERF_TELEMETRY)
+#include "../ports/xbox360/gpu/xenos_perf_window.hpp"
+#define JET2_PHYSICAL_PERF 1
+#endif
 #endif
 #endif
 #ifdef JET2_XBOX360_TARGET
@@ -586,6 +590,78 @@ static constexpr double s_slow = 0;
 static const double s_slow = getenv("JSRF_SLOW") ? atof(getenv("JSRF_SLOW")) / 1000 : 0;
 #endif
 static struct { unsigned draws, kept, made, streamed; double draw, watch, first, last, gap; ULONG64 cycles, clock, ranAtFirst, clockAtFirst; } s_frameStats;
+#ifdef JET2_PHYSICAL_PERF
+namespace nativeperf=jet2::xbox360::perf;
+void HostWhere(int* chapter,int* mission,int* character);
+int HostFlowState();
+static thread_local bool s_perfRenderThread=false;
+static thread_local nativeperf::Counts s_perfDraws{};
+static thread_local double s_perfVBlank=0;
+static nativeperf::Window s_perfWindow;
+static gpu::XenosReuseStats s_perfPreviousReuse{};
+static gpu::XenosPresentCounters s_perfPreviousPresent{};
+static double s_perfLastPresent=0;
+static bool s_perfPrimed=false;
+// SFINAE: la stessa strumentazione compila anche prima del merge del
+// cache geometrie; assenza dichiarata, non zeri spacciati per misure.
+template<class T> static auto PerfGeometry(const T& now,const T& before,nativeperf::Counts& c,int)
+    -> decltype((void)now.geometry_hits) {
+    c.geometry_counters=true;c.geometry_hits=nativeperf::delta(now.geometry_hits,before.geometry_hits);
+    c.geometry_misses=nativeperf::delta(now.geometry_misses,before.geometry_misses);
+    c.geometry_evictions=nativeperf::delta(now.geometry_evictions,before.geometry_evictions);
+    c.geometry_retained_bytes=now.geometry_retained_bytes;
+}
+template<class T> static void PerfGeometry(const T&,const T&,nativeperf::Counts&,long){}
+static void PerfReport(const nativeperf::Report& r) {
+    const auto& c=r.total;const auto& k=r.scene;
+    HostLog("PERF360 scene flow=%d chapter=%d mission=%d character=%d stage=%u menu=%u frames=%u draws=%llu src_vb=%llu src_ib=%llu src_ubo=%llu pipeline_hit/miss=%llu/%llu sampler_hit/miss=%llu/%llu ubo_alloc=%llu",
+        k.flow,k.chapter,k.mission,k.character,unsigned(k.stage),unsigned(k.menu),r.frames,
+        (unsigned long long)c.draws,(unsigned long long)c.source_vertex_bytes,(unsigned long long)c.source_index_bytes,
+        (unsigned long long)c.source_constant_bytes,(unsigned long long)c.pipeline_hits,(unsigned long long)c.pipeline_misses,
+        (unsigned long long)c.sampler_hits,(unsigned long long)c.sampler_misses,(unsigned long long)c.uniform_allocations);
+    if(c.geometry_counters)HostLog("PERF360 geometry hit/miss=%llu/%llu evict=%llu retained_peak=%llu",
+        (unsigned long long)c.geometry_hits,(unsigned long long)c.geometry_misses,
+        (unsigned long long)c.geometry_evictions,(unsigned long long)c.geometry_retained_bytes);
+    else HostLog("PERF360 geometry counters unavailable");
+    HostLog("PERF360 hardware vblank=%u flips=%u missed=%u late=%u frame_hist=%u,%u,%u,%u,%u,%u,%u",
+        c.vblanks,c.flips,c.missed,c.late,r.interval_hist[0],r.interval_hist[1],r.interval_hist[2],
+        r.interval_hist[3],r.interval_hist[4],r.interval_hist[5],r.interval_hist[6]);
+    constexpr const char* names[]{"frame","work","compose","pace","present","render-vblank"};
+    for(unsigned i=0;i<nativeperf::MetricCount;++i) {
+        const auto& m=r.metrics[i];
+        HostLog("PERF360 %s ms mean=%.3f sd=%.3f p50=%.3f p95=%.3f p99=%.3f max=%.3f",
+            names[i],m.mean,m.sd,m.p50,m.p95,m.p99,m.max);
+    }
+}
+static void PerfPresent(double entry,double compose,double pace,double present,double done) {
+    s_perfRenderThread=true;
+    gpu::XenosReuseStats reuse{};gpu::XenosPresentCounters counters{};
+    if(!gpu::XenosReadReuseStats(g_gpu,reuse)||!gpu::XenosReadPresentCounters(g_gpu,counters)) {
+        s_perfPrimed=false;s_perfDraws={};s_perfVBlank=0;return;
+    }
+    if(s_perfPrimed) {
+        nativeperf::Frame frame{};
+        frame.ms={1000*(done-s_perfLastPresent),1000*(entry-s_perfLastPresent),1000*compose,
+                  1000*pace,1000*present,1000*s_perfVBlank};
+        auto& c=frame.counts;c=s_perfDraws;
+        c.pipeline_hits=nativeperf::delta(reuse.pipeline_hits,s_perfPreviousReuse.pipeline_hits);
+        c.pipeline_misses=nativeperf::delta(reuse.pipeline_misses,s_perfPreviousReuse.pipeline_misses);
+        c.sampler_hits=nativeperf::delta(reuse.sampler_hits,s_perfPreviousReuse.sampler_hits);
+        c.sampler_misses=nativeperf::delta(reuse.sampler_misses,s_perfPreviousReuse.sampler_misses);
+        c.uniform_allocations=nativeperf::delta(reuse.uniform_allocations,s_perfPreviousReuse.uniform_allocations);
+        PerfGeometry(reuse,s_perfPreviousReuse,c,0);
+        c.vblanks=nativeperf::delta32(counters.vblanks,s_perfPreviousPresent.vblanks);
+        c.flips=nativeperf::delta32(counters.flips,s_perfPreviousPresent.flips);
+        c.missed=nativeperf::delta32(counters.missed,s_perfPreviousPresent.missed);
+        c.late=nativeperf::delta32(counters.late,s_perfPreviousPresent.late);
+        nativeperf::SceneKey key{};key.flow=HostFlowState();HostWhere(&key.chapter,&key.mission,&key.character);
+        key.stage=s_stage;key.menu=s_menu;
+        nativeperf::Report report{};if(s_perfWindow.push(key,frame,report))PerfReport(report);
+    }
+    s_perfPreviousReuse=reuse;s_perfPreviousPresent=counters;s_perfLastPresent=done;
+    s_perfDraws={};s_perfVBlank=0;s_perfPrimed=true;
+}
+#endif
 static void GeometryFrame();
 static size_t GeometryKept();
 
@@ -1766,14 +1842,29 @@ static void Present() {
 #endif
 	// the front surface has no picture, the game only asks for its size
 	if (s_hdr10) HdrSettle();
+#ifdef JET2_PHYSICAL_PERF
+    const double perfComposeStart=Seconds();
+#endif
 	g_gpu->EndFrame(s_hdr ? HdrPicture(back->texture) : back->texture, s_pictureWidth, s_pictureHeight);
+#ifdef JET2_PHYSICAL_PERF
+    const double perfCompose=Seconds()-perfComposeStart;
+#endif
 	ShowAtRenderScale();
 	{   // JSRF_TEST_SLOWDRAW=ms: every frame takes that much longer, to simulate a slow machine
 		static const char * slow = getenv("JSRF_TEST_SLOWDRAW");
 		if (slow) Sleep(atoi(slow));
 	}
+#ifdef JET2_PHYSICAL_PERF
+    const double perfPaceStart=Seconds();
+#endif
 	if (!s_fast || s_fastTimes > 1) WaitUntil(next);
+#ifdef JET2_PHYSICAL_PERF
+    const double perfPresentStart=Seconds();
+#endif
 	g_gpu->Present();
+#ifdef JET2_PHYSICAL_PERF
+    const double perfDone=Seconds();
+#endif
 	s_hdrShowing = -1;
 	// one frame per logic tick, at the Xbox's 59.94/60 pace
 	// Pace keeps the machines of a network session together
@@ -1804,6 +1895,9 @@ static void Present() {
 #endif
 	s_menu = !HostPlaying();
 	s_stage = HostStageUp();
+#ifdef JET2_PHYSICAL_PERF
+    PerfPresent(now,perfCompose,perfPresentStart-perfPaceStart,perfDone-perfPresentStart,perfDone);
+#endif
 	if (!s_ticked) {
 		s_ticks++;
 #if !defined(JET2_XBOX360_TARGET)
@@ -2214,9 +2308,15 @@ void __stdcall D3DDevice_BlockUntilVerticalBlank() {
     // Dopo la creazione WSI attendere il contatore reale, non simulare scanline.
     if(s_device.load()){
         gpu::XenosPresentCounters counters{};
+#ifdef JET2_PHYSICAL_PERF
+        const double perfWaitStart=s_perfRenderThread?Seconds():0.0;
+#endif
         if(!gpu::XenosReadPresentCounters(g_gpu,counters)||
            !gpu::XenosWaitVBlank(g_gpu,counters.vblanks,1000,counters))
             HostFatal("Xenos hardware vblank unavailable");
+#ifdef JET2_PHYSICAL_PERF
+        if(s_perfRenderThread)s_perfVBlank+=Seconds()-perfWaitStart;
+#endif
         WaitInFront();
         return;
     }
@@ -4261,8 +4361,19 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 		long drawIndex = skipIndex++;
 		if (Dumping()) out("  (draw index %ld)", drawIndex);
 		static long only = getenv("JSRF_ONLY") ? atol(getenv("JSRF_ONLY")) : -1;
-		if (!(drawIndex >= skipA && drawIndex < skipB) && (only < 0 || drawIndex == only || drawIndex < 3))
-		g_gpu->Submit(d);
+        if (!(drawIndex >= skipA && drawIndex < skipB) && (only < 0 || drawIndex == only || drawIndex < 3)) {
+#ifdef JET2_PHYSICAL_PERF
+            if(s_perfRenderThread) {
+                ++s_perfDraws.draws;
+                if(!d.geometry) {
+                    s_perfDraws.source_vertex_bytes+=uint64_t(d.vertexCount)*d.stride;
+                    s_perfDraws.source_index_bytes+=uint64_t(d.indexCount)*sizeof(uint32_t);
+                }
+                s_perfDraws.source_constant_bytes+=uint64_t(d.vertexConstantBytes)+d.pixelConstantBytes;
+            }
+#endif
+            g_gpu->Submit(d);
+        }
 		if (s_slow) {
 			double end = Seconds();
 			s_frameStats.draw += end - start;

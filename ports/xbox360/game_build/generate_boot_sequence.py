@@ -5,7 +5,7 @@ import hashlib
 import json
 import struct
 from pathlib import Path
-from generate_boot_font import font
+from generate_boot_font import font, prepare_output_dir
 
 MARKER = b"JET2_SEQUENCE_FIXTURE_V1\n"
 
@@ -75,7 +75,7 @@ def bank():
 
 def generate(base):
     # Mai sovrascrivere una directory preesistente o una copia del gioco.
-    base.mkdir(parents=True, exist_ok=False)
+    prepare_output_dir(base)
     fixture = base / "fixture"
     files = {
         "synthetic_sequence.id": MARKER,
@@ -87,13 +87,14 @@ def generate(base):
     for name, payload in files.items():
         path = fixture / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(payload)
+        with path.open("xb") as f: f.write(payload)
     manifest = {"schema": 1, "synthetic": True,
                 "goal": "CActSequence Init -> StartBuildCache; no title/draw",
                 "models": 2, "motion_frames": 2, "font_textures": 6, "bank8_pcm_entries": 16,
                 "files": {name: {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
                           for name, payload in files.items()}}
-    (base / "synthetic_sequence_manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    with (base / "synthetic_sequence_manifest.json").open("x", encoding="utf-8") as f:
+        f.write(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     print("JET2_SYNTHETIC_SEQUENCE_FIXTURE", sum(len(x) for x in files.values()))
 
 def main():

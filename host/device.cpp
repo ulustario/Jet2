@@ -95,6 +95,28 @@ static std::atomic<bool> s_device{false}; // pubblica il device ai worker audio
 #else
 static bool s_device;   // set by InitDevice: g_gpu can draw
 #endif
+#if defined(JET2_XBOX360_TARGET) && defined(JET2_XBOX360_OFFSCREEN_RENDERER)
+// Gate esplicito, prima della costruzione CMusashi. Gli altri test offscreen
+// rimangono in modalita' rigorosa: nessun Present consentito senza opt-in.
+static bool s_stageCaptureEnabled;
+extern "C" bool Jet2EnableStageCapture() {
+    if(s_device||g_gpu||s_stageCaptureEnabled)return false;
+    s_stageCaptureEnabled=true;
+    return true;
+}
+extern "C" std::uint64_t Jet2StageCaptureSerial() {
+    return s_stageCaptureEnabled&&g_gpu?gpu::XenosCaptureFrame(g_gpu):0;
+}
+extern "C" bool Jet2ReadStageCapture(std::uint64_t serial,void* dest,size_t bytes) {
+    constexpr UINT width=640,height=480;
+    if(!s_stageCaptureEnabled||!g_gpu||!serial||!dest||bytes!=width*height*4)return false;
+    std::vector<uint8_t> pixels;
+    UINT w=0,h=0;
+    if(!gpu::XenosReadCapturedFrame(g_gpu,serial,pixels,w,h)||w!=width||h!=height||pixels.size()!=bytes)return false;
+    memcpy(dest,pixels.data(),bytes);
+    return true;
+}
+#endif
 static UINT s_guestWidth = 640, s_guestHeight = 480;
 static UINT s_backWidth, s_backHeight;    // back buffer size on the host
 static UINT s_pictureWidth, s_pictureHeight;   // size it's shown at, smaller when supersampled (the render scale)
@@ -2104,10 +2126,11 @@ static void InitDevice() {
 #if defined(JET2_XBOX360_TARGET)
 #if defined(JET2_XBOX360_OFFSCREEN_RENDERER)
 #if defined(JET2_XENIA_EXPAND_INDICES)
-	g_gpu = gpu::CreateXenosOffscreen(true);
+    constexpr bool cpu_indices=true;
 #else
-	g_gpu = gpu::CreateXenosOffscreen(false);
+    constexpr bool cpu_indices=false;
 #endif
+    g_gpu=s_stageCaptureEnabled?gpu::CreateXenosOffscreenCapture(cpu_indices,640,480):gpu::CreateXenosOffscreen(cpu_indices);
 	const char * why = "Xenos offscreen test device creation failed.";
 #elif defined(JET2_XBOX360_DISPLAY_RENDERER)
 	g_gpu = gpu::CreateXenosDisplay(false);

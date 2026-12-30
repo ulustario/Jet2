@@ -62,9 +62,13 @@ inline bool collisions(View v,std::size_t base,Plan &plan) {
                 !plan.add(v,base,tri,tc,8,8,Type::Triangle)) return false;
             plan.empty(base+at+0x58,vc);plan.empty(base+at+0x60,tc);
             for(std::size_t k=0;k<tc;++k) {
-                std::uint32_t idx=0;
-                if(!v.le32(std::size_t(tri)+k*8,idx))return false;
+                std::uint32_t idx=0,flags=0;
+                auto record=std::size_t(tri)+k*8;
+                if(!v.le32(record,idx)||!v.le32(record+4,flags))return false;
                 for(unsigned q=0;q<3;++q)if(((idx>>(q*10))&0x3FF)>=vc)return false;
+                // QueryStage usa 6 selettori a 2 bit per scegliere i tre
+                // vertici dell'AABB. Il valore 3 leggerebbe index[3] fuori limite.
+                for(unsigned q=0;q<6;++q)if(((flags>>(16+q*2))&3)==3)return false;
             }
         }
     }

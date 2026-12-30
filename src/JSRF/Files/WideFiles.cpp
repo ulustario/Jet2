@@ -13,6 +13,7 @@
 #include "Xbox360MissionDat.hpp"
 #include "Xbox360MissionBin.hpp"
 #include "Xbox360Objects.hpp"
+#include "Xbox360Enemy.hpp"
 #include "Xbox360CollisionTree.hpp"
 #include "Xbox360BootResources.hpp"
 #include "Xbox360Cache.hpp"
@@ -1742,5 +1743,59 @@ bool WideNormalizeMissionBin(MissionBin* mission,size_t size){
         memcpy(buffer.get()+item.first,&ptr,4);
     }
     memcpy(mission,buffer.get(),size);return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+CModel* WideMakeEnemyModel(UINT flags,ModelNode* data);
+bool WideBuildEnemyBin(EnemyFile* rec,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!rec||rec->partTextures||rec->animations||rec->collisions)return false;
+    MapPlan p;if(!enemy_bin_plan(bytes,size,p))return false;
+    BinTable tables[3];
+    for(unsigned group=0;group<3;++group){
+        if(!tables[group].build(p.groups[group]))return false;
+        auto& entries=p.groups[group].entries;
+        for(size_t i=0;i<entries.size();++i){
+            auto r=entries[i];if(!r.data)continue;
+            RawBlock fresh;
+            switch(group){
+            case 0:fresh.reset(reinterpret_cast<BYTE*>(copy_player_part_keys(r.data,r.size)));break;
+            case 1:fresh.reset(reinterpret_cast<BYTE*>(WideLoadMotionCopy(r.data,r.size)));break;
+            case 2:fresh.reset(reinterpret_cast<BYTE*>(WideCopyCollisionTree(r.data,r.size)));break;
+            }
+            if(!fresh)return false;
+            tables[group].blocks[i]=std::move(fresh);
+        }
+    }
+    rec->partTextures=reinterpret_cast<UINT**>(tables[0].publish(p.groups[0]));rec->partTexturesCount=p.groups[0].entries.size();
+    rec->animations=reinterpret_cast<Motion**>(tables[1].publish(p.groups[1]));rec->animationCount=p.groups[1].entries.size();
+    rec->collisions=reinterpret_cast<CollisionTreeNode**>(tables[2].publish(p.groups[2]));rec->collisionCount=p.groups[2].entries.size();
+    return true;
+}
+bool WideBuildEnemyDat(EnemyFile* rec,UINT id,const UINT* flags,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!rec||!flags||rec->textureKeys||rec->models)return false;
+    MapPlan p;if(!enemy_dat_plan(bytes,size,id,p))return false;
+    auto& t=p.groups[0].entries;auto& m=p.groups[1].entries;
+    std::vector<std::unique_ptr<ModelNodes>> built(m.size());
+    std::vector<std::unique_ptr<CModel>> models(m.size());
+    for(size_t i=0;i<m.size();++i)if(m[i].data){
+        built[i].reset(new ModelNodes(m[i].data,m[i].size));if(!built[i]||!built[i]->nodes)return false;
+    }
+    if(id==12&&(m.size()<=5||!built[5]))return false;
+    std::unique_ptr<DWORD,RawDelete> tt(static_cast<DWORD*>(operator new(t.size()*sizeof(DWORD))));
+    std::unique_ptr<CModel*,RawDelete> mt(static_cast<CModel**>(operator new(m.size()*sizeof(CModel*))));
+    if((t.size()&&!tt)||(m.size()&&!mt))return false;
+    TextureRefs refs;refs.keys.reserve(t.size());
+    for(size_t i=0;i<t.size();++i){
+        DWORD key=0xFFFFFFFF;if(t[i].data&&!refs.acquire(t[i].data,t[i].size,key))return false;tt.get()[i]=key;
+    }
+    for(size_t i=0;i<m.size();++i)if(built[i]){
+        models[i].reset(WideMakeEnemyModel(flags[i],built[i]->nodes));
+        if(!models[i])return false;
+    }
+    for(size_t i=0;i<m.size();++i)mt.get()[i]=models[i].release();
+    rec->models=mt.release();rec->modelCount=m.size();rec->textureKeys=tt.release();rec->textureCount=t.size();refs.committed=true;return true;
 }
 #endif

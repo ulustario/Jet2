@@ -21,6 +21,7 @@
 #include "sheets.h"
 #include "skin.h"
 #include "glow.h"
+#include "texture_bytes.h"
 
 
 int HostSkinPictureOf(const uint8_t * data, size_t bytes, unsigned width, unsigned height, unsigned format);   // skins.cpp
@@ -137,73 +138,16 @@ static void Unswizzle(const uint8_t * src, uint8_t * dst, UINT width, UINT heigh
 		for (UINT y = 0; y < height; y++, oy = (oy - my) & my) {
 			UINT ox = 0;
 			uint8_t * out = dst + (size_t)(z * height + y) * width * bytes;
-			if (bytes == 4) {
-				for (UINT x = 0; x < width; x++, ox = (ox - mx) & mx)
-					((uint32_t *)out)[x] = ((const uint32_t *)src)[ox + oy + oz];
-			} else if (bytes == 2) {
-				for (UINT x = 0; x < width; x++, ox = (ox - mx) & mx)
-					((uint16_t *)out)[x] = ((const uint16_t *)src)[ox + oy + oz];
-			} else {
-				for (UINT x = 0; x < width; x++, ox = (ox - mx) & mx) out[x] = src[ox + oy + oz];
-			}
+			// Riorganizza solo byte del payload (nessuna lettura endian o allineamento implicito).
+			for (UINT x = 0; x < width; x++, ox = (ox - mx) & mx)
+				memcpy(out + (size_t)x * bytes, src + (size_t)(ox + oy + oz) * bytes, bytes);
 		}
 	}
 }
 
-static uint32_t Argb(uint32_t a, uint32_t r, uint32_t g, uint32_t b) { return a << 24 | r << 16 | g << 8 | b; }
-static uint32_t E4(uint32_t v) { return v * 17; }
-static uint32_t E5(uint32_t v) { return v << 3 | v >> 2; }
-static uint32_t E6(uint32_t v) { return v << 2 | v >> 4; }
-
-// One row to B8G8R8A8.
-static void Convert(DWORD format, const uint8_t * src, uint32_t * dst, UINT width) {
-	const uint16_t * w = (const uint16_t *)src;
-	const uint32_t * d = (const uint32_t *)src;
-	switch (format) {
-	case 0x00: case 0x13: for (UINT x = 0; x < width; x++) dst[x] = Argb(255, src[x], src[x], src[x]); break;
-	case 0x01: case 0x1B: for (UINT x = 0; x < width; x++) dst[x] = src[x] * 0x01010101u; break;
-	case 0x19: case 0x1F: for (UINT x = 0; x < width; x++) dst[x] = Argb(src[x], 255, 255, 255); break;
-	case 0x02: case 0x10: for (UINT x = 0; x < width; x++) dst[x] = Argb(w[x] & 0x8000 ? 255 : 0, E5(w[x] >> 10 & 31), E5(w[x] >> 5 & 31), E5(w[x] & 31)); break;
-	case 0x03: case 0x1C: for (UINT x = 0; x < width; x++) dst[x] = Argb(255, E5(w[x] >> 10 & 31), E5(w[x] >> 5 & 31), E5(w[x] & 31)); break;
-	case 0x04: case 0x1D: for (UINT x = 0; x < width; x++) dst[x] = Argb(E4(w[x] >> 12), E4(w[x] >> 8 & 15), E4(w[x] >> 4 & 15), E4(w[x] & 15)); break;
-	case 0x05: case 0x11: for (UINT x = 0; x < width; x++) dst[x] = Argb(255, E5(w[x] >> 11), E6(w[x] >> 5 & 63), E5(w[x] & 31)); break;
-	case 0x06: case 0x12: memcpy(dst, src, width * 4); break;
-	case 0x07: case 0x1E: for (UINT x = 0; x < width; x++) dst[x] = d[x] | 0xFF000000; break;
-	case 0x1A: case 0x20: for (UINT x = 0; x < width; x++) { uint32_t l = w[x] & 255; dst[x] = Argb(w[x] >> 8, l, l, l); } break;
-	case 0x28: case 0x17: for (UINT x = 0; x < width; x++) { uint32_t lo = w[x] & 255, hi = w[x] >> 8; dst[x] = Argb(hi, lo, hi, lo); } break;
-	case 0x29: case 0x16: for (UINT x = 0; x < width; x++) { uint32_t lo = w[x] & 255, hi = w[x] >> 8; dst[x] = Argb(lo, hi, hi, lo); } break;
-	case 0x3A: case 0x3F: for (UINT x = 0; x < width; x++) dst[x] = (d[x] & 0xFF00FF00) | (d[x] >> 16 & 255) | (d[x] & 255) << 16; break;
-	case 0x3B: case 0x40: for (UINT x = 0; x < width; x++) { uint32_t v = d[x]; dst[x] = Argb(v & 255, v >> 8 & 255, v >> 16 & 255, v >> 24); } break;
-	case 0x3C: case 0x41: for (UINT x = 0; x < width; x++) { uint32_t v = d[x]; dst[x] = Argb(v & 255, v >> 24, v >> 16 & 255, v >> 8 & 255); } break;
-	case 0x24: case 0x25:
-		for (UINT x = 0; x + 1 < width; x += 2) {
-			const uint8_t * p = src + x * 2;
-			int y0 = format == 0x24 ? p[0] : p[1], y1 = format == 0x24 ? p[2] : p[3];
-			int u = (format == 0x24 ? p[1] : p[0]) - 128, v = (format == 0x24 ? p[3] : p[2]) - 128;
-			for (int k = 0; k < 2; k++) {
-				int c = (k ? y1 : y0) - 16;
-				auto clamp = [](int n) { return n < 0 ? 0 : n > 255 ? 255 : n; };
-				dst[x + k] = Argb(255, clamp((298 * c + 409 * v + 128) >> 8), clamp((298 * c - 100 * u - 208 * v + 128) >> 8),
-				                  clamp((298 * c + 516 * u + 128) >> 8));
-			}
-		}
-		break;
-	default: for (UINT x = 0; x < width; x++) dst[x] = 0xFFFF00FF; break;
-	}
-}
-
+// Hash originale: letto in ordine LE anche su PowerPC, così restano validi gli ID delle texture.
 static uint64_t Hash(const void * data, size_t bytes, uint64_t seed) {
-	const uint64_t * p = (const uint64_t *)data;
-	uint64_t a = seed ^ 0x9E3779B97F4A7C15ull, b = seed + 0x632BE59BD9B4E019ull;
-	size_t words = bytes / 8;
-	size_t i = 0;
-	for (; i + 2 <= words; i += 2) {
-		a = (a ^ p[i]) * 0x100000001B3ull;
-		b = (b ^ p[i + 1]) * 0xC2B2AE3D27D4EB4Full;
-	}
-	const uint8_t * tail = (const uint8_t *)(p + i);
-	for (size_t n = i * 8; n < bytes; n++, tail++) a = (a ^ *tail) * 0x100000001B3ull;
-	return a ^ (b >> 29) ^ (b << 35);
+	return texture_bytes::hash((const uint8_t *)data, bytes, seed);
 }
 
 static std::wstring ExecutableFolder() {
@@ -238,7 +182,8 @@ struct Sheet {
 		desc.width = width;
 		desc.height = height;
 		desc.generateMips = true;
-		gpu::SubData initial = { pixels.data(), width * 4, width * height * 4 };
+		std::vector<uint8_t> bgra;
+		gpu::SubData initial = { texture_bytes::native_argb_to_bgra(pixels, bgra), width * 4, width * height * 4 };
 		gpu::Texture * texture = g_gpu->CreateTexture(desc, &initial);
 		if (!keep) std::vector<uint32_t>().swap(pixels);
 		if (texture) HostLog("hd: %016llx (%ux%u)", (unsigned long long)hash, width, height);
@@ -445,7 +390,12 @@ static void Dump(const XTextureInfo & info, const uint8_t * data, uint64_t hash)
 			source = linear.data();
 			pitch = width * bytes;
 		}
-		for (UINT y = 0; y < height; y++) Convert(info.format, source + (size_t)y * pitch, &pixels[(size_t)y * width], width);
+		for (UINT y = 0; y < height; y++) {
+			auto * row = (uint8_t *)&pixels[(size_t)y * width];
+			if (!texture_bytes::convert_row(info.format, source + (size_t)y * pitch, pitch, row, (size_t)width * 4, width)) return;
+			// SDL_PIXELFORMAT_ARGB8888 vuole valori numerici nativi, non byte GPU BGRA.
+			for (UINT x = 0; x < width; x++) pixels[(size_t)y * width + x] = texture_bytes::le32(row + x * 4);
+		}
 	}
 	wchar_t name[64];
 	swprintf_s(name, L"%016llx_%ux%u_%02x.png", (unsigned long long)hash, width, height, (unsigned)info.format);
@@ -484,7 +434,8 @@ static gpu::Texture * ModTexture(uint64_t hash) {
 	desc.width = width;
 	desc.height = height;
 	desc.generateMips = true;
-	gpu::SubData initial = { pixels.data(), width * 4, width * height * 4 };
+	std::vector<uint8_t> bgra;
+	gpu::SubData initial = { texture_bytes::native_argb_to_bgra(pixels, bgra), width * 4, width * height * 4 };
 	gpu::Texture * texture = g_gpu->CreateTexture(desc, &initial);
 	if (texture) HostLog("textures: %016llx from mods/textures (%ux%u)", (unsigned long long)hash, width, height);
 	return texture;
@@ -583,16 +534,9 @@ void HostTextureTouched(size_t data) {
 
 // Whether alpha is 1 everywhere. BC3 is not looked at.
 static bool Solid(DWORD format, const std::vector<gpu::SubData> & levels) {
-	if (format == 0x0F) return false;
-	for (const gpu::SubData & level : levels) {
-		if (format == 0x0C || format == 0x0E) {
-			const uint64_t * at = (const uint64_t *)level.data, * end = at + level.slicePitch / 8;
-			if (format == 0x0E) {
-				for (; at < end; at += 2) if (~*at) return false;
-			} else for (; at < end; at++) if ((*at & 0xFFFF) <= (*at >> 16 & 0xFFFF) && *at >> 32 & *at >> 33 & 0x55555555) return false;
-		} else for (const uint32_t * at = (const uint32_t *)level.data, * end = at + level.slicePitch / 4; at < end; at++) if (*at >> 24 != 255) return false;
-	}
-	return true;
+	for (const gpu::SubData & level : levels)
+		if (!texture_bytes::solid(format, (const uint8_t *)level.data, level.slicePitch)) return false;
+	return format != 0x0F;
 }
 
 static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry & entry) {
@@ -641,9 +585,10 @@ static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry &
 					pitch = width * bytes;
 				}
 				storage.emplace_back((size_t)width * height * depth * 4);
-				uint32_t * out = (uint32_t *)storage.back().data();
+				uint8_t * out = storage.back().data();
 				for (UINT y = 0; y < height * depth; y++)
-					Convert(info.format, source + (size_t)y * pitch, out + (size_t)y * width, width);
+					if (!texture_bytes::convert_row(info.format, source + (size_t)y * pitch, pitch,
+						out + (size_t)y * width * 4, (size_t)width * 4, width)) return false;
 				sub.data = out;
 				sub.rowPitch = width * 4;
 				sub.slicePitch = width * height * 4;
@@ -708,7 +653,7 @@ bool HostTextureShows(const XPixelContainer * texture, unsigned made, const floa
 			high[k] = std::min((int)floorf(most * size[k] - 0.5f) + 1, (int)size[k] - 1);
 		}
 		for (int y = low[1]; y <= high[1]; y++) for (int x = low[0]; x <= high[0]; x++)
-			if (!(pixels[(size_t)y * info.width + x] >> 24)) return false;
+			if (!((const uint8_t *)pixels.data())[((size_t)y * info.width + x) * 4 + 3]) return false;
 	}
 	return true;
 }

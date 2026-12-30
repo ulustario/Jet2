@@ -10,15 +10,15 @@ struct MapGroup { MapKind kind; std::vector<MapSpan> entries; };
 struct MapPlan { std::vector<MapGroup> groups; };
 // readMap .bin: 3 tabelle. .dat: texture e modelli. Mantiene slot vuoti,
 // perché i chiamanti FileGet usano l'indice dell'entry, non il numero di payload.
-inline bool map_plan(const void* data,std::size_t size,bool bin,MapPlan& out,bool includeTables=true) {
+inline bool map_plan(const void* data,std::size_t size,bool bin,MapPlan& out,bool includeTables=true,bool garageDat=false) {
     SectionCursor top;
-    if(!top.open(data,size)||top.remaining()!=((bin&&includeTables)?3u:2u))return false;
+    if(!top.open(data,size)||top.remaining()!=((bin&&includeTables)||(!bin&&garageDat)?3u:2u))return false;
     MapPlan p;SectionEntry outer{};std::size_t i=0;
     while(top.next(outer)){
         if(!outer.payload)return false;
         SectionCursor inner;
         if(!inner.open(outer.payload,outer.size)||inner.remaining()>65536)return false;
-        auto kind=bin?(i==0?MapKind::PartKeys:(i==1?MapKind::Motion:MapKind::Table)):(i==0?MapKind::Texture:MapKind::Model);
+        auto kind=bin?(i==0?MapKind::PartKeys:(i==1?MapKind::Motion:MapKind::Table)):((i==0||(garageDat&&i==1))?MapKind::Texture:MapKind::Model);
         MapGroup group{kind,{}};group.entries.reserve(inner.remaining());
         SectionEntry rec{};
         while(inner.next(rec)){

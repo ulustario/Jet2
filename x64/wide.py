@@ -923,8 +923,12 @@ WIDE = {
          '\t\t\treader.state = 4;',
          '\tcase 2:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideParseGarageBin(reader.cur,reader.file,this->fileSize)) return FALSE;\n'
+          '\t\t\treader.cur->file = reader.file; reader.file=NULL; reader.state=0xD;\n'
+          '#else\n'
           '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-          '\t\t\treader.state = 4;'),
+          '\t\t\treader.state = 4;\n#endif'),
         ('\tcase 5:\n'
          '\t\treader.section = (FileSection *)reader.entry->offset;\n'
          '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
@@ -995,8 +999,12 @@ WIDE = {
          '\t\t\treader.state = 0x10;',
          '\tcase 0xE:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideParseGarageDat(reader.cur,reader.file,this->fileSize)) return FALSE;\n'
+          '\t\t\treader.state=0x1E;\n'
+          '#else\n'
           '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-          '\t\t\treader.state = 0x10;'),
+          '\t\t\treader.state = 0x10;\n#endif'),
         ('\tcase 17:\n'
          '\t\treader.section = (FileSection *)reader.entry->offset;\n'
          '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
@@ -1067,10 +1075,8 @@ WIDE = {
          '\t\t\t\t\tModelNodes built(SectionData(reader.section, entry), data);\n'
          '\t\t\t\t\tdata = built.nodes;\n'
          '\t\t\t\t\treader.cur->models[i] = new CModel;'),
-        ('\t\t\tcase 0: return (void *)obj->textures1[z];',
-         '\t\t\tcase 0: return (void *)(size_t)obj->textures1[z];'),
-        ('\t\t\tcase 1: return (void *)obj->textures2[z];',
-         '\t\t\tcase 1: return (void *)(size_t)obj->textures2[z];'),
+        ("\t\t\tcase 0: return (void *)obj->textures1[z];\n\t\t\tcase 1: return (void *)obj->textures2[z];\n\t\t\tcase 2: return obj->models[z];\n\t\t\tcase 3: return obj->animations[z];\n\t\t\tcase 4: return obj->tables[z];",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\t\tcase 0: return obj->textures1 && z<obj->textures1Count ? (void *)(size_t)obj->textures1[z] : NULL;\n\t\t\tcase 1: return obj->textures2 && z<obj->textures2Count ? (void *)(size_t)obj->textures2[z] : NULL;\n\t\t\tcase 2: return obj->models && z<obj->modelCount ? obj->models[z] : NULL;\n\t\t\tcase 3: return obj->animations && z<obj->animationCount ? obj->animations[z] : NULL;\n\t\t\tcase 4: return obj->tables && z<obj->tableCount ? obj->tables[z] : NULL;\n#else\n\t\t\tcase 0: return (void *)(size_t)obj->textures1[z];\n\t\t\tcase 1: return (void *)(size_t)obj->textures2[z];\n\t\t\tcase 2: return obj->models[z];\n\t\t\tcase 3: return obj->animations[z];\n\t\t\tcase 4: return obj->tables[z];\n#endif"),
     ],
     'JSRF/Files/IconAndSprNormLoaders.cpp': [
         ('this->sprNormPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);',

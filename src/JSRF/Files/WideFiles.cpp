@@ -8,6 +8,7 @@
 #include "Xbox360StageBin.hpp"
 #include "Xbox360StageExtras.hpp"
 #include "Xbox360Map.hpp"
+#include "Xbox360Garage.hpp"
 #include "Xbox360BootResources.hpp"
 #include "Xbox360Cache.hpp"
 #include "Xbox360Demo.hpp"
@@ -20,6 +21,7 @@
 #include "PlayerFile.hpp"
 #include "PlayerFileLoaders.hpp"
 #include "MapStageLoaders.hpp"
+#include "FileTypeReaders.hpp"
 #include "../Menu/CUncoveredPauseMenu.hpp"
 #include "../Mission/CMission.hpp"
 #include "../Core/CTextureSlots.hpp"
@@ -1236,5 +1238,101 @@ bool WideLoadDemoSized(LoadedDemo * demo,const void * data,size_t size) {
 	for(unsigned i=0;i<4;++i)demo->charIds[i]=plan.chars[i];
 	demo->entries=entries.release();WideOwn(data,demo->entries);
 	return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideParseGarageBin(GarageRecord * map,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!map||map->partTextures||map->animations||map->tables||map->file)return false;
+	MapPlan plan;
+	if(!garage_plan(data,size,true,plan))return false;
+	auto &keyRecords=plan.groups[0].entries;
+	auto &motionRecords=plan.groups[1].entries;
+	auto &tableRecords=plan.groups[2].entries;
+	if(!garage_tables_valid(map->id,tableRecords))return false;
+	std::vector<OwnedKeys> keys(keyRecords.size());
+	std::vector<OwnedMotion> motions(motionRecords.size());
+	std::vector<std::unique_ptr<std::uint8_t,RawDelete>> tables(tableRecords.size());
+	for(size_t i=0;i<keys.size();++i)if(keyRecords[i].data){
+		keys[i].reset(copy_player_part_keys(keyRecords[i].data,keyRecords[i].size));
+		if(!keys[i])return false;
+	}
+	for(size_t i=0;i<motions.size();++i)if(motionRecords[i].data){
+		motions[i].reset(WideLoadMotionCopy(motionRecords[i].data,motionRecords[i].size));
+		if(!motions[i])return false;
+	}
+	for(size_t i=0;i<tables.size();++i)if(tableRecords[i].data){
+		tables[i].reset(copy_garage_table(map->id,i,tableRecords[i].data,tableRecords[i].size));
+		if(!tables[i])return false;
+	}
+	std::unique_ptr<UINT*,RawDelete> keyTable(static_cast<UINT**>(operator new(keys.size()*sizeof(UINT*))));
+	std::unique_ptr<Motion*,RawDelete> motionTable(static_cast<Motion**>(operator new(motions.size()*sizeof(Motion*))));
+	std::unique_ptr<void*,RawDelete> tableTable(static_cast<void**>(operator new(tables.size()*sizeof(void*))));
+	if((keys.size()&&!keyTable)||(motions.size()&&!motionTable)||(tables.size()&&!tableTable))return false;
+	// I tre payload restano associati al .bin residente come nel reader originale.
+	for(size_t i=0;i<keys.size();++i){
+		auto p=keys[i].release();keyTable.get()[i]=p;
+		if(p)WideOwn(keyRecords[i].data,p);
+	}
+	for(size_t i=0;i<motions.size();++i){
+		auto p=motions[i].release();motionTable.get()[i]=p;
+		if(p)WideOwn(motionRecords[i].data,p);
+	}
+	for(size_t i=0;i<tables.size();++i){
+		auto p=tables[i].release();tableTable.get()[i]=p;
+		if(p)WideOwn(tableRecords[i].data,p);
+	}
+	map->partTextures=keyTable.release(); map->partTexturesCount=keys.size();
+	map->animations=motionTable.release(); map->animationCount=motions.size();
+	map->tables=tableTable.release(); map->tableCount=tables.size();
+	return true;
+}
+
+bool WideParseGarageDat(GarageRecord * map,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!map||!map->file||map->textures1||map->textures2||map->models)return false;
+	MapPlan plan;
+	if(!garage_plan(data,size,false,plan))return false;
+	auto &textures=plan.groups[0].entries;
+	auto &textures2=plan.groups[1].entries;
+	auto &meshes=plan.groups[2].entries;
+	if(map->id>1 || (map->id==0 && meshes.size()>0xD && meshes[0xD].data && (textures2.empty()||!textures2[0].data)))return false;
+	TextureRefs refs;refs.keys.reserve(textures.size()+textures2.size());
+	std::vector<std::unique_ptr<ModelNodes>> built(meshes.size());
+	std::vector<std::unique_ptr<CModel>> models(meshes.size());
+	for(size_t i=0;i<meshes.size();++i)if(meshes[i].data){
+		if(i>=map->partTexturesCount||!map->partTextures)return false;
+		built[i].reset(new ModelNodes(meshes[i].data,meshes[i].size));
+		if(!built[i]||!built[i]->nodes)return false;
+	}
+	std::unique_ptr<DWORD,RawDelete> textureTable(static_cast<DWORD*>(operator new(textures.size()*sizeof(DWORD))));
+	std::unique_ptr<DWORD,RawDelete> textureTable2(static_cast<DWORD*>(operator new(textures2.size()*sizeof(DWORD))));
+	std::unique_ptr<CModel*,RawDelete> modelTable(static_cast<CModel**>(operator new(meshes.size()*sizeof(CModel*))));
+	if((textures.size()&&!textureTable)||(textures2.size()&&!textureTable2)||(meshes.size()&&!modelTable))return false;
+	for(size_t i=0;i<textures.size();++i){
+		DWORD key=0;
+		if(textures[i].data&&!refs.acquire(textures[i].data,textures[i].size,key))return false;
+		textureTable.get()[i]=key;
+	}
+	for(size_t i=0;i<textures2.size();++i){DWORD key=0;
+		if(textures2[i].data&&!refs.acquire(textures2[i].data,textures2[i].size,key))return false;
+		textureTable2.get()[i]=key;
+	}
+	// Stessi flags e draw mode del reader Garage originale.
+	for(size_t i=0;i<meshes.size();++i)if(built[i]){
+		models[i].reset(new CModel);
+		auto model=models[i].get();if(!model)return false;
+		if(garage_flat_model(map->id,i))model->flags|=0x40;
+		model->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+		model->partTextures=map->partTextures[i];
+		if(map->id==0&&i==0xD){model->stage1Key=textureTable2.get()[0];model->drawMode=2;}
+		model->flags&=~1;model->flags&=~8;
+	}
+	for(size_t i=0;i<models.size();++i)modelTable.get()[i]=models[i].release();
+	map->textures1=textureTable.release();map->textures1Count=textures.size();
+	map->textures2=textureTable2.release();map->textures2Count=textures2.size();
+	map->models=modelTable.release();map->modelCount=meshes.size();
+	refs.committed=true;return true;
 }
 #endif

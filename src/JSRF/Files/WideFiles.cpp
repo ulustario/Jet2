@@ -1421,3 +1421,56 @@ bool WideBuildMissionDat(LoadedMissionDat* dat,const void* bytes,size_t size){
     dat->recordHeads=table.release();dat->drawRecords=drawTable.release();return true;
 }
 #endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideBuildPeopleBin(PeopleFile* rec,const void* data,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!rec||rec->partTextures||rec->variantAnimations||rec->sharedAnimations)return false;
+    MapPlan p;if(!map_plan(data,size,true,p,true,false,true))return false;
+    auto& kr=p.groups[0].entries;auto& vr=p.groups[1].entries;auto& sr=p.groups[2].entries;
+    std::vector<OwnedKeys> keys(kr.size());std::vector<OwnedMotion> variants(vr.size()),shared(sr.size());
+    for(size_t i=0;i<keys.size();++i)if(kr[i].data){keys[i].reset(copy_player_part_keys(kr[i].data,kr[i].size));if(!keys[i])return false;}
+    for(size_t i=0;i<variants.size();++i)if(vr[i].data){variants[i].reset(WideLoadMotionCopy(vr[i].data,vr[i].size));if(!variants[i])return false;}
+    for(size_t i=0;i<shared.size();++i)if(sr[i].data){shared[i].reset(WideLoadMotionCopy(sr[i].data,sr[i].size));if(!shared[i])return false;}
+    std::unique_ptr<UINT*,RawDelete> kt(static_cast<UINT**>(operator new(keys.size()*sizeof(UINT*))));
+    std::unique_ptr<Motion*,RawDelete> vt(static_cast<Motion**>(operator new(variants.size()*sizeof(Motion*))));
+    std::unique_ptr<Motion*,RawDelete> st(static_cast<Motion**>(operator new(shared.size()*sizeof(Motion*))));
+    if((keys.size()&&!kt)||(variants.size()&&!vt)||(shared.size()&&!st))return false;
+    for(size_t i=0;i<keys.size();++i){auto ptr=keys[i].release();kt.get()[i]=ptr;if(ptr)WideOwn(kr[i].data,ptr);}
+    for(size_t i=0;i<variants.size();++i){auto ptr=variants[i].release();vt.get()[i]=ptr;if(ptr)WideOwn(vr[i].data,ptr);}
+    for(size_t i=0;i<shared.size();++i){auto ptr=shared[i].release();st.get()[i]=ptr;if(ptr)WideOwn(sr[i].data,ptr);}
+    rec->partTextures=kt.release();rec->partTexturesCount=keys.size();
+    rec->variantAnimations=vt.release();rec->variantAnimationCount=variants.size();
+    rec->sharedAnimations=st.release();rec->sharedAnimationCount=shared.size();
+    return true;
+}
+bool WideBuildPeopleDat(PeopleFile* rec,const void* data,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!rec||rec->textureKeys||rec->models)return false;
+    MapPlan p;if(!map_plan(data,size,false,p))return false;
+    auto& textures=p.groups[0].entries;auto& meshes=p.groups[1].entries;
+    std::vector<std::unique_ptr<ModelNodes>> built(meshes.size());
+    std::vector<std::unique_ptr<CModel>> models(meshes.size());
+    for(size_t i=0;i<meshes.size();++i)if(meshes[i].data){
+        built[i].reset(new ModelNodes(meshes[i].data,meshes[i].size));if(!built[i]||!built[i]->nodes)return false;
+    }
+    std::unique_ptr<DWORD,RawDelete> tt(static_cast<DWORD*>(operator new(textures.size()*sizeof(DWORD))));
+    std::unique_ptr<CModel*,RawDelete> mt(static_cast<CModel**>(operator new(meshes.size()*sizeof(CModel*))));
+    if((textures.size()&&!tt)||(meshes.size()&&!mt))return false;
+    TextureRefs refs;refs.keys.reserve(textures.size());
+    for(size_t i=0;i<textures.size();++i){
+        DWORD key=0xFFFFFFFF;if(textures[i].data&&!refs.acquire(textures[i].data,textures[i].size,key))return false;tt.get()[i]=key;
+    }
+    for(size_t i=0;i<meshes.size();++i)if(built[i]){
+        models[i].reset(new CModel);auto m=models[i].get();if(!m)return false;
+        m->flags&=~8;
+        if(i!=0x27){
+            m->flags|=2;m->shaderIndex=2;m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+            m->stage1Key=TextureKeyForKind(0);m->stage1Transform.x=m->stage1Transform.y=0.25f;
+            m->stage1Transform.z=m->stage1Transform.w=0.0f;
+        }else{m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);m->flags&=~1;}
+    }
+    for(size_t i=0;i<models.size();++i)mt.get()[i]=models[i].release();
+    rec->models=mt.release();rec->modelCount=models.size();rec->textureKeys=tt.release();rec->textureCount=textures.size();refs.committed=true;return true;
+}
+#endif

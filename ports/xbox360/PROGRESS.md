@@ -10,7 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-Ultima campagna [52786627024](https://github.com/ulustario/Jet2/actions/runs/52786627024), [commit d7090948](https://github.com/ulustario/Jet2/commit/d7090948cfb0ff8e6ead0bcfa8c1720edaaa53d7): audit shader riuscito; 18 job Xenia indipendenti riusciti. La compilazione effettiva dei loader nativi, del core, dell'inventario renderer e del codec ADX è riuscita; resta il blocco all'archivio audio/input (step 112). **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a compilazione riuscita. Il ramo principale resta invariato.
+Ultima campagna [52789979872](https://github.com/ulustario/Jet2/actions/runs/52789979872), [commit 649ff313](https://github.com/ulustario/Jet2/commit/649ff31355bc7e43da6a3dfd626dd93724d25479): audit shader riuscito; 18 job Xenia indipendenti riusciti. Core, loader e renderer precedentemente compilati sono confermati; il gate hardware integrato è ora effettivamente tentato e resta bloccato in compilazione dell'input legacy e costanti ABI. **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a compilazione riuscita. Il ramo principale resta invariato.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|

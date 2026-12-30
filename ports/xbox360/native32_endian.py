@@ -88,6 +88,18 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
                   ("this->ParseEnemyDat((EnemyModelFile *)reader.file);","if (!WideBuildEnemyDat(record,id,reader.modelFlags,reader.file,this->fileSize)) return FALSE;"),
                   ("this->ParseEnemyBin(record->record.file);","if (!WideBuildEnemyBin(record,record->file,this->fileSize)) return FALSE;"),
                   ("for (UINT i = 0; i < record->record.modelCount; i++) {", "for (UINT i = 0; i < record->record.modelCount; i++) {\n\t\t\tif (!record->record.models[i]) continue;")]
+    if rel=="JSRF/Files/EffectAndStageObjFiles.cpp":
+        selected += [
+            ("LoadEffects(6, (void **)&this->effectFileBuf);","if (!WideLoadEffects(6,(void **)&this->effectFileBuf,this->fileSize)) return FALSE;"),
+            ("RetainEffectBin(6, (void **)&this->effectFileBuf);","if (!WideRetainEffectBin(6,(void **)&this->effectFileBuf,this->fileSize)) return FALSE;"),
+            ("LoadEffects(this->effectId, (void **)&this->effectFileBuf);","if (!WideLoadEffects(this->effectId,(void **)&this->effectFileBuf,this->fileSize)) return FALSE;"),
+            ("RetainEffectBin(this->effectId, (void **)&this->effectFileBuf);","if (!WideRetainEffectBin(this->effectId,(void **)&this->effectFileBuf,this->fileSize)) return FALSE;"),
+            ("void ReleaseEffects(int id) {\n\tif (!g_effectFileStates[id].loaded) return;","void ReleaseEffects(int id) {\n\tif (id<0||id>=25||(!g_effectFileStates[id].loaded&&!WideEffectPending(id))) return;\n\tWideClearEffectPending(id);"),
+            ("ParticleParams * next = record->next;\n\t\t\t\t\toperator delete(record);","ParticleParams * next = record->next;\n\t\t\t\t\tWideReleaseEffectBinding(record);\n\t\t\t\t\toperator delete(record);")]
+    if rel=="JSRF/Files/FileManagerEnemies.cpp":
+        selected += [
+            ("LoadEffects(g_enemyEffectFiles[reader.enemyId], &reader.file);","if (!WideLoadEffects(g_enemyEffectFiles[reader.enemyId],&reader.file,this->fileSize)) return FALSE;"),
+            ("RetainEffectBin(g_enemyEffectFiles[reader.enemyId], &reader.file);","if (!WideRetainEffectBin(g_enemyEffectFiles[reader.enemyId],&reader.file,this->fileSize)) return FALSE;")]
     if rel=="JSRF/Files/PeopleFiles.cpp":
         selected=[('this->ParsePeopleDat(this->peopleFile);','if (!WideBuildPeopleDat(rec,this->peopleFile,this->fileSize)) return FALSE;'),
                   ('this->ParsePeopleBin(rec->file);','if (!WideBuildPeopleBin(rec,rec->file,this->fileSize)) return FALSE;'),

@@ -14,6 +14,7 @@
 #include "Xbox360MissionBin.hpp"
 #include "Xbox360Objects.hpp"
 #include "Xbox360Enemy.hpp"
+#include "Xbox360Effect.hpp"
 #include "Xbox360CollisionTree.hpp"
 #include "Xbox360BootResources.hpp"
 #include "Xbox360Cache.hpp"
@@ -1797,5 +1798,131 @@ bool WideBuildEnemyDat(EnemyFile* rec,UINT id,const UINT* flags,const void* byte
     }
     for(size_t i=0;i<m.size();++i)mt.get()[i]=models[i].release();
     rec->models=mt.release();rec->modelCount=m.size();rec->textureKeys=tt.release();rec->textureCount=t.size();refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+namespace {
+struct EffectBinding {
+    OwnedKeys keys;
+    OwnedMotion motion;
+    bool hasKeys=false,hasMotion=false;
+};
+std::map<ParticleParams*,EffectBinding> effectBindings;
+bool effectDatPending[25]{};
+bool effect_record_ids(int id,std::vector<int>& ids){
+    if(id<0||id>=25||!g_effectRecordIds[id])return false;
+    constexpr unsigned limits[]={14,14,30,18,4,14,38,4,6,7,4,4,6,6,10,3,3,6,9,6,7,7,11,8,3};
+    for(unsigned i=0;i<limits[id];++i){
+        int index=g_effectRecordIds[id][i];if(index<0)return !ids.empty();
+        if(index>=137||std::find(ids.begin(),ids.end(),index)!=ids.end())return false;
+        ids.push_back(index);
+    }
+    return false;
+}
+struct StagedEffects {
+    std::vector<std::unique_ptr<ParticleParams>> params;
+    std::vector<std::unique_ptr<CModel>> models;
+};
+}
+bool WideEffectPending(int id){return id>=0&&id<25&&effectDatPending[id];}
+void WideClearEffectPending(int id){if(id>=0&&id<25)effectDatPending[id]=false;}
+void WideReleaseEffectBinding(ParticleParams* p){effectBindings.erase(p);}
+bool WideLoadEffects(int id,void** buffer,size_t size){
+    using namespace jet2::xbox360::disc;
+    static_assert(sizeof(ParticleParams)==0x66C);
+    if(!buffer||!*buffer||id<0||id>=25)return false;
+    if(g_effectFileStates[id].loaded||effectDatPending[id]){VirtualFree(*buffer,0,MEM_RELEASE);*buffer=NULL;return true;}
+    std::vector<int> ids;if(!effect_record_ids(id,ids))return false;
+    EffectDatPlan plan;if(!effect_dat_plan(*buffer,size,id<=5,ids.size(),plan))return false;
+    TextureRefs refs;DWORD stage[2]{};
+    for(size_t i=0;i<plan.stageTextures.size();++i){
+        auto t=plan.stageTextures[i];if(!t.data||!refs.acquire(t.data,t.size,stage[i]))return false;
+    }
+    std::vector<StagedEffects> staged(ids.size());
+    for(size_t i=0;i<ids.size();++i){
+        auto index=ids[i];if(g_effectSharedRecords[index].records)continue;
+        auto& dst=staged[i];auto& r=plan.records[i];dst.params.resize(r.params.size());dst.models.resize(r.params.size());
+        for(size_t j=0;j<r.params.size();++j){
+            dst.params[j].reset(new ParticleParams);auto p=dst.params[j].get();
+            if(!p||!effect_params_native(r.params[j],p))return false;
+            if(p->textureIndex<r.textures.size()){
+                auto t=r.textures[p->textureIndex];if(!t.data||!refs.acquire(t.data,t.size,p->textureKey))return false;
+            }
+            if(p->meshIndex<r.models.size()){
+                auto m=r.models[p->meshIndex];if(!m.data)return false;
+                ModelNodes nodes(m.data,m.size);if(!nodes.nodes)return false;
+                dst.models[j].reset(new CModel);p->mesh=dst.models[j].get();if(!p->mesh)return false;
+                auto model=p->mesh;model->stage1Transform.x=model->stage1Transform.y=0.25f;
+                model->stage1Transform.z=model->stage1Transform.w=0.0f;model->flags|=2;
+                if(p->stage1Textured){
+                    if(p->secondBuffer==1)model->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    else model->Create(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    model->stage1Key=TextureKeyForKind(0);
+                    if(model->wholeMesh){model->drawMode=4;model->shaderIndex=1;}else model->drawMode=1;
+                }else{
+                    model->Create(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    if(model->wholeMesh){model->drawMode=3;model->shaderIndex=1;}else model->drawMode=0;
+                }
+            }
+        }
+    }
+    // Pubblicazione atomica: nessun riferimento condiviso toccato prima del preflight.
+    if(id<=5)memcpy(g_effectFileStates[id].textures,stage,sizeof(stage));
+    for(size_t i=0;i<ids.size();++i){
+        auto index=ids[i];auto& dst=staged[i];auto& shared=g_effectSharedRecords[index];
+        if(!shared.records){
+            ParticleParams* head=nullptr;
+            for(size_t j=dst.params.size();j>0;--j){
+                auto p=dst.params[j-1].release();p->mesh=dst.models[j-1].release();p->next=head;head=p;
+            }
+            shared.records=head;
+            for(unsigned j=0;j<133;++j){
+                if(g_effectKinds[j].recordIndex==index){
+                    g_effectKinds[j].settings=head;
+                    if(head->stage1Textured==1)for(auto p=head;p;p=p->next)if(p->mesh){
+                        p->mesh->stage1Key=TextureKeyForKind(g_effectKinds[j].kind);
+                        p->mesh->stage1Transform.x=p->mesh->stage1Transform.y=g_effectKinds[j].scale;
+                        p->mesh->stage1Transform.z=p->mesh->stage1Transform.w=0.0f;
+                    }
+                }
+                if(g_effectKinds[j].secondRecordIndex==index)g_effectKinds[j].endSettings=head;
+            }
+        }
+        ++shared.references;
+    }
+    refs.committed=true;effectDatPending[id]=true;VirtualFree(*buffer,0,MEM_RELEASE);*buffer=NULL;return true;
+}
+bool WideRetainEffectBin(int id,void** buffer,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!buffer||!*buffer||id<0||id>=25)return false;
+    if(g_effectFileStates[id].loaded){VirtualFree(*buffer,0,MEM_RELEASE);*buffer=NULL;return true;}
+    if(!effectDatPending[id])return false;
+    std::vector<int> ids;if(!effect_record_ids(id,ids))return false;
+    std::vector<EffectBinRecordPlan> plan;
+    if(!effect_bin_plan(*buffer,size,ids.size(),plan))return false;
+    std::map<ParticleParams*,EffectBinding> staged;
+    for(size_t i=0;i<ids.size();++i){
+        auto& r=plan[i];auto records=g_effectSharedRecords[ids[i]].records;if(!records)return false;
+        for(auto p=records;p;p=p->next)if(p->mesh){
+            // Le copie appartengono al ParticleParams condiviso, non al BIN
+            // del singolo file che può essere liberato mentre altri lo usano.
+            auto& bind=staged[p];
+            if(p->meshIndex<r.keys.size()){
+                auto k=r.keys[p->meshIndex];bind.hasKeys=true;
+                if(k.data){bind.keys.reset(copy_player_part_keys(k.data,k.size));if(!bind.keys)return false;}
+            }
+            if(p->meshIndex<r.motions.size()){
+                auto m=r.motions[p->meshIndex];bind.hasMotion=true;
+                if(m.data){bind.motion.reset(WideLoadMotionCopy(m.data,m.size));if(!bind.motion)return false;}
+            }
+        }
+    }
+    for(auto& it:staged){
+        auto p=it.first;auto& prior=effectBindings[p];auto& fresh=it.second;
+        if(fresh.hasKeys){prior.keys=std::move(fresh.keys);p->mesh->partTextures=prior.keys.get();}
+        if(fresh.hasMotion){prior.motion=std::move(fresh.motion);p->meshFrames=prior.motion.get();}
+    }
+    g_effectFileStates[id].file=*buffer;*buffer=NULL;g_effectFileStates[id].loaded=TRUE;effectDatPending[id]=false;return true;
 }
 #endif

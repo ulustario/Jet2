@@ -275,3 +275,13 @@ extern "C" DWORD XGetAVPack();
 extern "C" DWORD XGetAudioFlags();
 extern "C" int wvsprintfA(char*,const char*,va_list);
 extern "C" char* _gcvt(double,int,char*);
+
+// ANSI FindFirstFile: identico contratto al provider host/posix/windows.h.
+struct FILETIME { DWORD dwLowDateTime,dwHighDateTime; };
+struct WIN32_FIND_DATAA { DWORD dwFileAttributes; FILETIME ftCreationTime,ftLastAccessTime,ftLastWriteTime;
+    DWORD nFileSizeHigh,nFileSizeLow,dwReserved0,dwReserved1; CHAR cFileName[MAX_PATH]; CHAR cAlternateFileName[14]; };
+using WIN32_FIND_DATA=WIN32_FIND_DATAA;
+static_assert(sizeof(FILETIME)==8 && sizeof(WIN32_FIND_DATAA)==320 && offsetof(WIN32_FIND_DATAA,cFileName)==44,"ABI FindFirstFileA");
+extern "C" HANDLE FindFirstFileA(const char*,WIN32_FIND_DATAA*);
+extern "C" BOOL FindClose(HANDLE);
+#define FindFirstFile FindFirstFileA

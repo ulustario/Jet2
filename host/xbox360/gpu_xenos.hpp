@@ -4,6 +4,13 @@
 namespace gpu {
 Device* CreateXenosOffscreen(bool cpu_indices);
 Device* CreateXenosDisplay(bool cpu_indices=false);
+// Cattura offscreen esplicita: richiede pack DISPLAY/present, ma non apre
+// WSI. EndFrame compone realmente; Present conclude il frame catturato.
+// Una sola texture conservata, nessun archivio/PPM automatico. Il caller
+// legge il seriale selezionato prima del prossimo EndFrame/Resize.
+Device* CreateXenosOffscreenCapture(bool cpu_indices,UINT width,UINT height);
+std::uint64_t XenosCaptureFrame(Device*);
+bool XenosReadCapturedFrame(Device*,std::uint64_t serial,std::vector<uint8_t>& pixels,UINT& width,UINT& height);
 bool XenosScaledCopy(Device*,Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh);
 // Solo per test del compositore con un Device offscreen Xenos.
 bool XenosComposeOffscreenProbe(Device*,Texture* front,Texture* back,UINT width,UINT height);

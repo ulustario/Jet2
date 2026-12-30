@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 17:36 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 17:38 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -71,8 +71,12 @@ Ultima campagna [52792038301](https://github.com/ulustario/Jet2/actions/runs/527
 
 - [Diagnostica campagna 23](https://github.com/ulustario/Jet2/actions/runs/52792038301/artifacts/18258961673): `host/snow.cpp:487` INT_MIN non dichiarato, `host/device.cpp:1834` s_ticked non dichiarato, `host/device.cpp:4870` overload decode_indices incompatibile con `WORD*`. Tutti i fallimenti delle prove full/boot/audioinit/ADX/preinit discendono dagli stessi due TU host renderer. Correzioni assegnate, nessun errore di linker effettivo ancora disponibile.
 
+## Campagna 24 — 30 dicembre, 17:38 CET (in corso)
+- [Commit integrato 18c0e932](https://github.com/ulustario/Jet2/commit/18c0e9325336ccad81b25d02a65123d205767562). [Renderer host](https://github.com/ulustario/Jet2/commit/912e7b8f1fb496aec18a9a612909533e106aa842): stato `s_ticked` limitato al desktop, preservata logica di scheduling; aggiunto argomento `expand` mancante alla chiamata effettiva di decode_indices. [Staging integrato](https://github.com/ulustario/Jet2/commit/2c48b1f7439076413779ca114e5f60ac85cf0e07): snow.cpp include `<climits>`, gate legacy input reali CGamepad/CDirectInput e fixture XAM scripted per il confine hardware, sequence con progress/font/SYS8 sintetici, attese native e correzione chapter di playdemo da `missionCode` numerico. Verifica esatta staging 410/410, inventario, PyYAML e matrice 67 gate univoci, diff check PASS. Generatore/decoder sequence integrato host ASan/UBSan PASS (11769 byte sintetici). Le prove XEX e il link del gioco restano da verificare.
+- [Consolidamento futura campagna](https://github.com/ulustario/Jet2/commit/917b1d66896ee2015fb8767749ea8dbd218711e9): cleanup titleDat e inizializzazione ownership su parser malformati, regression host ASan/UBSan PASS. Separato per non ritardare il tentativo di link attuale, non ancora nel ramo di compilazione.
+
 ## Errori aperti e prossima campagna
-- Correggere i tre errori effettivi nei TU host renderer, integrare i gate regressione controller e bootstrap/sequence preparati e ritentare il gate hardware; analizzare soltanto errori effettivi rimanenti. Test host e guest distinti.
+- Verificare il renderer host corretto, i gate legacy input/sequence/wait e il tentativo di collegamento hardware; analizzare solo errori effettivi rimanenti. Test host e guest distinti.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area

@@ -9,7 +9,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 - [Proposte di opzioni future, solo studio](https://github.com/ulustario/Jet2/blob/xbox360-option-design/ports/xbox360/OPTIONAL_IMPROVEMENTS.md).
 
 ## Stato attuale confermato
-Ultima revisione integrata avviata per la verifica: [09af2ca](https://github.com/ulustario/Jet2/commit/09af2cabbe260450ded7249f19bbe4d4294fef3a). Ultima revisione con risultati confermati [6d6308c](https://github.com/ulustario/Jet2/commit/6d6308c32a9d62063a7f14e8077a17dc4fe625ad). Ultima campagna [52770368316](https://github.com/ulustario/Jet2/actions/runs/52770368316). La campagna è rossa per compilazioni parziali fallite; numerosi XEX compilati indipendenti sono stati eseguiti con esito positivo. Non confondere il successo di una singola fixture con un gioco completo.
+Ultima revisione integrata in verifica: [09af2ca](https://github.com/ulustario/Jet2/commit/09af2cabbe260450ded7249f19bbe4d4294fef3a), [run 52774398038](https://github.com/ulustario/Jet2/actions/runs/52774398038) in corso. Tenta il primo link completo e compila fixture stencil, alias, display fisico e inizializzazione audio; produce diagnosi compatte specifiche. Ultima revisione con risultati confermati [6d6308c](https://github.com/ulustario/Jet2/commit/6d6308c32a9d62063a7f14e8077a17dc4fe625ad). Ultima campagna [52770368316](https://github.com/ulustario/Jet2/actions/runs/52770368316). La campagna è rossa per compilazioni parziali fallite; numerosi XEX compilati indipendenti sono stati eseguiti con esito positivo. Non confondere il successo di una singola fixture con un gioco completo.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|

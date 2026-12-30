@@ -1,6 +1,8 @@
 # Opzioni future del port Xbox 360 — analisi, non implementazione
 Data: 30 dicembre 2026. Decisione: completare e collaudare prima JSRF fedele all'Xbox originale. Tutte le migliorie sotto sono **opzionali**, disattivate in modalità Originale. Questa nota non modifica codice, asset, gameplay o pipeline di build.
 
+**Vincolo esplicito: massimo 1920×1080 (1080p) per render interno e output; nessun preset o render scale deve oltrepassarlo.**
+
 ## Preset e menu
 Riusare il menu già esistente in `src/JSRF/Menu/PauseSettings.cpp` (HostGraphicsHidden/Locked/Change/Text), OptionsPage/RoboyMenuFull, `host/video.h` e la logica di `host/window.cpp`, con provider di capacità specifico Xbox 360. Non adottare automaticamente i default PC recenti (logic=240, AF16, MSAA4, draw distance 10000).
 

@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 20:32 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 31 dicembre 2026, 00:50 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,9 +10,9 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-**Batch 36 in corso** · [codice 5b4ca3fc](https://github.com/ulustario/Jet2/commit/5b4ca3fc5b1b1ea7a3fecf6a104efa151090ba38) · [run 52824094041](https://github.com/ulustario/Jet2/actions/runs/52824094041). Nel batch 35 sono riusciti 31 job su 32. Lo spawn è arrivato al costruttore del collider, dove un offset relativo è stato letto come indirizzo. La correzione PPC32 è in prova insieme al controllo iniziale dei file nell’XEX principale.
+**Batch 37 in corso** · [codice 79f6eb7c](https://github.com/ulustario/Jet2/commit/79f6eb7c91c754d24ee8e499c7a27dae2e97f8b6) · [run 52865237621](https://github.com/ulustario/Jet2/actions/runs/52865237621). Nel [batch 36](https://github.com/ulustario/Jet2/actions/runs/52824094041) sono riusciti 34 job su 35. Il player si crea e raggiunge il pavimento. La rimozione ha provocato un crash in `ReleaseCurves`. Sono in prova l’allineamento dei punti e il rilascio delle tre curve.
 
-L’[ultimo candidato del batch 35](https://github.com/ulustario/Jet2/actions/runs/52821595772/artifacts/18271010388) precede la correzione. Non usarlo per validare il gameplay. Restano da provare il gioco completo con una copia locale e la console fisica.
+Una verifica separata esegue `RunFrame` e conta le presentazioni durante Init con il backend video del candidato. Restano da verificare la copia locale e la console fisica.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -22,8 +22,8 @@ L’[ultimo candidato del batch 35](https://github.com/ulustario/Jet2/actions/ru
 | Memoria / OS | Xenia: memoria, ownership, diagnostica, filesystem, lettura/scrittura, salvataggi, storage, ABI; servizi nativi e regressione pre-main PASS | vita dei file, pressione descriptor, I/O e handle verificati nei test di servizi nativi; integrazione completa residua |
 | CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
 | Grafica | [CStage su Xenia](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569), due catture offscreen 640×480 corrette. Catalogo Xenos verificato nella campagna 33. | Ulteriori stati di rendering, dati reali, uscita video e prestazioni sulla console |
-| Collisioni | [Pavimento CStage](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) verificato con due contatti e tre casi negativi. Vertici a passo 16 byte. | Primo aggiornamento della fisica del player e collaudo con livelli reali |
-| Attore sintetico | Risorse caricate, crash del batch 35 localizzato nel collider. Correzione in prova. | Confermare creazione, fisica, rimozione e rilascio sul target |
+| Collisioni | [Pavimento CStage](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) verificato con due contatti e tre casi negativi. Vertici a passo 16 byte. | Contatto del player confermato su dati sintetici. Restano i livelli reali |
+| Attore sintetico | Slot 4 creato, contatto confermato ai frame 30 e 59. Crash del batch 36 in ReleaseCurves. | Verificare le tre curve, la rimozione e il rilascio su Xenia |
 | Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | inizializzazione audio e controller legacy PASS in Xenia; integrazione del flusso reale e verifica con risorse originali residue |
 | Gioco completo | XEX completo candidato collegato, bootstrap/Init/missione sintetica provati; gioco completo non ancora verificato | avvio da copia locale, menu, ingresso in scena, gameplay e console reale |
 
@@ -199,9 +199,21 @@ Il [loader](https://github.com/ulustario/Jet2/blob/5b4ca3fc5b1b1ea7a3fecf6a104ef
 
 Il [controllo di avvio](https://github.com/ulustario/Jet2/blob/5b4ca3fc5b1b1ea7a3fecf6a104efa151090ba38/ports/xbox360/game_build/include/native_boot_media.hpp) precede la creazione del dispositivo. L’XEX principale richiede diagnosi ed esito 24 senza dati e 25 con un font corto. Nel test di sequenza i quattro file sintetici devono superare il controllo e il motore deve completare Init. Nessuna ISO o risorsa commerciale pubblicata.
 
+### Esito del batch 36 — 31 dicembre 2026
+
+[34/35 job riusciti](https://github.com/ulustario/Jet2/actions/runs/52824094041). Sullo stesso [candidato](https://github.com/ulustario/Jet2/actions/runs/52824094041/artifacts/18270917322) i casi [Media assente](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188606) e [font troncato](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188646) si chiudono con i codici previsti, rispettivamente 24 e 25. La [sequenza con risorse sintetiche valide](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188772) supera il controllo e completa Init fino alla soglia di StartBuildCache.
+
+Il [loader PPC32](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188708) supera il test. Nella [prova dell’attore](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188663), CMD73 crea il player. Al primo frame lo stato è 26, al 30° e 59° lo stato è 1 con contatto al suolo e flag 0x41. Animazione 216 nei tre campioni. Durante CMD77 il [dump](https://github.com/ulustario/Jet2/actions/runs/52824094041/artifacts/18271012529) indica PC `0x823F287C` in `CPlayer::ReleaseCurves` e LR `0x8229185C` nel distruttore. Nella [mappa](https://github.com/ulustario/Jet2/actions/runs/52824094041/artifacts/18271602792) i punti blend, unusedBlend e jump iniziano a `0x8274F0FC`, `0x8274F1AC` e `0x8274F25C`. Tutti e tre hanno resto 12 su 16. `InitKeys` richiede un multiplo di 16.
+
+### Batch 37 — 31 dicembre 2026, 00:50 CET
+
+Lo [staging PPC32](https://github.com/ulustario/Jet2/blob/79f6eb7c91c754d24ee8e499c7a27dae2e97f8b6/ports/xbox360/game_build/native32_core.py) allinea le sole definizioni e rende sicura la distruzione parziale. Il [controllo dello spawn](https://github.com/ulustario/Jet2/blob/79f6eb7c91c754d24ee8e499c7a27dae2e97f8b6/ports/xbox360/game_build/player_spawn_oracle.hpp) richiede tre curve valide, i conteggi 13/11/11 e il ritorno di contatore e puntatore dei pesi allo stato iniziale dopo CMD77. Verificati localmente i valori delle tabelle, la sintassi C++ e la matrice di compilazione.
+
+La [prova video](https://github.com/ulustario/Jet2/blob/79f6eb7c91c754d24ee8e499c7a27dae2e97f8b6/ports/xbox360/game_build/synthetic_sequence.cpp) riusa le risorse della sequenza sintetica, esegue RunFrame e misura separatamente tick logici e presentazioni. Il limite resta l’ingresso in StartBuildCache.
+
 ## Verifiche ancora aperte
 
-- Verificare su target lo spawn CMD73, il primo aggiornamento del player sul pavimento e la rimozione CMD77 prima del rilascio delle risorse. Conservare separate le prove di frame e collisioni già riuscite.
+- Confermare su Xenia il rilascio dopo CMD77 e il passaggio da RunFrame alla presentazione durante Init.
 - Provare avvio da copia locale autorizzata, titolo, missioni, input, audio, salvataggi e stabilità. Il display fisico e le prestazioni richiedono una Xbox 360.
 
 ## Dossier per area

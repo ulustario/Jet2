@@ -52,6 +52,8 @@ Artefatto da conservare: directory `$GAME_BUILD/synthetic-boot/` intera, con XEX
 
 **Batch 35, esito e batch 36.** [Crash durante la copia del collider](https://github.com/ulustario/Jet2/actions/runs/52821595772/job/163511142126) dopo il caricamento. Nel [batch 36](https://github.com/ulustario/Jet2/actions/runs/52824094041) si verifica l’indirizzo delle parti sia nel blocco condiviso sia in quello specifico prima di eseguire il tick. Si aggiungono due avvii negativi del candidato principale e il controllo positivo dei quattro file di avvio nella sequenza sintetica.
 
+**Batch 36 e 37.** [Spawn e contatto confermati](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188663) dopo la correzione degli offset del collider. Crash alla rimozione nelle curve cubiche. Il [batch 37](https://github.com/ulustario/Jet2/actions/runs/52865237621) verifica allineamento e rilascio, oltre a una nuova prova indipendente del ciclo video durante Init. Il superamento dei test di apertura dei file non certifica il contenuto di livelli o missioni.
+
 ## Progressione
 
 1. Font e costruttore reale fino a shader/RT/audio iniziali.

@@ -1,6 +1,6 @@
 # Rapporto avanzamento — build e integrazione JSRF Xbox 360
 
-Aggiornato 30 dicembre 2026. Profilo iniziale: **gioco originale**, 640×480 guest/60 Hz, WSI hardware 720p. Le eventuali migliorie sono escluse dal port iniziale (vincolo futuro: uscita massima 1920×1080). Nessun asset/ISO del gioco è incluso nei sorgenti, nei test o negli artefatti pubblici.
+Aggiornato 31 dicembre 2026. Profilo iniziale: **gioco originale**, 640×480 guest/60 Hz, WSI hardware 720p. Le eventuali migliorie sono escluse dal port iniziale (vincolo futuro: uscita massima 1920×1080). Nessun asset/ISO del gioco è incluso nei sorgenti, nei test o negli artefatti pubblici.
 
 ## Risultati verificati
 
@@ -33,9 +33,9 @@ I cinque marker del core host confermano FRNG/KeyNames, HUD e GraphSearch, regio
 
 ## Stato del collegamento e verifiche residue
 
-La [build del batch 35](https://github.com/ulustario/Jet2/actions/runs/52821595772/job/163508570219) compila e collega il main e gli archivi nativi. Il [batch 36](https://github.com/ulustario/Jet2/actions/runs/52824094041) incorpora il controllo dei dati di avvio nel candidato hardware e corregge il riferimento alle parti della sfera. Le due prove senza risorse valide usano esattamente il binario del candidato.
+Il [candidato del batch 36](https://github.com/ulustario/Jet2/actions/runs/52824094041/artifacts/18270917322) produce gli errori previsti per [file assente](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188606) e [font troncato](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188646). Il test separato di Init accetta le risorse sintetiche valide.
 
-1. Verificare che l’errore di apertura e il font troncato producano i codici previsti e che il percorso valido prosegua.
+1. Controllare nel [batch 37](https://github.com/ulustario/Jet2/actions/runs/52865237621) la rimozione del player e la presentazione con il backend del candidato.
 2. Avviare il candidato con una copia locale e verificare presentazione, menu, ingresso in missione, audio, input e salvataggi.
 3. Misurare fluidità, latenza e stabilità su Xbox 360 fisica.
 

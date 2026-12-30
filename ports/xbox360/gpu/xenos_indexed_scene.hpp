@@ -14,6 +14,10 @@ struct IndexedScene {
     VkPipelineLayout layout=VK_NULL_HANDLE;
     VkPipeline opaque=VK_NULL_HANDLE,transparent=VK_NULL_HANDLE;
     VkPipeline diagnostic_off=VK_NULL_HANDLE,diagnostic_always=VK_NULL_HANDLE;
+#ifdef JET2_XENOS_INDEX_DIAG
+    VkBuffer direct_indices[4]{};
+    VkDeviceMemory direct_memory[4]{};
+#endif
     void destroy(VkDevice d) {
         if(opaque)vkDestroyPipeline(d,opaque,nullptr);
         if(transparent)vkDestroyPipeline(d,transparent,nullptr);
@@ -26,6 +30,10 @@ struct IndexedScene {
         if(index_memory)vkFreeMemory(d,index_memory,nullptr);
         if(wide_indices)vkDestroyBuffer(d,wide_indices,nullptr);
         if(wide_index_memory)vkFreeMemory(d,wide_index_memory,nullptr);
+
+#ifdef JET2_XENOS_INDEX_DIAG
+        for(unsigned i=0;i<4;++i){if(direct_indices[i])vkDestroyBuffer(d,direct_indices[i],nullptr);if(direct_memory[i])vkFreeMemory(d,direct_memory[i],nullptr);}
+#endif
         if(depth_view)vkDestroyImageView(d,depth_view,nullptr);
         if(depth)vkDestroyImage(d,depth,nullptr);
         if(depth_memory)vkFreeMemory(d,depth_memory,nullptr);
@@ -119,6 +127,26 @@ inline VkResult create_scene(VkDevice d,VkPhysicalDevice physical,VkRenderPass p
     if(r!=VK_SUCCESS)return r;
     r=upload_buffer(d,memories,VK_BUFFER_USAGE_INDEX_BUFFER_BIT,scene_indices,sizeof(scene_indices),out.wide_indices,out.wide_index_memory);
     if(r!=VK_SUCCESS)return r;
+#ifdef JET2_XENOS_INDEX_DIAG
+    constexpr std::uint16_t native16[]={1,3,2,3,0,2};
+    constexpr std::uint32_t native32[]={1,3,2,3,0,2};
+    // Diagnostica soltanto: LE deliberatamente, non cambiare il
+    // contratto Vulkan nativo dei buffer nel renderer definitivo.
+    constexpr std::uint8_t le16[]={1,0,3,0,2,0,3,0,0,0,2,0};
+    constexpr std::uint8_t le32[]={1,0,0,0,3,0,0,0,2,0,0,0,3,0,0,0,0,0,0,0,2,0,0,0};
+    const void* data[]={native16,native32,le16,le32};
+    constexpr std::size_t sizes[]={sizeof(native16),sizeof(native32),sizeof(le16),sizeof(le32)};
+    for(unsigned i=0;i<4;++i) {
+        r=upload_buffer(d,memories,VK_BUFFER_USAGE_INDEX_BUFFER_BIT,data[i],sizes[i],out.direct_indices[i],out.direct_memory[i]);
+        if(r!=VK_SUCCESS)return r;
+        void* mapped=nullptr;r=vkMapMemory(d,out.direct_memory[i],0,sizes[i],0,&mapped);
+        if(r!=VK_SUCCESS||!mapped)return VK_ERROR_MEMORY_MAP_FAILED;
+        if(std::memcmp(mapped,data[i],sizes[i])!=0){
+            vkUnmapMemory(d,out.direct_memory[i]);return VK_ERROR_INITIALIZATION_FAILED;
+        }
+        vkUnmapMemory(d,out.direct_memory[i]);
+    }
+#endif
     VkPipelineLayoutCreateInfo li{};li.sType=VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     r=vkCreatePipelineLayout(d,&li,nullptr,&out.layout);if(r!=VK_SUCCESS)return r;
     r=create_scene_pipeline(d,pass,extent,out.layout,false,out.opaque);if(r!=VK_SUCCESS)return r;
@@ -141,6 +169,22 @@ inline void diagnostic_geometry(VkCommandBuffer cmd,const IndexedScene& s,unsign
         vkCmdDrawIndexed(cmd,6,1,3,0,0);
     }
 }
+#ifdef JET2_XENOS_INDEX_DIAG
+inline void diagnostic_index_format(VkCommandBuffer cmd,const IndexedScene& s,unsigned mode) {
+    const VkDeviceSize offset=0;
+    vkCmdBindVertexBuffers(cmd,0,1,&s.vertices,&offset);
+    vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,s.diagnostic_off);
+    if(mode<4) {
+        vkCmdBindIndexBuffer(cmd,s.direct_indices[mode],0,mode%2?VK_INDEX_TYPE_UINT32:VK_INDEX_TYPE_UINT16);
+    } else {
+        // Stesso indirizzo effettivo del vecchio firstIndex=3,
+        // ma offset del binding diverso, firstIndex realmente zero.
+        vkCmdBindIndexBuffer(cmd,mode==4?s.indices:s.wide_indices,mode==4?6:12,
+            mode==4?VK_INDEX_TYPE_UINT16:VK_INDEX_TYPE_UINT32);
+    }
+    vkCmdDrawIndexed(cmd,6,1,0,0,0);
+}
+#endif
 inline void draw_indexed_scene(VkCommandBuffer cmd,const IndexedScene& s) {
     const VkDeviceSize offset=0;
     vkCmdBindVertexBuffers(cmd,0,1,&s.vertices,&offset);

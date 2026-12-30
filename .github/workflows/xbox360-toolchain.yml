@@ -1486,6 +1486,24 @@ jobs:
           path: ${{ runner.temp }}/jet2-build-diagnostics
           retention-days: 7
           if-no-files-found: warn
+      - name: Conserva mappe e simboli ELF di main/prove di avvio (anche con failure)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jet2-native-link-symbols
+          path: |
+            ${{ runner.temp }}/jet2-game-core/jet2_360_game.map
+            ${{ runner.temp }}/jet2-game-core/jet2_360_game.nm
+            ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_boot.map
+            ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_boot.nm
+            ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_sequence.map
+            ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_sequence.nm
+            ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_mission.map
+            ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_mission.nm
+            ${{ runner.temp }}/jet2-game-core/jet2_360_native_preinit_clock_test.map
+            ${{ runner.temp }}/jet2-game-core/jet2_360_native_preinit_clock_test.nm
+          retention-days: 7
+          if-no-files-found: warn
       - name: Conserva telemetria campionata (anche con build fallita)
         if: always()
         uses: actions/upload-artifact@v4

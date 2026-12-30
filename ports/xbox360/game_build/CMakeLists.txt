@@ -72,6 +72,15 @@ if(JET2_HAS_NATIVE_RENDERER)
     jet2_add_renderer_runtime(jet2_game_renderer PREPARED "${JET2_PREPARED}" REPO "${JET2_REPO}" EXISTING jet2_game_core jet2_game_bootstrap)
   endif()
 endif()
+# Simboli indirizzi del medesimo ELF convertito in XEX. Nessun re-link o debug
+# build distinto: permettono di risalire al chiamante da PC/LR di Xenia.
+function(jet2_add_bootstrap_symbols name)
+  target_link_options("${name}" PRIVATE "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/${name}.map")
+  add_custom_command(TARGET "${name}" POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" "-DNM=${CMAKE_NM}" "-DELF=$<TARGET_FILE:${name}>"
+      "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/${name}.nm"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/dump_native_symbols.cmake" VERBATIM)
+endfunction()
 option(JET2_LINK_BOOTSTRAP "Link del main originale con i backend reali" OFF)
 option(JET2_BUILD_SYNTHETIC_BOOT "Prova costruttore reale con font sintetico e backend offscreen" OFF)
 option(JET2_BUILD_LEGACY_INPUT_PROBE "Prova le classi input originali al confine XAM scriptato" OFF)
@@ -169,6 +178,7 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
   target_compile_definitions(jet2_360_game PRIVATE JET2_XBOX360_TARGET "__stdcall=" "__cdecl=" "__fastcall=")
   if(NOT JET2_CORE_HOST)
     xsdk_add_xex(jet2_360_game NAME "Jet2 360 game")
+    jet2_add_bootstrap_symbols(jet2_360_game)
   endif()
   endif()
   if(JET2_BUILD_SYNTHETIC_BOOT)
@@ -182,6 +192,7 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
     target_link_libraries(jet2_360_synthetic_boot PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services jet2_360_host_renderer_boot jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
     target_link_options(jet2_360_synthetic_boot PRIVATE -Wl,--gc-sections)
     xsdk_add_xex(jet2_360_synthetic_boot NAME "Jet2 synthetic boot constructor")
+    jet2_add_bootstrap_symbols(jet2_360_synthetic_boot)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     set(_boot_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-boot")
     add_custom_command(OUTPUT "${_boot_dir}/synthetic_boot_manifest.json"
@@ -202,6 +213,7 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
       target_link_libraries(jet2_360_synthetic_sequence PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services jet2_360_host_renderer_boot jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
       target_link_options(jet2_360_synthetic_sequence PRIVATE -Wl,--gc-sections)
       xsdk_add_xex(jet2_360_synthetic_sequence NAME "Jet2 native synthetic sequence")
+      jet2_add_bootstrap_symbols(jet2_360_synthetic_sequence)
       set(_sequence_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-sequence")
       add_custom_command(OUTPUT "${_sequence_dir}/synthetic_sequence_manifest.json"
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_sequence.py" --out "${_sequence_dir}"
@@ -221,6 +233,7 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
       target_link_libraries(jet2_360_synthetic_mission PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services jet2_360_host_renderer_boot jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
       target_link_options(jet2_360_synthetic_mission PRIVATE -Wl,--gc-sections)
       xsdk_add_xex(jet2_360_synthetic_mission NAME "Jet2 native synthetic mission setup")
+      jet2_add_bootstrap_symbols(jet2_360_synthetic_mission)
       set(_mission_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-mission")
       add_custom_command(OUTPUT "${_mission_dir}/synthetic_mission_manifest.json"
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_mission.py" --out "${_mission_dir}"

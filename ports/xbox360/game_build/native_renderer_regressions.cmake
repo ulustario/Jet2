@@ -40,5 +40,11 @@ function(jet2_add_native_preinit_clock_probe name)
   # Link degli stessi archivi del gioco (anche DISPLAY/GPU se usati).
   # Il gate chiama il branch pre-device: non apre WSI né simula vblank.
   target_link_libraries("${name}" PRIVATE -Wl,--start-group ${R_RUNTIME} -Wl,--end-group)
+  # Mappa e simboli del medesimo ELF che produce l'XEX, per PC/LR di un crash guest.
+  target_link_options("${name}" PRIVATE "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/${name}.map")
   xsdk_add_xex("${name}" NAME "Jet2 preinit QPC clock")
+  add_custom_command(TARGET "${name}" POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" "-DNM=${CMAKE_NM}" "-DELF=$<TARGET_FILE:${name}>"
+      "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/${name}.nm"
+      -P "${R_REPO}/ports/xbox360/game_build/dump_native_symbols.cmake" VERBATIM)
 endfunction()

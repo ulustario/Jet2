@@ -33,7 +33,7 @@ struct Object {
 	virtual ~Object() {}
 };
 
-struct Apc { PAPCFUNC routine; ULONG_PTR parameter; LPOVERLAPPED_COMPLETION_ROUTINE done; DWORD bytes; OVERLAPPED * overlapped; };
+struct Apc { PAPCFUNC routine; ULONG_PTR parameter; LPOVERLAPPED_COMPLETION_ROUTINE done; DWORD bytes; OVERLAPPED * overlapped; DWORD error = 0; };
 
 struct Thread : Object, sys::Stoppable {
 	Thread() : Object(THREAD) {}
@@ -442,7 +442,7 @@ void * ThreadMain(void * data) {
 
 void RunCalls(Thread * self, std::deque<Apc> & calls) {
 	for (Apc & call : calls) {
-		if (call.done) call.done(0, call.bytes, call.overlapped);
+		if (call.done) call.done(call.error, call.bytes, call.overlapped);
 		else call.routine(call.parameter);
 	}
 }
@@ -1023,6 +1023,9 @@ BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVE
 		overlapped->InternalHigh = (ULONG_PTR)total;
 		if (overlapped->hEvent) SetEvent(overlapped->hEvent);
 		if (!total && wanted) {
+#ifdef JET2_XBOX360_TARGET
+			overlapped->Internal = (ULONG_PTR)0xC0000011; // STATUS_END_OF_FILE
+#endif
 			SetLastError(ERROR_HANDLE_EOF);
 			return FALSE;
 		}
@@ -1081,6 +1084,12 @@ BOOL KernelWriteFile(HANDLE handle, const void * buffer, DWORD bytes, DWORD * do
 
 // Reads now and calls the routine at the thread's next alertable wait
 BOOL ReadFileEx(HANDLE handle, void * buffer, DWORD bytes, OVERLAPPED * overlapped, LPOVERLAPPED_COMPLETION_ROUTINE routine) {
+#ifdef JET2_XBOX360_TARGET
+	if (!overlapped || !routine) {
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+#endif
 	HANDLE event = overlapped->hEvent;   // the caller's own value, not an event
 	overlapped->hEvent = nullptr;
 	DWORD done = 0;
@@ -1089,11 +1098,27 @@ BOOL ReadFileEx(HANDLE handle, void * buffer, DWORD bytes, OVERLAPPED * overlapp
 	if (!ok && GetLastError() != ERROR_HANDLE_EOF) return FALSE;
 	Thread * self = Self();
 	Locked locked;
+	#ifdef JET2_XBOX360_TARGET
+	// ReadFileEx ha completato la syscall, ma consegna il risultato al
+	// prossimo wait alertable del thread chiamante. EOF non e successo.
+	self->calls.push_back({ nullptr, 0, routine, done, overlapped, ok ? 0u : ERROR_HANDLE_EOF });
+#else
 	self->calls.push_back({ nullptr, 0, routine, done, overlapped });
+#endif
 	return TRUE;
 }
 
 BOOL GetOverlappedResult(HANDLE, OVERLAPPED * overlapped, DWORD * bytes, BOOL) {
+#ifdef JET2_XBOX360_TARGET
+	if (bytes) *bytes = 0;
+	if (!overlapped || !bytes) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+	// Tutte le nostre operazioni overlapped sono sincrone alla syscall.
+	// Non fingere successo se il completamento indica EOF o stato sconosciuto.
+	if (overlapped->Internal != 0) {
+		SetLastError(overlapped->Internal == (ULONG_PTR)0xC0000011 ? ERROR_HANDLE_EOF : ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+#endif
 	if (bytes) *bytes = (DWORD)overlapped->InternalHigh;
 	return TRUE;
 }

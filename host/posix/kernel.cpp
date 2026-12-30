@@ -133,16 +133,29 @@ struct Timer : Object {
 };
 
 #ifdef JET2_XBOX360_TARGET
-std::atomic<unsigned> s_fileDescriptors{0}; // solo fd posseduti da File, non stdio raw
+std::atomic<unsigned> s_fileDescriptors{0}; // fd File + CopyFileW, non stdio/dirent raw
 std::atomic<unsigned> s_fileCloseErrors{0};
+// Solo osservazione: gli stream stdio/SDK esterni non passano tutti da qui.
+std::atomic<unsigned> s_filePeak{0}, s_fileExhausted{0};
+void NoteFileOpen() {
+    const unsigned active=++s_fileDescriptors;
+    unsigned peak=s_filePeak.load();
+    while(active>peak&&!s_filePeak.compare_exchange_weak(peak,active)) {}
+}
+void NoteFileOpenFailure(int error) { if(error==EMFILE)++s_fileExhausted; }
+bool CloseTrackedDescriptor(int fd) {
+    const bool ok=close(fd)==0;
+    if(!ok)++s_fileCloseErrors;
+    --s_fileDescriptors;
+    return ok;
+}
 #endif
 struct File : Object {
     File() : Object(FILE) {}
     ~File() override {
         if(fd>=0) {
 #ifdef JET2_XBOX360_TARGET
-            if(close(fd)!=0)++s_fileCloseErrors;
-            --s_fileDescriptors;
+            CloseTrackedDescriptor(fd);
 #else
             close(fd);
 #endif
@@ -553,6 +566,10 @@ extern "C" unsigned KernelPendingThreadJoins() {
     return (unsigned)s_ended.size()+s_joining;
 }
 extern "C" unsigned KernelActiveThreads() { Locked locked; return s_liveThreads; }
+extern "C" void KernelFilePressureStats(unsigned* peak,unsigned* exhausted) {
+    if(peak)*peak=s_filePeak.load();
+    if(exhausted)*exhausted=s_fileExhausted.load();
+}
 extern "C" void KernelFileHandleStats(unsigned* handles,unsigned* descriptors,unsigned* closeErrors) {
     Locked locked;
     unsigned count=0;
@@ -1013,14 +1030,24 @@ HANDLE CreateFileW(const wchar_t * name, DWORD access, DWORD, SECURITY_ATTRIBUTE
 		errno = EACCES;
 	}
 	if (fd < 0) {
+#ifdef JET2_XBOX360_TARGET
+        NoteFileOpenFailure(errno);
+#endif
 		SetLastError(ErrorOf(errno));
 		return INVALID_HANDLE_VALUE;
 	}
-	File * file = new File;
-	file->fd = fd;
 #ifdef JET2_XBOX360_TARGET
-    ++s_fileDescriptors;
+    NoteFileOpen();
+    File * file = new(std::nothrow) File;
+    if(!file) {
+        CloseTrackedDescriptor(fd);
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return INVALID_HANDLE_VALUE;
+    }
+#else
+	File * file = new File;
 #endif
+	file->fd = fd;
 	Locked locked;
 	return NewHandle(file);
 }
@@ -1420,6 +1447,37 @@ BOOL DeleteFileW(const wchar_t * name) {
 }
 
 BOOL CopyFileW(const wchar_t * from, const wchar_t * to, BOOL failIfExists) {
+#ifdef JET2_XBOX360_TARGET
+    // Due fd privati e sincroni, nessun altro thread ne possiede il numero.
+    // Conservare errno prima di chiudere; non riprovare close (fd potrebbe essere riusato).
+    struct ScopedFd {
+        int fd=-1;
+        explicit ScopedFd(int value):fd(value) { if(fd>=0)NoteFileOpen();else NoteFileOpenFailure(errno); }
+        ScopedFd(const ScopedFd&)=delete;
+        bool Finish(){if(fd<0)return true;const int n=fd;fd=-1;return CloseTrackedDescriptor(n);}
+        ~ScopedFd(){Finish();}
+    };
+    ScopedFd in(open(Native(from).c_str(),O_RDONLY|O_BINARY|O_CLOEXEC));
+    if(in.fd<0){SetLastError(ErrorOf(errno));return FALSE;}
+    ScopedFd out(open(Native(to).c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_BINARY|O_CLOEXEC|(failIfExists?O_EXCL:0),0644));
+    if(out.fd<0){SetLastError(ErrorOf(errno));return FALSE;}
+    char buffer[65536];
+    for(;;){
+        ssize_t got=read(in.fd,buffer,sizeof buffer);
+        if(got<0){if(errno==EINTR)continue;SetLastError(ErrorOf(errno));return FALSE;}
+        if(!got)break;
+        for(ssize_t sent=0;sent<got;){
+            const ssize_t n=write(out.fd,buffer+sent,got-sent);
+            if(n<0&&errno==EINTR)continue;
+            if(n<=0){SetLastError(n<0?ErrorOf(errno):ERROR_INVALID_PARAMETER);return FALSE;}
+            sent+=n;
+        }
+    }
+    const bool closedOut=out.Finish();
+    const bool closedIn=in.Finish();
+    if(!closedOut||!closedIn){SetLastError(ERROR_INVALID_HANDLE);return FALSE;}
+    return TRUE;
+#else
 	int in = open(Native(from).c_str(), O_RDONLY | O_BINARY | O_CLOEXEC);
 	if (in < 0) {
 		SetLastError(ErrorOf(errno));
@@ -1447,6 +1505,7 @@ BOOL CopyFileW(const wchar_t * from, const wchar_t * to, BOOL failIfExists) {
 	close(in);
 	close(out);
 	return ok;
+#endif
 }
 
 HANDLE FindFirstFileW(const wchar_t * pattern, WIN32_FIND_DATAW * data) {
@@ -1479,7 +1538,12 @@ HANDLE FindFirstFileW(const wchar_t * pattern, WIN32_FIND_DATAW * data) {
 	folder = Native(wideFolder.c_str());
 	DIR * dir = opendir(folder.c_str());
 	if (!dir) {
+#ifdef JET2_XBOX360_TARGET
+        NoteFileOpenFailure(errno);
+        SetLastError(errno==EMFILE?ERROR_TOO_MANY_OPEN_FILES:ERROR_PATH_NOT_FOUND);
+#else
 		SetLastError(ERROR_PATH_NOT_FOUND);
+#endif
 		return INVALID_HANDLE_VALUE;
 	}
 	Listing * listing = new Listing;

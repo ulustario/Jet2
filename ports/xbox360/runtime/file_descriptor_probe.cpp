@@ -7,6 +7,7 @@
 #include <cstring>
 
 extern "C" void KernelFileHandleStats(unsigned*,unsigned*,unsigned*);
+extern "C" void KernelFilePressureStats(unsigned*,unsigned*);
 namespace {
 struct Stats {unsigned handles=0,descriptors=0,errors=0;};
 Stats stats(){Stats s;KernelFileHandleStats(&s.handles,&s.descriptors,&s.errors);return s;}
@@ -34,6 +35,8 @@ int run_file_descriptor_probe(){
     const wchar_t* name=L"game:/jet2_descriptor_probe.bin";
 #endif
     const Stats base=stats();
+    unsigned initialPeak=0,initialExhausted=0;
+    KernelFilePressureStats(&initialPeak,&initialExhausted);
     HANDLE h=CreateFileW(name,GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,CREATE_NEW,0,nullptr);
     if(h==INVALID_HANDLE_VALUE)return fail("fixture create");
     unsigned char data[128];for(unsigned i=0;i<128;i++)data[i]=static_cast<unsigned char>(i);
@@ -62,6 +65,12 @@ int run_file_descriptor_probe(){
         for(unsigned i=0;i<count;i++)if(!CloseHandle(opened[i]))return fail("close pool");
         if(!same(stats(),base))return fail("repeated pool baseline");
     }
+    unsigned peak=0,exhausted=0;
+    KernelFilePressureStats(&peak,&exhausted);
+    if(peak<base.descriptors+cap)return fail("peak descriptor accounting");
+#ifndef JET2_NATIVE_SERVICES_HOST_AUDIT
+    if(exhausted-initialExhausted!=12)return fail("EMFILE accounting");
+#endif
     // Due duplicati dello stesso File: ogni byte del cursore deve essere
     // consumato una volta anche quando due thread leggono in parallelo.
     h=CreateFileW(name,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
@@ -87,6 +96,7 @@ int run_file_descriptor_probe(){
 #else
     std::printf("XENON_FILE_DESCRIPTORS PASS: xsdk available file slots %u, 12 cycles exhaustion/recovery, exact shared cursor and baseline\n",cap);
 #endif
+    std::printf("XENON_FILE_PRESSURE PASS: tracked peak %u, exhaustion events %u (stdio/dirent not counted as slots)\n",peak,exhausted-initialExhausted);
     return 0;
 }
 #ifndef JET2_INTEGRATED_PROBE

@@ -223,6 +223,15 @@ struct Buffer {
 CRITICAL_SECTION s_lock;
 std::vector<Buffer *> s_buffers;
 bool s_started;
+#ifdef JET2_XBOX360_TARGET
+// La vita del mixer e' quella del titolo, non quella dei singoli ADX.
+static HANDLE s_mixerThread=nullptr;
+static unsigned s_audioStop=0;
+static bool s_audioFinalized=false, s_audioLockInitialized=false;
+static bool AudioStopRequested() {
+    return __atomic_load_n(&s_audioStop,__ATOMIC_ACQUIRE)!=0;
+}
+#endif
 
 // Threads waiting for s_lock. The mixer lets them in before each frame, as critical sections aren't fair and the
 // game's thread takes the lock for every sound call.
@@ -1376,14 +1385,25 @@ FILE * s_capture;
 DWORD s_captured;
 int s_captureChannels;
 
-void CaptureHeader() {
+bool CaptureHeader() {
     uint8_t header[soundbytes::wav_header_bytes];
-    if (!soundbytes::wav_header(header,sizeof header,s_captured,s_captureChannels?s_captureChannels:2)) return;
-    fseek(s_capture,0,SEEK_SET);
-    fwrite(header,sizeof header,1,s_capture);
-    fseek(s_capture,0,SEEK_END);
-    fflush(s_capture);
+    if (!soundbytes::wav_header(header,sizeof header,s_captured,s_captureChannels?s_captureChannels:2)) return false;
+    bool ok=fseek(s_capture,0,SEEK_SET)==0;
+    ok=(fwrite(header,sizeof header,1,s_capture)==1)&&ok;
+    ok=(fseek(s_capture,0,SEEK_END)==0)&&ok;
+    return fflush(s_capture)==0 && ok;
 }
+#ifdef JET2_XBOX360_TARGET
+static bool FinishCapture() {
+    // Solo il mixer ha accesso al file durante playback. Il caller puo'
+    // chiuderlo soltanto se la creazione del mixer non e' mai riuscita.
+    if(!s_capture)return true;
+    const bool header=CaptureHeader();
+    const bool closed=fclose(s_capture)==0;
+    s_capture=nullptr;
+    return header && closed;
+}
+#endif
 
 // Mixes a block: BLOCK samples per channel
 void Mix(float * out) {
@@ -1468,10 +1488,19 @@ void AskDevice() {
 
 // Asks once a second on its own thread, so the mixer never waits for the answer
 unsigned __stdcall DeviceThread(void *) {
+#ifdef JET2_XBOX360_TARGET
+    while(!AudioStopRequested()) {
+        Sleep(1000);
+        if(AudioStopRequested())break;
+        AskDevice();
+    }
+    return 0;
+#else
 	for (;;) {
 		Sleep(1000);
 		AskDevice();
 	}
+#endif
 }
 
 spatial::Output WantedOutput() {
@@ -1527,12 +1556,15 @@ unsigned __stdcall MixerThread(void *) {
 		HostLog("sound: no device (%s)", SDL_GetError());
 		muted = true;
 	}
+#ifdef JET2_XBOX360_TARGET
+    const bool initialized=!muted;
+    HANDLE query=nullptr;
+#endif
 	if (!muted) {
 		AskDevice();
 #ifdef JET2_XBOX360_TARGET
-        HANDLE query=(HANDLE)_beginthreadex(nullptr,0,DeviceThread,nullptr,0,nullptr);
-        if(query) CloseHandle(query);
-        else HostLog("sound: speaker query thread did not start");
+        query=(HANDLE)_beginthreadex(nullptr,0,DeviceThread,nullptr,0,nullptr);
+        if(!query) HostLog("sound: speaker query thread did not start");
 #else
 		CloseHandle((HANDLE)_beginthreadex(nullptr, 0, DeviceThread, nullptr, 0, nullptr));
 #endif
@@ -1548,7 +1580,11 @@ unsigned __stdcall MixerThread(void *) {
 	int depth = FIRST_DEPTH, starved = 0;
 	bool filled = false;   // a device just opened is empty but hasn't run dry
 	LARGE_INTEGER reported = last;
+#ifdef JET2_XBOX360_TARGET
+    while(!AudioStopRequested()) {
+#else
 	for (;;) {
+#endif
 		// check for another output once a second, or at once when the setting changes
 		LARGE_INTEGER now;
 		QueryPerformanceCounter(&now);
@@ -1639,13 +1675,40 @@ unsigned __stdcall MixerThread(void *) {
 #endif
 		Sleep(1);
 	}
+#ifdef JET2_XBOX360_TARGET
+    // Il query worker puo' chiamare SDL_GetAudioDeviceFormat: deve
+    // uscire prima di distruggere stream/device/subsystem.
+    unsigned result=0;
+    if(query) {
+        DWORD code=0;
+        if(WaitForSingleObject(query,3000)!=WAIT_OBJECT_0) {
+            // Non distruggere SDL mentre un altro thread la usa.
+            HostLog("sound: speaker query worker did not join");
+            return 1;
+        }
+        if(!GetExitCodeThread(query,&code) || code!=0)result=2;
+        if(!CloseHandle(query))result=3;
+    }
+    xbox360audio::close(stream);
+    if(initialized) SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    if(!FinishCapture())result=4;
+    return result;
+#endif
 }
 
 bool Start() {
+#ifdef JET2_XBOX360_TARGET
+    if(s_audioFinalized)return false;
+    if(s_started)return s_mixerThread!=nullptr;
+#else
     static bool mixerStarted=false;
 	if (s_started) return mixerStarted;
+#endif
 	s_started = true;
 	InitializeCriticalSection(&s_lock);
+#ifdef JET2_XBOX360_TARGET
+    s_audioLockInitialized=true;
+#endif
 	BuildSinc();
 	// JSRF_SOUNDSTATS=1 logs levels and cost every two seconds. JSRF_SOUNDDUMP=file saves the output as a WAV.
 	s_statsOn = getenv("JSRF_SOUNDSTATS") && atoi(getenv("JSRF_SOUNDSTATS"));
@@ -1655,16 +1718,20 @@ bool Start() {
 	}
 #ifdef JET2_XBOX360_TARGET
     SDL_SetMainReady();
-    HANDLE thread=(HANDLE)_beginthreadex(nullptr,0x20000,MixerThread,nullptr,0,nullptr);
-    mixerStarted=thread!=nullptr;
-    if(thread) CloseHandle(thread); // il mixer e attivo per tutta la vita del gioco
-    else HostLog("sound: mixer thread did not start");
+    s_mixerThread=(HANDLE)_beginthreadex(nullptr,0x20000,MixerThread,nullptr,0,nullptr);
+    if(!s_mixerThread) {
+        HostLog("sound: mixer thread did not start");
+        if(!FinishCapture()) HostLog("sound: could not finalize WAV capture");
+        DeleteCriticalSection(&s_lock);
+        s_audioLockInitialized=false;
+    }
+    return s_mixerThread!=nullptr;
 #else
     HANDLE thread=(HANDLE)_beginthreadex(nullptr,0,MixerThread,nullptr,0,nullptr);
     SetThreadPriority(thread,THREAD_PRIORITY_TIME_CRITICAL);
     mixerStarted=true; // preserva il comportamento desktop
-#endif
     return mixerStarted;
+#endif
 }
 
 void Once(const char * what) {
@@ -1710,6 +1777,38 @@ extern "C" bool HostAudioSyntheticFrame(bool native,bool surround,float* measure
 #endif
 
 #ifdef JET2_XBOX360_TARGET
+// Chiamare soltanto a fine titolo, dopo aver rilasciato gli oggetti audio
+// del gioco e prima di distruggere i servizi thread/heap. Idempotente.
+extern "C" bool HostShutdownAudio() {
+    if(s_audioFinalized)return true;
+    __atomic_store_n(&s_audioStop,1,__ATOMIC_RELEASE);
+    if(s_mixerThread) {
+        if(WaitForSingleObject(s_mixerThread,5000)!=WAIT_OBJECT_0) {
+            HostLog("sound: mixer worker did not join");
+            return false;
+        }
+        DWORD code=0;
+        if(!GetExitCodeThread(s_mixerThread,&code) || code!=0) {
+            HostLog("sound: mixer shutdown failed (code %u)",(unsigned)code);
+            return false;
+        }
+        if(!CloseHandle(s_mixerThread))return false;
+        s_mixerThread=nullptr;
+    }
+    // Non liberare lock o memoria mentre restano Buffer con owner non
+    // rilasciato. L'errore impone una diagnostica, non una falsa chiusura.
+    if(!s_buffers.empty()) {
+        HostLog("sound: %u buffers still owned at shutdown",(unsigned)s_buffers.size());
+        return false;
+    }
+    if(s_audioLockInitialized) {
+        DeleteCriticalSection(&s_lock);
+        s_audioLockInitialized=false;
+    }
+    s_audioFinalized=true;
+    return true;
+}
+
 extern "C" void HostAudioStreamProbeEnable() {
     // Solo un uso per processo prima dell'avvio del mixer.
     __atomic_store_n(&s_streamProbeBlocks,0,__ATOMIC_RELAXED);

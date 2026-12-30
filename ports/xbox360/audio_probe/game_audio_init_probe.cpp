@@ -10,6 +10,7 @@ extern HRESULT __stdcall CreateSoundSystem(DWORD,IUnknown**,IUnknown*);
 extern HRESULT StartADX();
 extern int ShutdownAdx();
 extern "C" int HostAdxReady();
+extern "C" bool HostShutdownAudio();
 extern "C" volatile int adxm_vsync_cnt,adxm_mwidle_cnt;
 struct ADX_TALK;
 extern "C" ADX_TALK *ADXT_Create(int,void*,int);
@@ -86,6 +87,10 @@ int main() {
         g_soundSystem=nullptr;
         xsdk_log_write("JET2_AUDIO_GAME_INIT_CYCLE cycle=%d rc=%d",cycle,rc);
     }
+    const bool joined=HostShutdownAudio();
+    const bool again=joined && HostShutdownAudio();
+    if(!rc && (!joined || !again))rc=14;
+    xsdk_log_write("JET2_AUDIO_GAME_INIT_MIXER_JOIN joined=%d again=%d",int(joined),int(again));
     xsdk_log_write("JET2_AUDIO_GAME_INIT_%s rc=%d",rc?"FAIL":"PASS",rc);
     return rc;
 }

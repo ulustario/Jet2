@@ -25,7 +25,7 @@ jobs:
           git clone https://github.com/xenosworks/xsdk.git "$RUNNER_TEMP/xsdk"
           git -C "$RUNNER_TEMP/xsdk" checkout --detach 6fc921789543ca47eb869419dfef9fac35912999
           cd "$RUNNER_TEMP/xsdk"
-          PREFIX="$RUNNER_TEMP/xsdk-gcc" WORK="$RUNNER_TEMP/xsdk-gcc-work" JOBS=4 tools/toolchain/build.sh
+          PREFIX="$RUNNER_TEMP/xsdk-gcc" WORK="$RUNNER_TEMP/xsdk-gcc-work" JOBS=4 bash tools/toolchain/build.sh || { for log in "$RUNNER_TEMP/xsdk-gcc-work/logs/"*.log; do echo "--- $log ---"; tail -n 40 "$log"; done; exit 1; }
           "$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-g++" --version
           make -j4 TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc/bin/powerpc-xsdk-elf-" build/libxsdk.a
       - name: Compila il programma di prova

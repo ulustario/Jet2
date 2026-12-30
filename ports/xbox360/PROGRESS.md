@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 16:15 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 16:44 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,8 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-Nuova campagna [52778495201](https://github.com/ulustario/Jet2/actions/runs/52778495201) in corso dal commit [e8b35461](https://github.com/ulustario/Jet2/commit/e8b35461159595f632963a376e5b5e8cabffa2b4): fix loader/audio/display, guardie lifecycle e texture, boot del costruttore reale, stress CPU/dati/scene sintetiche da 160/384/672 draw, ADX file, codec S3, clock. La compilazione finale non è ancora confermata.
-Ultima revisione integrata in verifica: [09af2ca](https://github.com/ulustario/Jet2/commit/09af2cabbe260450ded7249f19bbe4d4294fef3a), [run 52774398038](https://github.com/ulustario/Jet2/actions/runs/52774398038): build core e inventario renderer riusciti, test Xenia core riuscito, configurazione main hardware riuscita; compilazione del candidato completo ancora fallita sui blocchi descritti sotto. Ultima revisione con risultati confermati [6d6308c](https://github.com/ulustario/Jet2/commit/6d6308c32a9d62063a7f14e8077a17dc4fe625ad). Ultima campagna [52770368316](https://github.com/ulustario/Jet2/actions/runs/52770368316). La campagna è rossa per compilazioni parziali fallite; numerosi XEX compilati indipendenti sono stati eseguiti con esito positivo. Non confondere il successo di una singola fixture con un gioco completo.
+Ultima campagna [52780564019](https://github.com/ulustario/Jet2/actions/runs/52780564019), [commit 2bb862fb](https://github.com/ulustario/Jet2/commit/2bb862fbe4b38306cad0ead473452b006749f4a9): audit shader e preparazione sorgenti riusciti, 24 job Xenia indipendenti riusciti; il job builder è rosso per tre errori C++ puntuali nei loader e nell'audio. **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a compilazione riuscita. Il ramo principale resta invariato.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -38,13 +37,16 @@ Ultima revisione integrata in verifica: [09af2ca](https://github.com/ulustario/J
 - [Device Draw/riuso](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18250418734): 4096 pixel zero errori; pipeline e sampler ciascuno 1 hit/1 miss, un'allocazione UBO da 256 byte; [stencil](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18251646580): 4096 pixel zero errori, depthFail e maschere verificati. Entrambi exit0.
 - Nuovi test sintetici: stress dati su oltre un milione di vertici/indici, stress CPU 279648 visite oggetti e 2048 operazioni heap, font deterministico, ADX numerico file/codec/mixer. I rispettivi test host sono documentati; il nuovo collaudo PowerPC/Xenia resta da fare.
 
+### Campagna 18 (e8b35461)
+- [Run 52778495201](https://github.com/ulustario/Jet2/actions/runs/52778495201): staging fallito prima del core a causa di un overlay audio; corretto nella campagna 19. Test indipendenti confermati: [scene correctness](https://github.com/ulustario/Jet2/actions/runs/52778495201/artifacts/18252916725) 230418 pixel, errori0; [scena busy](https://github.com/ulustario/Jet2/actions/runs/52778495201/artifacts/18252662380) 672 draw, 164544 triangoli, hash deterministico; [stress CPU](https://github.com/ulustario/Jet2/actions/runs/52778495201/artifacts/18251982780) 144 frame, 279648 visite oggetti, 2048 operazioni heap concorrenti, 24 MiB VM; [fixture asset](https://github.com/ulustario/Jet2/actions/runs/52778495201/artifacts/18253231447) oltre un milione di vertici e 71 MB simultanei, 8 marker PASS; [mixer reale](https://github.com/ulustario/Jet2/actions/runs/52778495201/artifacts/18253840023) quattro percorsi stereo/5.1 LE/native. [Hardware display](https://github.com/ulustario/Jet2/actions/runs/52778495201/artifacts/18253071214): XEX nativo ed espanso compilati, non eseguiti su console reale.
+
+### Campagna 19 (2bb862fb)
+- [Run 52780564019](https://github.com/ulustario/Jet2/actions/runs/52780564019) e [log diagnostici](https://github.com/ulustario/Jet2/actions/runs/52780564019/artifacts/18253317131). Staging e core confermati; test guest effettivi: 64 bit compare, MMath/MMATRIX/CollisionPlane, parser dichiarazioni vertici, vertex bridge, MeshLists con layout desktop originale, XGraphics texel. 24 job Xenia indipendenti verdi. [Cache geometrica](https://github.com/ulustario/Jet2/actions/runs/52780564019/artifacts/18252808951) 16384 pixel, 2 hit, 3 miss, 197064 byte, zero errori, exit0; scena busy 672 draw /164544 triangoli e hash stabile. I tempi WARP non rappresentano il frame rate dell'Xbox 360.
+- Errori compilazione puntuali: `PlayerFileLoaders.cpp:834,854` indice i fuori scope; `FileManager.cpp:227` FILE_BEGIN non dichiarato; `CStageSoundQueue.cpp:63` narrowing di -1 a UINT. Sono in correzione nei rami isolati. Nessun XEX completo verificato.
+
 ## Errori aperti e prossima campagna
-Nella run 52770368316, quattro step non concluse: Frame mixer, loader nativi, inventario renderer e archivio audio/input. Il [job builder](https://github.com/ulustario/Jet2/actions/runs/52770368316/job/163333829745) è fallito; il log completo non è risultato scaricabile in questa sessione. La prossima campagna produrrà log compatti separati per gli errori, riutilizzerà la toolchain e gli archivi già costruiti nello stesso job e tenterà il link hardware completo. Non si dichiara risolto un errore senza nuova prova. 
-- Integrare i nuovi moduli e chiudere gli archivi su PowerPC.
-- Collaudare nuove fixture endian, ownership/I/O asincrono, alias nativi, codec/frame audio, clock e hardware display; test Xenia senza grafica per logica, offscreen con confronto pixel per grafica.
-- Collegare l'eseguibile completo e produrre artefatti riproducibili; predisporre smoke hardware e poi prova della copia originale su console reale.
-- Verificare schermata titolo, navigazione, salvataggio, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli.
-- Rilasciare solo dopo il collaudo; mantenere sorgenti, log essenziali, binari stabili e cache selettiva (niente accumulo di temporanei).
+- Completare correzioni dei tre errori, verificare staging, integrare marker pressione file, replay originale e durata dei thread audio; rilanciare una singola build con diagnostiche compatte. Test host e guest distinti.
+- Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area
 - [Formati binari, endian e asset](progress/ENDIAN_ASSETS.md)

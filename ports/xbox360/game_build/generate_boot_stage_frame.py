@@ -3,7 +3,7 @@
 import argparse, hashlib, json, struct
 from pathlib import Path
 from generate_boot_stage_visibility import generate as generate_visible
-from generate_boot_mission import stage_modelset,identity
+from generate_boot_mission import stage_modelset
 MARKER=b"JET2_STAGE_FRAME_FIXTURE_V1\n"
 
 def framed_model(index):
@@ -18,7 +18,9 @@ def framed_model(index):
     struct.pack_into("<4sIII",data,0,b"MDLB",1,0,0)
     struct.pack_into("<I",data,16,node)
     struct.pack_into("<4f",data,16+0x10,(x0+x1)/2,0,0,1.1)
-    struct.pack_into("<16f",data,16+0x20,*identity())
+    # DrawMeshVisibleParts passa i primi tre float a TranslateCoord.
+    # I vertici sono già in posizione: la traslazione del nodo deve essere nulla.
+    struct.pack_into("<3f",data,16+0x20,0.,0.,0.)
     struct.pack_into("<8I",data,16+node,offv,4,0x112,32,offi,6,0,0)
     for i,(x,y,u,v) in enumerate(verts):
         struct.pack_into("<8f",data,16+offv+i*32,x,y,0,0,0,1,u,v)

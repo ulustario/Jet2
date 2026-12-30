@@ -58,7 +58,8 @@ inline bool collisions(View v,std::size_t base,Plan &plan) {
             auto at=std::size_t(models)+j*0x70;
             std::uint32_t verts=0,vc=0,tri=0,tc=0;
             if (!pair(v,at+0x58,verts,vc) || !pair(v,at+0x60,tri,tc) ||
-                !plan.add(v,base,verts,vc,12,12,Type::Vertex) ||
+                // QueryStage avanza di 0x10 per vertice, anche se usa solo XYZ.
+                !plan.add(v,base,verts,vc,16,16,Type::Vertex) ||
                 !plan.add(v,base,tri,tc,8,8,Type::Triangle)) return false;
             plan.empty(base+at+0x58,vc);plan.empty(base+at+0x60,tc);
             for(std::size_t k=0;k<tc;++k) {

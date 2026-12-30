@@ -19,12 +19,14 @@ int main(int argc,char** argv){
     auto c=get<uint32_t>(p,0),g=c+get<uint32_t>(p,c),m=c+get<uint32_t>(p,g+24);
     auto v=c+get<uint32_t>(p,m+0x58),t=c+get<uint32_t>(p,m+0x60);
     assert(get<uint32_t>(p,c+4)==1&&get<uint32_t>(p,g+28)==1&&get<uint32_t>(p,m+0x5C)==4&&get<uint32_t>(p,m+0x64)==2);
+    assert(t==v+4*16);
+    for(unsigned i=0;i<4;++i)assert(get<float>(p,v+16*i+12)==1.0f);
     for(unsigned i=0;i<2;++i){
         auto at=t+i*8,index=get<uint32_t>(p,at),flags=get<uint32_t>(p,at+4);
         assert((flags&0xffff)==0x41);
         float vertices[3][3]{};
         for(unsigned j=0;j<3;++j)for(unsigned a=0;a<3;++a)
-            vertices[j][a]=get<float>(p,v+((index>>(10*j))&0x3ff)*12+a*4);
+            vertices[j][a]=get<float>(p,v+((index>>(10*j))&0x3ff)*16+a*4);
         for(unsigned axis=0;axis<3;++axis){
             auto lo=(flags>>(16+axis*4))&3,hi=(flags>>(18+axis*4))&3;
             assert(lo<3&&hi<3);

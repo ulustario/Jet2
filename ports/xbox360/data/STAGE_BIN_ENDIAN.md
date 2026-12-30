@@ -2,7 +2,7 @@
 
 Xbox360StageBin.hpp legge StageHeaderDisc 0xA0 e le tre strutture a base relativa distinte. Limita ogni sezione al successivo offset reale o al file. Verifica prima di allocare/copiare.
 
-- Collisioni: gruppi, modelli, transform, vertex float e triangle packed 3x10-bit con indici nel range. Tetto count e totale modelli.
+- Collisioni: gruppi, modelli, transform, vertici a passo 16 byte (quattro float, come in CSysColiManager e NetDoors) e triangle packed 3x10-bit con indici nel range. Tetto count e totale modelli.
 - Rails: tutte le 0x400 celle, array di offset, GrindPath 0x24 con nodi 0x18. Percorsi condivisi deduplicati, offset node count validato rispetto al limite e alla sezione; campi vuoti normalizzati a zero solo nella copia.
 - Visuals: gruppi, oggetti, matrix, regioni, subregioni, liste visibilità, direction/colour/light zones con campi e padding distinti. Verifica indice modello, tipo oggetto, indice regione e animGroup. Massimo 256 regioni come bitset originale CStageRegions. Mantiene byte pad non numerici.
 - Range esatti condivisi convertiti una volta; overlap di tipi/dimensioni incompatibili respinti. Nessun double swap; tutti i valori leggono l'input immutabile.

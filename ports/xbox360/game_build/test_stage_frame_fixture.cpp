@@ -19,11 +19,25 @@ int main(int argc,char** argv){
         const auto& m=plan.models[0];assert(m.kind==1&&m.model==i&&m.mode==2&&m.keysSize==8);
         View key(m.keys,m.keysSize);uint32_t count=0,id=0;
         assert(key.le32(0,count)&&count==1&&key.le32(4,id)&&id==0xD2000001+i);
-        auto* model=copy_model_section(m.mesh,m.meshSize);assert(model);::operator delete(model);
+        auto* model=copy_model_section(m.mesh,m.meshSize);assert(model);
+        // Il primo vettore del nodo è la traslazione consumata da TranslateCoord.
+        float translation[3]{};
+        std::memcpy(translation,model+16+0x20,sizeof translation);
+        assert(translation[0]==0&&translation[1]==0&&translation[2]==0);
+        ::operator delete(model);
         View data(m.mesh,m.meshSize);
         uint32_t v=0,flags=0,stride=0,ic=0;
         assert(data.le32(16+0x80+4,v)&&v==4&&data.le32(16+0x80+8,flags)&&flags==0x112);
         assert(data.le32(16+0x80+12,stride)&&stride==32&&data.le32(16+0x80+20,ic)&&ic==6);
+        // FOV orizzontale 90°, z=4, centro (320,240): 80 pixel per unità.
+        uint32_t first=0;assert(data.le32(16+0x80,first));
+        for(unsigned j=0;j<4;++j){
+            float x=0,y=0,z=0;
+            const auto at=16+first+j*stride;
+            assert(data.floating(at,Order::Little,x)&&data.floating(at+4,Order::Little,y)&&data.floating(at+8,Order::Little,z));
+            assert(z==0&&320+80*(x+translation[0])==160+200*i+(j>=2?120:0));
+            assert(240-80*(y+translation[1])==((j==1||j==2)?300:180));
+        }
         PlayerTexturePlan t{};assert(player_texture_plan(plan.textures[0].data,plan.textures[0].size,t));
         assert(t.key==id&&t.width==4&&t.levels==1&&t.pixelBytes==8);
         View pixel(t.pixels,t.pixelBytes);uint16_t color=0;uint32_t selectors=1;

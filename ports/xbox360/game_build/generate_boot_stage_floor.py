@@ -25,15 +25,16 @@ def packed_triangle(indices):
     return struct.pack("<II",packed,flags)
 
 def floor_collisions():
-    # Collisions: 0x20 header, group0x20, model0x70, four vertices, two triangles.
-    group,model,verts,tri=0x20,0x40,0xB0,0xE0
+    # CSysColiManager imposta m_lpfSrcStrideBytes a 0x10 per TransformVertices.
+    group,model,verts=0x20,0x40,0xB0
+    tri=verts+16*len(VERTICES)
     data=bytearray(tri+16)
     box=(-8.0,0.0,-8.0,8.0,0.0,8.0)
     struct.pack_into("<II",data,0,group,1)
     struct.pack_into("<6fII",data,group,*box,model,1)
     struct.pack_into("<6f16f4I",data,model,*box,*identity(),verts,4,tri,2)
     for i,point in enumerate(VERTICES):
-        struct.pack_into("<3f",data,verts+12*i,*point)
+        struct.pack_into("<4f",data,verts+16*i,*point,1.0)
     for i,index in enumerate(TRIANGLES):
         data[tri+8*i:tri+8*i+8]=packed_triangle(index)
     return bytes(data)

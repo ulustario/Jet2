@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Verifica dell'inventario sul checkout reale, senza scritture."""
+import hashlib
+from pathlib import Path
+import sys
+from prepare_game import CORE, inventory, serialize
+
+repo = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[3]
+manifest, sources = inventory(repo)
+second, _ = inventory(repo)
+assert serialize(manifest) == serialize(second)
+assert manifest["counts"]["core"] == len(CORE)
+assert len(manifest["files"]) == len(sources)
+assert [r["path"] for r in manifest["files"]] == sorted(sources)
+for record in manifest["files"]:
+    rel = record["path"]
+    base = repo / ("src" if record["origin"] == "overlay" else "Jet2Decomp/src")
+    assert sources[rel] == (base / rel).read_bytes()
+    assert hashlib.sha256(sources[rel]).hexdigest() == record["sha256"]
+    if rel in CORE:
+        assert record["role"] == "core" and record["origin"] == "submodule"
+    if record["origin"] == "submodule":
+        assert not (repo / "src" / rel).is_file()
+print("JET2_SOURCE_INVENTORY PASS", manifest["counts"])

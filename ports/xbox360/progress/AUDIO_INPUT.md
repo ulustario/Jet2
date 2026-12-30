@@ -87,3 +87,11 @@ Riferimenti tecnici vicini al codice: `ports/xbox360/audio_input/`,
 `AUDIO_INIT_LINK_MAP.md`, `CRI_ABI_AUDIT.md`. Ogni marker è riferito
 alla revisione che l'ha prodotto; i test delle revisioni successive
 possono ancora rilevare regressioni.
+
+## Stream ADX sintetico completo (nuovo gate)
+Preparato `jet2_game_audio_init_probe_stream` con fixture ADX a 48 kHz stereo non musicale, file temporaneo, due playback CRI completi sullo stesso handle, avanzamento campioni e contatori SDL realmente accettati. Sintassi host e struttura constexpr superate; il gate Xenia è da eseguire. Vedi `../audio_probe/ADX_STREAM.md`.
+
+### Diagnostica del run 52774398038
+ADX codec e WXCI compilati; Frame mixer non compilato per guardia Git; l'archivio C++ ha esposto tre errori precisamente identificati: scope di `copy` VC7 in SoundBankPlay, sentinel int del CStageSoundQueue e macro XSDK intrin.h importate dal seed shuffle. Staging corretto con nuova dichiarazione `UINT copy`, `-1` e QPC reale per il seed, desktop intatto. Test staging PASS; ricompilazione PPC da verificare.
+
+Correzione rilevata dal log `mixerframe-build.log` del run 52774398038: il runner shallow non possiede il vecchio SHA CPU e termina prima del compilatore. Entrambi gli script Frame e Storage avevano la stessa guardia ancestry (Storage log specifico non disponibile). Ora resta attivo il controllo sullo SHA quando disponibile; in checkout shallow si accetta esclusivamente la checkout integrata da compilare, con verifica dei TU/ABI effettivi. `bash -n` PASS; ricompilazione da verificare.

@@ -22,6 +22,8 @@ Checkpoint 30 dicembre 2026. Profilo nativo PPC32 big-endian, gioco originale co
 | AsyncFile/CMFile2 Offset64, memcpy offset packed, limiti EOF; callback ReadFileEx e pausa cooperativa CAlertableThread | `b3d9ab15b58faf96a41bc5776efb1a4d5c2d605b`, `6da88597d6688720da07facda73964e0319a6550` | host UBSan 5 sessioni XENON_ASYNC PASS, desktop syntax PASS, staging e offsetof LE/BE simulato PASS; target Xenia da verificare |
 | TalkEventFiles: 5/6 lingue, fallback, TalkCam record bounded e WideOwn | `4c5079be5cf6ac0068db7bbcf422dd967c2e33e0` | host ASan/UBSan XENON_TALK_DIALOGUE PASS, TU reale host compila; target/asset non ancora provati |
 
+| FileManager: dimensione logica esatta, reject short read, cache senza alterare InternalHigh | `23fda3e07be7e732767368c5141cb5d34c42ff3f` | host XENON_FILE_LOGICAL PASS, suite servizi 11 marker PASS; TU FileTypeReaders compila con dichiarazioni ABI temporanee; gate target pendente |
+
 Ultimo gate integrato confermato dal coordinatore: run **52770368316**, artifact **18250185978**, uscita guest 0 con XENON_INTABI, XENON_NATIVE_OWNERSHIP, XENON_DIAG, XENON_FS, XENON_SAVECODEC, XENON_SAVEFILE, XENON_STORAGE e XENON_NATIVE_SERVICES. WXCI reale PASS nello stesso ciclo. Il gate non certifica ancora le modifiche successive né il gioco completo.
 
 ## Confini attuali
@@ -36,7 +38,7 @@ Ultimo gate integrato confermato dal coordinatore: run **52770368316**, artifact
 ## Prossimi passi
 
 1. Integrare l'ultimo staging async/TalkEvent nel gate reale e verificare XENON_ASYNC/XENON_TALK_DIALOGUE su PPC/Xenia.
-2. Rendere esplicita la dimensione logica dei file nel FileManager originale, prima di ogni consumo dopo cache. Conservare il conteggio effettivo della lettura anche se la scrittura cache è arrotondata.
+2. Integrare e validare su target la nuova lettura logica del FileManager originale (XENON_FILE_LOGICAL), verificando il comportamento sui file reali e i percorsi cache. Non modificare genericamente RelocateSection nei loader che usano copie native dei payload LE.
 3. Chiudere linker del main reale e delle librerie audio/grafiche; usare diagnosi native, senza stub di successo.
 4. Avviare il titolo con fixture autorizzata; verificare bootstrap, caricamento, salvataggi, durata sessioni thread e corretto ownership su console reale. Prestazioni e margine RAM vanno misurati dopo correttezza, non assunti dai soli probe.
 

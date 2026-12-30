@@ -17,6 +17,7 @@ extern "C" void ADXT_Destroy(ADX_TALK*);
 extern "C" int ADXT_GetStat(ADX_TALK*);
 extern "C" int ADXT_GetErrCode(ADX_TALK*);
 extern "C" int ADXT_GetNumSmplObuf(ADX_TALK*,int);
+extern "C" void ADXT_StartFname(ADX_TALK*,char*);
 
 // Stessa formula CharacterPortraits.hpp (numero stream 4 o 16 a 44100).
 constexpr int work_bytes(int channels,int streams) {
@@ -55,6 +56,13 @@ int main() {
             Sleep(25);
         }
         if(!rc&&!heartbeat)rc=7;
+        // Esercita errore vero di apertura con nome vuoto (nessun file).
+        // Il ramo non deve effettuare un secondo unlock o rompere i worker.
+        if(!rc) {
+            char empty[]="";
+            ADXT_StartFname(handles[0],empty);
+            if(ADXT_GetErrCode(handles[0])!=-1 || !HostAdxReady())rc=11;
+        }
         for(int i=0;i<2;++i) {
             if(handles[i])ADXT_Destroy(handles[i]);
             delete[] work[i];

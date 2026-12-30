@@ -79,7 +79,7 @@ def transform(name, s):
         s='#include <stdio.h>\n'+s
         s=replace(s,"extern void SVM_CallErr(const char *msg);","extern void SVM_CallErr(const char *msg, ...);")
         s=replace(s,"strncpy(adxerr_msg, msg, 0xff);","snprintf(adxerr_msg, sizeof(adxerr_msg), \"%s\", msg);",2)
-        s=replace(s,"strncat(adxerr_msg, path, 0xff);","strncat(adxerr_msg, path, sizeof(adxerr_msg) - strlen(adxerr_msg) - 1);")
+        s=replace(s,"strncat(adxerr_msg, path, 0xff);","if (path) strncat(adxerr_msg, path, sizeof(adxerr_msg) - strlen(adxerr_msg) - 1);")
         s=replace(s,"SVM_CallErr(adxerr_msg);","SVM_CallErr(\"%s\", adxerr_msg);",2)
     if name == "svm.c":
         s='#include <stdio.h>\n'+s
@@ -123,6 +123,18 @@ def transform(name, s):
         s=replace(s,"if (i == 16)\n\t\treturn 0;\n\tadxt = &adxt_obj[i];\n\tmemset(adxt, 0, sizeof(ADX_TALK));","if (i == 16) { ADXCRS_Unlock(); return 0; }\n\tadxt = &adxt_obj[i];\n\tmemset(adxt, 0, sizeof(ADX_TALK));\n\tadxt->used=2;\n\tADXCRS_Unlock();")
         s=replace(s,"adxt->used = 1;\n\tadxt->trp = 0;","adxt->trp = 0;")
         s=replace(s,"adxt->time_ofst = 0;\n\treturn adxt;","adxt->time_ofst = 0;\n\tADXCRS_Lock();\n\tadxt->used=1;\n\tADXCRS_Unlock();\n\treturn adxt;")
+    # ADXSTM_Init/Finish e ADXXB_Setup/Shutdown sono due proprietari
+    # dello stesso CVFS: il primo finish non deve invalidare handle LSC.
+    if name == "adx_stmc.c":
+        s=replace(s,"Sint32 ADXSTM_Init(void)\n{\n\tmemset","Sint32 ADXSTM_Init(void)\n{\n\tcvFsInit();\n\tmemset")
+        s=replace(s,"Sint32 i;\n\tfor (i = 0; i < adxstmf_rtim_num; i++) {","Sint32 i;\n\tif (!fh || !sj || base<0 || size<0 || adxstmf_rtim_num<0 || adxstmf_rtim_ofst<0 || adxstmf_rtim_ofst>40 || adxstmf_rtim_num>40-adxstmf_rtim_ofst) return 0;\n\tfor (i = 0; i < adxstmf_rtim_num; i++) {")
+        s=replace(s,"stm->eosSct = (stm->size + 0x7ff) / 2048;","stm->eosSct = stm->size / 2048 + (stm->size % 2048 != 0);")
+        s=replace(s,"(stm->size + 0x7ff) / 0x800","stm->eosSct")
+        s=replace(s,"cvFsTell(stm->fh);\n\t}\n\treturn stm;","cvFsTell(stm->fh);\n\t} else cvFsClose(fh);\n\treturn stm;",2)
+    if name == "adx_tlk2.c":
+        s=replace(s,"(void)adxt_build;\n\tADXT_Stop(adxt);\n\tADXCRS_Lock();\n\tadxt->stm","(void)adxt_build;\n\tif (!adxt) return;\n\tADXT_Stop(adxt);\n\tADXCRS_Lock();\n\tif (adxt->used!=1) { ADXCRS_Unlock(); return; }\n\tadxt->used=2;\n\tadxt->ercode=0;\n\tadxt->stm")
+        s=replace(s,"if (adxt->stm == 0) {\n\t\tADXCRS_Unlock();\n\t\tADXERR_CallErrFunc2(\"E8101205 ADXT_StartFname: can't open \", fname);\n\t\tADXCRS_Unlock();\n\t\treturn;\n\t}","if (adxt->stm == 0) {\n\t\tadxt->ercode=-1; adxt->used=1;\n\t\tADXCRS_Unlock();\n\t\tADXERR_CallErrFunc2(\"E8101205 ADXT_StartFname: can't open \", fname);\n\t\treturn;\n\t}")
+        s=replace(s,"adxt->lnkflg = 0;\n\tADXCRS_Unlock();","adxt->lnkflg = 0;\n\tadxt->used=1;\n\tADXCRS_Unlock();")
     # I prototipi CRT x86 (unsigned int) sono ridondanti: usa quelli C standard.
     s=re.sub(r"^extern [^\n]*\b(memcpy|memset|memcmp|strlen|strncpy|strncat|strncmp|malloc|free|realloc)\([^\n]*\);\n","",s,flags=re.M)
     return s

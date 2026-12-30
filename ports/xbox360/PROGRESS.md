@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 19:02 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 19:09 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,7 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-Ultima campagna [52806162208](https://github.com/ulustario/Jet2/actions/runs/52806162208), [commit d08b57e](https://github.com/ulustario/Jet2/commit/d08b57e6a253c10d9c51de89b1707f1707baf2ff): **27/27 job riusciti**. Per la prima volta i quattro gate prima bloccati completano il vero startup, Init, missione fino a setupProgress2 e shutdown su Xenia con exit0. Shader e worker corretti, cache ccache target verificata. XEX completo candidato già collegato, non ancora gioco completo avviato/collaudato su hardware.
+Ultima campagna [52808556069](https://github.com/ulustario/Jet2/actions/runs/52808556069), [commit 88466e58](https://github.com/ulustario/Jet2/commit/88466e580631d9394d7da2a970022070feecc01a): **30/30 job riusciti**. Dopo il primo bootstrap riuscito, ora anche vero setupProgress3/CreateStage, funzioni originali visibilità e cattura GPU composita hanno superato Xenia. Cache calda compilatore core 295/295 hit e 12,01 s. **Non è ancora il gioco completo**, la scena usa fixture sintetiche e manca il player/gameplay e collaudo hardware.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -120,8 +120,13 @@ Ultima campagna [52806162208](https://github.com/ulustario/Jet2/actions/runs/528
 - [Setup3/visibilità](https://github.com/ulustario/Jet2/commit/c0d4c5264bc78825edadb597b5da00fc8aa18c76): target separato con definizione JET2_SYNTHETIC_STAGE_VISIBILITY, vero ActionExec dopo setup2 e FileManager drain, CreateStage e globali originali, CStage tick movimento fondale ~0,005, FindRegion/UpdateVisibleRegions/IsVisible su fixture cube, shutdown/clear globals. Host parser originale ASan/UBSan PASS, sintassi effettiva entrambi i target, preprocessor baseline invariato. Il target guest richiede marker separati e exit0; nessun player/gameplay ancora.
 - [Offscreen capture](https://github.com/ulustario/Jet2/commit/68dbdf70aee1f153c02c8aa34dce0482c91db2b4): uscita composita BGRA vera in modalità esplicita, readback/PPM, 2 frame e guard band, oracolo host indipendente 48×32=1536 pixel (bande nere e centro verde), test positivo e negativo. Distinta dal display hardware/Present normale; target e PPM reale in attesa. Nessuna prova fisica.
 
+### Esito campagna 29 — 30 dicembre, 19:09 CET
+- [Run 52808556069](https://github.com/ulustario/Jet2/actions/runs/52808556069) **30/30 job riusciti**. [Stage visibility guest](https://github.com/ulustario/Jet2/actions/runs/52808556069/artifacts/18265607063) 4 marker effettivi: ENTRY one original scheduler tick, SETUP3 real manager/stage/geometry singletons, REGION center/border/outside bitmap reset actual CStage motion tick, PASS real setupProgress3 CStage tick visibility clean shutdown; exit0. [GPU capture guest](https://github.com/ulustario/Jet2/actions/runs/52808556069/artifacts/18265437662) due frame veri, 4864 pixel verificati, zero errori, PPM1 hash bb4cfda06cc39325, EndFrame composition selected frame serial no WSI, exit0; ulteriore oracolo host esatto 1536 pixel black bars/green centre PASS. La cattura riguarda fixture GPU indipendente, non è ancora un frame gameplay. [Hardware candidate](https://github.com/ulustario/Jet2/actions/runs/52808556069/artifacts/18264382636) prodotto, hardware non testato.
+- [Cache calda effettiva](https://github.com/ulustario/Jet2/actions/runs/52808556069/artifacts/18265710606): core295/295 hit preprocessed, 0 miss; totale607 hit/5 miss =99,18%, 0 errori. Cache compressa30.130.036 byte (~28,73 MiB). [Telemetria](https://github.com/ulustario/Jet2/actions/runs/52808556069/artifacts/18264063482): core12,01s contro181,43s precedente, circa15,1× /93,4% meno tempo; native-data3,33 vs15,63, renderer1,54 vs4,42, gameaudio2,01 vs7,12. Main link15,64 vs13,51, non accelerato. Picco cgroup lifetime4191,76 MiB, breve core samples non rappresentano picco. Nessun RAM disk o costi aggiuntivi.
+- Prossimo percorso originale: dopo setup3 scheduler e comando reale CMD_LOADCHARACTER45 (fixture risorse fedele e silenziosa, non CPlayer finto), in studio. Prossimo rendering: primo frame da effettivo stage/CStage e draw path del gioco, riutilizzando cattura già provata; tenere separata baseline.
+
 ## Errori aperti e prossima campagna
-- Boot/Init/missione fino a setupProgress2 e shutdown riusciti. Prossimi gate: vero setup3/CreateStage, visibilità reale con fixture, cattura frame offscreen verificabile e successivo warm cross-run ccache. Il gioco completo, missioni reali, titolo/frame gameplay e display fisico richiedono ancora collaudo con copia autorizzata locale.
+- Boot/Init/missione, setup3 CStage e visibilità, cattura offscreen fixture e cache calda confermati. Prossimi gate: vero comando caricamento personaggio/scheduler e un frame dell'engine originale, poi player/missioni e titolo. Il gioco completo, missioni reali, titolo/frame gameplay e display fisico richiedono ancora collaudo con copia autorizzata locale.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area

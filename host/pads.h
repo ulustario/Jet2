@@ -3,11 +3,11 @@
 #pragma once
 #include <windows.h>
 #include <winuser.h>   // the key codes
-#include <stdint.h>
+#include "pad_state.h"
 
 namespace pads {
 
-enum Button { A, B, X, Y, LB, RB, LT, RT, BACK, START, L3, R3, UP, DOWN, LEFT, RIGHT, BUTTONS };
+
 // What the player can set: the buttons above, then the sticks' directions, for the keyboard
 enum { MOVE_UP = BUTTONS, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT, LOOK_UP, LOOK_DOWN, LOOK_LEFT, LOOK_RIGHT, CONTROLS };
 inline const wchar_t * const CONTROL_NAMES[CONTROLS] = {
@@ -26,12 +26,7 @@ inline const int DEFAULT_KEYS[CONTROLS][2] = {
 	{ '3', 0 }, { '4', 0 },
 	{ 'W', 0 }, { 'S', 0 }, { 'A', 0 }, { 'D', 0 }, { VK_UP, 0 }, { VK_DOWN, 0 }, { VK_LEFT, 0 }, { VK_RIGHT, 0 } };
 
-struct State {
-	bool connected;
-	uint16_t buttons;     // 1 << Button; the triggers are down past a third
-	uint8_t lt, rt;       // the triggers, 0 to 255
-	short lx, ly, rx, ry; // the sticks, up and right positive
-};
+
 
 void Load();    // call before main (XInput on Windows)
 void Start();   // starts looking for pads

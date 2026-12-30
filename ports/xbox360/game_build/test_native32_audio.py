@@ -21,7 +21,7 @@ assert apply_audio_fixups("MUSASHI/MMath.cpp", b"unrelated")==b"unrelated"
 repo=Path(__file__).resolve().parents[3]
 for rel,origin,expected,rejected in (
     ("JSRF/Sound/SoundBankPlay.cpp","src","for (UINT copy = 0;","for (copy = 0;"),
-    ("JSRF/Sound/CStageSoundQueue.cpp","Jet2Decomp/src","{ -1, -1 }","{ 0xffffffff, 0xffffffff }"),
+    ("JSRF/Sound/CStageSoundQueue.cpp","Jet2Decomp/src","{ -1, 0xffffffff }","{ 0xffffffff, 0xffffffff }"),
     ("JSRF/Sound/CTrtADXStreamManagerXbox.cpp","src","QueryPerformanceCounter(&tick)","__rdtsc()")):
     result=apply_audio_fixups(rel,(repo/origin/rel).read_bytes()).decode("latin1")
     assert expected in result and rejected not in result,rel

@@ -24,8 +24,8 @@ def apply_audio_fixups(rel,data):
         text=one(text,"for (copy = 0; copy < wav->copies; copy++)",
                  "for (UINT copy = 0; copy < wav->copies; copy++)")
     elif rel=="JSRF/Sound/CStageSoundQueue.cpp":
-        # BankSound contiene int: 0xffffffff era il sentinel -1 di VC7.
-        text=one(text,"{ 0xffffffff, 0xffffffff }","{ -1, -1 }")
+        # BankSound::id e' int e index UINT: conserva esattamente i bit sentinel.
+        text=one(text,"{ 0xffffffff, 0xffffffff }","{ -1, 0xffffffff }")
     elif rel=="JSRF/Sound/CTrtADXStreamManagerXbox.cpp":
         # Non importare intrin.h XSDK (macro Interlocked incompatibili con
         # XTL del gioco). Il solo uso era il seed dello shuffle. Il clock

@@ -37,4 +37,13 @@ result=apply_audio_fixups(rel,raw)
 assert result.count(b"SfxBankToken(this->")==50 and b"NetGhostSound(" not in result
 raw=(repo/"Jet2Decomp/src"/rel).read_bytes()
 assert apply_audio_fixups(rel,raw)==raw
+rel="MUSASHI/RiffReader.cpp"
+for origin in ("src","Jet2Decomp/src"):
+    result=apply_audio_fixups(rel,(repo/origin/rel).read_bytes())
+    assert b"_Mynode" not in result
+    assert b"ChunkIt nodeA = this->children.end();" in result
+    assert b"nodeA != this->children.end() && nodeB != this->children.end()" in result
+rel="MUSASHI/CStreamSound.hpp"
+result=apply_audio_fixups(rel,(repo/"Jet2Decomp/src"/rel).read_bytes())
+assert result.count(b'extern "C" DWORD GetTickCount();')==1
 print("JET2_NATIVE32_AUDIO_STAGING_PASS")

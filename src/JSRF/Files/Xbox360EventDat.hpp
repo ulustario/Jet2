@@ -33,7 +33,7 @@ inline bool parse(const void* bytes,size_t length,Parts& result) {
     result=p;
     return true;
 }
-inline bool dialogue_present(const void* bytes,const Parts& p,bool& has) {
+inline bool dialogue_present(const void* bytes,const Parts& p,bool& has,size_t* payloadBytes=nullptr) {
     // Il terzo descrittore, due record dopo, contiene size del dialogo.
     const size_t at=p.at[2]+2*part_bytes;
     const size_t end=p.at[3];
@@ -41,6 +41,7 @@ inline bool dialogue_present(const void* bytes,const Parts& p,bool& has) {
     uint32_t size{};
     if(!disc::View(bytes,end).le32(at+8,size) || size>end-at-part_bytes) return false;
     has=size!=0;
+    if(payloadBytes) *payloadBytes=size;
     return true;
 }
 } // namespace jet2::xbox360::eventdat

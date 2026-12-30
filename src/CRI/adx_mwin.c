@@ -10,9 +10,12 @@ static Jet2AdxWake adxm_events;
 static CRITICAL_SECTION adxm_border_section;
 static int adxm_sections_ready;
 static int adxm_setup_failed;
+#define ADX_RUNNING(flag) (__atomic_load_n(&(flag),__ATOMIC_ACQUIRE)==0)
 extern Sint32 wxCrsForceUnlock(void);
 extern void wxCrsRestoreLock(Sint32);
 extern void SVM_Finish(void);
+#else
+#define ADX_RUNNING(flag) ((flag)==0)
 #endif
 
 typedef struct { int prio_lock, prio_safe, prio_vsync, prio_main, prio_mwidle; } ADXM_TPRM;
@@ -177,7 +180,7 @@ void __stdcall adxm_safe_proc(void)
 // cores ADXSJD_ExecServer could read a decoder that ADXSJD_Destroy had just cleared, and crash.
 void __stdcall adxm_vsync_proc(void)
 {
-	while (adxm_vsync_loop == 0) {
+	while (ADX_RUNNING(adxm_vsync_loop)) {
 		D3DDevice_BlockUntilVerticalBlank();
 		adxm_vsync_cnt++;
 #ifdef JET2_XBOX360_TARGET
@@ -201,7 +204,7 @@ void __stdcall adxm_vsync_proc(void)
 // Address: 0x0013B230
 void __stdcall adxm_vsync1_proc(void)
 {
-	while (adxm_vsync1_loop == 0) {
+	while (ADX_RUNNING(adxm_vsync1_loop)) {
 		D3DDevice_BlockUntilVerticalBlank();
 		adxm_vsync_cnt++;
 		EnterCriticalSection(&adxm_lock_section);   // see adxm_vsync_proc
@@ -220,7 +223,7 @@ void __stdcall adxm_mwidle_proc(void)
 {
 #ifdef JET2_XBOX360_TARGET
     jet2_adx_wake_wait(&adxm_events,100);
-    while(adxm_mwidle_loop==0) {
+    while(ADX_RUNNING(adxm_mwidle_loop)) {
         adxm_mwidle_cnt++;
         adxm_lock();
         Sint32 more=SVM_ExecSvrMwIdle();
@@ -328,7 +331,9 @@ void ADXM_SetupThrd(ADXM_TPRM *tprm)
             // Evita una seconda inizializzazione mentre possono esistere
             // worker parziali. Rilascia eventi solo se nessun thread li usa.
             adxm_setup_failed=1;
-            adxm_vsync_loop=adxm_vsync1_loop=adxm_mwidle_loop=1;
+            __atomic_store_n(&adxm_vsync_loop,1,__ATOMIC_RELEASE);
+            __atomic_store_n(&adxm_vsync1_loop,1,__ATOMIC_RELEASE);
+            __atomic_store_n(&adxm_mwidle_loop,1,__ATOMIC_RELEASE);
             jet2_adx_wake_kick(&adxm_events);
             int all_done=1;
             for(int i=0;i<3;++i) if(workers[i]) {
@@ -374,6 +379,43 @@ void ADXM_SetupThrd(ADXM_TPRM *tprm)
 	}
 	adxm_init_level++;
 }
+
+#ifdef JET2_XBOX360_TARGET
+// Da chiamare quando il motore termina e non esegue piu chiamate CRI.
+// I worker escono dai punti cooperativi; non si sospendono thread arbitrari.
+int HostAdxReady(void) {
+    return adxm_init_level>0 && !adxm_setup_failed && adxm_vsync_thrdhn && adxm_vsync1_thrdhn && adxm_mwidle_thrdhn;
+}
+int HostAdxStopWorkers(void) {
+    if(!adxm_init_level) return !adxm_setup_failed;
+    __atomic_store_n(&adxm_vsync_loop,1,__ATOMIC_RELEASE);
+    __atomic_store_n(&adxm_vsync1_loop,1,__ATOMIC_RELEASE);
+    __atomic_store_n(&adxm_mwidle_loop,1,__ATOMIC_RELEASE);
+    jet2_adx_wake_kick(&adxm_events);
+    HANDLE* workers[]={&adxm_vsync_thrdhn,&adxm_vsync1_thrdhn,&adxm_mwidle_thrdhn};
+    int done=1;
+    for(int i=0;i<3;++i) if(*workers[i]) {
+        if(WaitForSingleObject(*workers[i],3000)==0) {
+            CloseHandle(*workers[i]);*workers[i]=0;
+        } else done=0;
+    }
+    if(!done) {
+        adxm_setup_failed=1;
+        SVM_CallErr1("ADX: worker shutdown timeout");
+        return 0;
+    }
+    jet2_adx_wake_close(&adxm_events);
+    return 1;
+}
+// Dopo ADXT_Finish (che chiama gia SVM_Finish) si possono rimuovere
+// i callback di lock; fino ad allora ADXCRS li usa durante la distruzione.
+int HostAdxShutdown(void) {
+    if(!HostAdxStopWorkers()) return 0;
+    SVM_SetCbLock(0,0);SVM_SetCbUnlock(0,0);
+    adxm_init_level=0;
+    return 1;
+}
+#endif
 
 // Address: 0x0025EF88
 Sint32 adxm_init_level = 0;

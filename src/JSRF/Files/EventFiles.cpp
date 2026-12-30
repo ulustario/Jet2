@@ -6,6 +6,7 @@ FileManager's enemy free function and the event file readers.
 #include "FileTypeReaders.hpp"
 #ifdef JET2_XBOX360_TARGET
 #include "Xbox360EventDat.hpp"
+#include "Xbox360EventScene.hpp"
 extern "C" void HostLogLine(const char* line);
 #endif
 #include "EffectAndStageObjFiles.hpp"
@@ -773,6 +774,10 @@ static void parseEventDatDialogue(EventData * info, UINT * file, eLANGUAGE lang)
 				end += 2;
 				k++;
 				if (k >= info->pageCounts[lang][i]) break;
+#ifdef JET2_XBOX360_TARGET
+                // Non saltare il primo byte della pagina successiva.
+                continue;
+#endif
 			}
 			end++;
 		}
@@ -1118,11 +1123,12 @@ BOOL FileManager::readEvent() {
             // Non trasforma i sotto-record: ognuno ha un formato distinto.
             jet2::xbox360::eventdat::Parts parts{};
             bool dialogue=false;
+            size_t dialogueBytes=0;
             auto* bytes=(BYTE*)this->eventFileBuf;
             const size_t size=this->pathFileOverlapped.Internal==0 ?
                 this->pathFileOverlapped.InternalHigh:0;
             if(!jet2::xbox360::eventdat::parse(bytes,size,parts) ||
-               !jet2::xbox360::eventdat::dialogue_present(bytes,parts,dialogue)) {
+               !jet2::xbox360::eventdat::dialogue_present(bytes,parts,dialogue,&dialogueBytes)) {
                 HostLogLine("event DAT: invalid top-level section chain");
                 VirtualFree(this->eventFileBuf,0,MEM_RELEASE);
                 this->eventFileBuf=0;
@@ -1132,11 +1138,21 @@ BOOL FileManager::readEvent() {
             auto entry=[&](size_t index) {
                 return reinterpret_cast<FileSectionEntry*>(bytes+parts.at[index]);
             };
-            if(this->eventState.language!=eLANGUAGE_JA)
-                parseEventDatScene((UINT*)entry(0),info,this->eventState.language);
-            if(this->eventState.language==eLANGUAGE_JA)
-                parseEventDatScene((UINT*)entry(1),info,eLANGUAGE_JA);
-            if(dialogue) parseEventDatDialogue(info,(UINT*)(entry(2)+3),this->eventState.language);
+            // I parser originali copiano ogni campo nelle strutture del gioco.
+            // Le copie temporanee rendono nativi solo i campi numerici.
+            const size_t scene=this->eventState.language==eLANGUAGE_JA?1:0;
+            std::vector<uint8_t> sceneData,dialogueData;
+            if(!jet2::xbox360::eventdat::scene_native(entry(scene),
+                    parts.at[scene+1]-parts.at[scene],sceneData) ||
+               (dialogue && !jet2::xbox360::eventdat::dialogue_native(entry(2)+3,dialogueBytes,dialogueData))) {
+                HostLogLine("event DAT: invalid scene/dialogue records");
+                VirtualFree(this->eventFileBuf,0,MEM_RELEASE);
+                this->eventFileBuf=0;
+                this->eventState.progress=0;
+                return FALSE;
+            }
+            parseEventDatScene((UINT*)sceneData.data(),info,this->eventState.language);
+            if(dialogue) parseEventDatDialogue(info,(UINT*)dialogueData.data(),this->eventState.language);
             parseEventDatModels(info,entry(3));
             parseEventDatLookModels(info,entry(4),0);
             parseEventDatLookModels(info,entry(5),1);

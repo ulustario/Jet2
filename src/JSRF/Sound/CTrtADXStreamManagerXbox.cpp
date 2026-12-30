@@ -510,10 +510,29 @@ char * CTrtADXStreamManagerXbox::getVoiceLinePath(int mappingIndex) {
 	return g_voiceLinePathBuf;
 }
 
+#ifdef JET2_XBOX360_TARGET
+extern "C" int HostAdxReady(void);
+extern "C" int HostAdxStopWorkers(void);
+extern "C" int HostAdxShutdown(void);
+[[noreturn]] void HostFatal(const char* format,...);
+static bool s_adxStarted=false;
+#endif
+
 // Address: 0x001165C0
 int ShutdownAdx() {
+#ifdef JET2_XBOX360_TARGET
+    if(!s_adxStarted) return 0;
+    // Prima fermiamo i worker cooperativi; ADXT_Finish libera i dati
+    // condivisi e richiede ancora la lock. Il distruttore chiamante
+    // ignora il codice di ritorno, quindi un timeout non puo essere taciuto.
+    if(!HostAdxStopWorkers()) HostFatal("ADX: cannot stop workers before teardown");
+#endif
 	ADXT_Finish();
 	ADXXB_ShutdownDvdFs();
+#ifdef JET2_XBOX360_TARGET
+    if(!HostAdxShutdown()) HostFatal("ADX: cannot finalize worker lifecycle");
+    s_adxStarted=false;
+#endif
 	return 0;
 }
 
@@ -930,6 +949,9 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 // Address: 0x00116EC0
 // Starts ADX with the sound device's two interfaces
 HRESULT StartADX() {
+#ifdef JET2_XBOX360_TARGET
+    if(s_adxStarted) return S_OK;
+#endif
 	LPDIRECTSOUND b;
 	ISoundDirectSound * a;
 	HRESULT hr = g_soundSystem->QueryInterface(&IID_ISoundDirectSound, (void * *)&a);
@@ -941,7 +963,18 @@ HRESULT StartADX() {
 				ADXXB_SetupDvdFs(NULL);
 				ADXXB_SetupSound(b);
 				ADXM_SetupThrd(0);
+#ifdef JET2_XBOX360_TARGET
+                if(!HostAdxReady()) {
+                    ADXXB_ShutdownDvdFs();
+                    if(b) IDirectSound_Release(b);
+                    if(a) a->Release();
+                    return E_FAIL;
+                }
+#endif
 				ADXT_Init();
+#ifdef JET2_XBOX360_TARGET
+                s_adxStarted=true;
+#endif
 				if (b != NULL) {
 					IDirectSound_Release(b);
 					b = NULL;

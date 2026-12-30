@@ -22,6 +22,7 @@ def main():
     selection.add_argument("--closure", action="store_true", help="Unità da collegare al bootstrap")
     selection.add_argument("--native-data", action="store_true", help="Audit loader del profilo BE nativo")
     selection.add_argument("--menu-batch", action="store_true", help="Audit gruppo menu/missione originale")
+    selection.add_argument("--actor-batch", action="store_true", help="Audit gruppo attori originali")
     selection.add_argument("--unreviewed-prefix", action="append", default=[], help="Solo TU ancora fuori dal batch; ripetibile")
     parser.add_argument("--exclude-fold", action="store_true", help="Esclude filler fold_/unwind_ x86")
     parser.add_argument("--offset", type=int, default=0)
@@ -41,7 +42,7 @@ def main():
     shim = Path(__file__).resolve().parent / "include"
     records = {r["path"]: r for r in manifest["files"]}
     if args.all:
-        units = sorted(r["path"] for r in records.values() if r["role"] in ("core","bootstrap","batch-audit","closure-audit","menu-audit","native-data","audit-unit"))
+        units = sorted(r["path"] for r in records.values() if r["role"] in ("core","bootstrap","batch-audit","closure-audit","menu-audit","actor-audit","native-data","audit-unit"))
     elif args.bootstrap:
         units = manifest["bootstrap"]
     elif args.closure:
@@ -51,6 +52,8 @@ def main():
         if not units: parser.error("Preparare prima --native-endian")
     elif args.menu_batch:
         units=manifest["menu_batch"]
+    elif args.actor_batch:
+        units=manifest["actor_batch"]
     elif args.unreviewed_prefix:
         units = sorted(r["path"] for r in records.values() if r["role"]=="audit-unit" and any(r["path"].startswith(p) for p in args.unreviewed_prefix))
     else:

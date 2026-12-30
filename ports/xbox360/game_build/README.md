@@ -420,3 +420,7 @@ manifest native_save=true e test_inventory BE+renderer PASS.
 CModel.cpp e SaveData.cpp staged hanno prodotto oggetti host.
 La guardia target PPC del codec e il vero servizio storage restano
 da verificare sul runner, nessun asset/ISO richiesto.
+
+### Lotto attori originali
+
+58/60 TU originali di Actor compilate in audit host; 56 promosse (due già selezionate), core 145 + 5 math = 150 oggetti. La baseline riprende la logica Xbox a 60 Hz anziché le varianti desktop TickRate. Ball.cpp resta fuori per cast ptr→UINT LP64; ThrownPickup.cpp resta fuori per firma PopMatrix. Inventario, compilazione, archivio, linker e cinque marker host verificati. Non equivale a completare il link del gioco. Il gate PPC `JET2_BUILD_GAME_AUDIO=ON` seleziona il middleware CRI e le unità audio/input originali senza duplicati; richiede il modulo audio della stessa revisione integrata.

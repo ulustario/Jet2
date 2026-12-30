@@ -98,6 +98,8 @@ struct PlayerTables;
 // Player.bin e shared animations: copie numeriche native, offset nativi dei payload.
 bool WideParsePlayerBin(const void * data, UINT size, PlayerStatsBlock * &stats, PlayerTables * &tables,
 	Motion * (&motions)[0x149], CameraAnim * (&cameras)[4]);
+struct LoadedCharacter;
+bool WideParsePlayerDat(const void * data, UINT size, LoadedCharacter * character);
 #endif
 
 // Records that `built` (from operator new) is deleted when the file block containing inFile is freed. Call it for

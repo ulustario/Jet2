@@ -63,7 +63,7 @@ int main() {
     pu(32,modelAt);pu(40,32+total);
     pu(16+8*16,texAt);pu(16+8*16+8,68);
     pu(keysAt+4,1);pu(keysAt+16,32);pu(keysAt+24,8);
-    pu(keysAt+32,0x11223344);pu(keysAt+36,0xAABBCCDD);
+    pu(keysAt+32,1);pu(keysAt+36,0xAABBCCDD);
     pu(modelAt+4,1);pu(modelAt+16,32);pu(modelAt+24,total);
     std::memcpy(d+modelAt+32,raw,total);
     pu(texAt+4,1);pu(texAt+16,32);pu(texAt+24,36);
@@ -75,9 +75,10 @@ int main() {
     std::vector<PlayerDatRecord> records;
     assert(player_dat_records(d,outerSize,records) && records.size()==3 && outer==outerSaved);
     auto keys=copy_player_part_keys(records[0].data,records[0].size);
-    assert(keys && keys[0]==0x11223344 && keys[1]==0xAABBCCDD);::operator delete(keys);
+    assert(keys && keys[0]==1 && keys[1]==0xAABBCCDD);::operator delete(keys);
     copy=copy_model_section(records[1].data,records[1].size);assert(copy);::operator delete(copy);
     assert(records[2].kind==PlayerDatKind::Texture && records[2].data[32]==0xAB && records[2].data[33]==0xCD);
     pu(keysAt+24,7);assert(!player_dat_records(d,outerSize,records) && records.size()==3);
+    pu(keysAt+24,8);pu(keysAt+32,2);assert(!copy_player_part_keys(d+keysAt+32,8));
     std::puts("Xbox360 bounded model/FVF/index/material/Player.dat PASS");
 }

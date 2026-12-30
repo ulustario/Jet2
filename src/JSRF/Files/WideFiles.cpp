@@ -4,12 +4,16 @@
 #include "Xbox360MiscBin.hpp"
 #include "Xbox360PlayerBin.hpp"
 #include "Xbox360Model.hpp"
+#include "Xbox360PlayerTexture.hpp"
+#include <memory>
 #endif
 #include <string.h>
 #include "WideFiles.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #include "PlayerFile.hpp"
+#include "PlayerFileLoaders.hpp"
+#include "../Core/CTextureSlots.hpp"
 #endif
 
 // Structures built from a file's bytes. WideOwn records them, and WideBlockFreed, called on every free by the host,
@@ -317,6 +321,7 @@ void ModelNodes::build(const void * table, const void * models) {
 		}
 	}
 	BYTE * block = (BYTE *)operator new(count * sizeof(ModelNode) + headers * sizeof(MeshDescription) + partTotal * sizeof(ModelMeshPart));
+	if (block == NULL) return;
 	ModelNode * out = (ModelNode *)block;
 	MeshDescription * descs = (MeshDescription *)(out + count);
 	ModelMeshPart * parts = (ModelMeshPart *)(descs + headers);
@@ -571,3 +576,132 @@ StageBuilt::~StageBuilt() {
 		operator delete(blocks[i]);
 	}
 }
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+namespace {
+template<class Model, size_t N>
+void DropPlayerDatGroup(Model * (&models)[N], UINT * (&keys)[N]) {
+	for (size_t i=0;i<N;++i) {
+		delete models[i];
+		operator delete(keys[i]);
+	}
+}
+void DropPlayerDat(LoadedCharacter &c) {
+	DropPlayerDatGroup(c.models,c.partTextures);
+	DropPlayerDatGroup(c.gizaModels,c.gizaPartTextures);
+	DropPlayerDatGroup(c.shadowModels,c.shadowPartTextures);
+	DropPlayerDatGroup(c.clothModels,c.clothPartTextures);
+	for (UINT i=0;i<c.textureCount;++i) g_textureSlots.ReleaseTexture(c.textureKeys[i]);
+	if (c.ribbonTextureKeys[0]) g_textureSlots.ReleaseTexture(c.ribbonTextureKeys[0]);
+}
+template<class Model,size_t N>
+bool EmptyPlayerDatGroup(Model * (&models)[N], UINT * (&keys)[N]) {
+	for (size_t i=0;i<N;++i) if (models[i] || keys[i]) return false;
+	return true;
+}
+template<class Model,size_t N>
+void PublishPlayerDatGroup(Model * (&dstModels)[N],UINT * (&dstKeys)[N],
+			     Model * (&srcModels)[N],UINT * (&srcKeys)[N]) {
+	for (size_t i=0;i<N;++i) { dstModels[i]=srcModels[i]; dstKeys[i]=srcKeys[i]; }
+}
+struct PlayerDatRollback {
+	LoadedCharacter staged{};
+	bool committed=false;
+	~PlayerDatRollback() { if (!committed) DropPlayerDat(staged); }
+};
+}
+bool WideParsePlayerDat(const void * data, UINT size, LoadedCharacter * character) {
+	using namespace jet2::xbox360::disc;
+	if (!character || character->textureCount || character->ribbonTextureKeys[0] ||
+		!EmptyPlayerDatGroup(character->models,character->partTextures) ||
+		!EmptyPlayerDatGroup(character->gizaModels,character->gizaPartTextures) ||
+		!EmptyPlayerDatGroup(character->shadowModels,character->shadowPartTextures) ||
+		!EmptyPlayerDatGroup(character->clothModels,character->clothPartTextures)) return false;
+	std::vector<PlayerDatRecord> records;
+	if (!player_dat_records(data,size,records)) return false;
+	std::vector<std::unique_ptr<ModelNodes>> built(records.size());
+	PlayerDatRollback transaction;
+	auto &c=transaction.staged;
+	// Preflight completo prima di chiamare CModel::Create o acquisire texture.
+	for (size_t i=0;i<records.size();++i) {
+		const auto &r=records[i];
+		if (r.kind==PlayerDatKind::PartKeys) {
+			UINT * keys=copy_player_part_keys(r.data,r.size);
+			if (!keys) return false;
+			switch(r.section) {
+			case 0:c.partTextures[r.index]=keys;break;
+			case 2:c.gizaPartTextures[r.index]=keys;break;
+			case 4:c.shadowPartTextures[r.index]=keys;break;
+			case 6:c.clothPartTextures[r.index]=keys;break;
+			}
+		} else if (r.kind==PlayerDatKind::Model) {
+			built[i].reset(new ModelNodes(r.data,r.size));
+			if (!built[i] || !built[i]->nodes) return false;
+		} else {
+			PlayerTexturePlan plan{};
+			if (!player_texture_plan(r.data,r.size,plan)) return false;
+		}
+	}
+	// Stessi flags, Create/CreateWithOutline e partTextures del parser originale.
+	for (size_t i=0;i<records.size();++i) {
+		const auto &r=records[i];
+		if (r.kind!=PlayerDatKind::Model) continue;
+		auto j=r.index;
+		auto nodes=built[i]->nodes;
+		switch(r.section) {
+		case 1: {
+			auto model=c.models[j]=new CLayeredModel;
+			if (!model) return false;
+			model->flags |=2; model->flags &=~8;
+			if (j!=0) model->flags |=4;
+			model->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,nodes);
+			model->partTextures=c.partTextures[j];
+			model->stage1Key=TextureKeyForKind(0); model->stage23Key=0x102; model->drawMode=5;
+			break;
+		}
+		case 3: {
+			auto model=c.gizaModels[j]=new CGizaModel;
+			if (!model) return false;
+			model->flags |=4;
+			model->Create(g_pMGameGLInterface,g_drawFactory,nodes);
+			model->partTextures=c.gizaPartTextures[j]; model->stage1Key=TextureKeyForKind(0);
+			break;
+		}
+		case 5: {
+			auto model=c.shadowModels[j]=new CShadowModel;
+			if (!model) return false;
+			model->flags |=2;
+			model->Create(g_pMGameGLInterface,g_drawFactory,nodes);
+			model->partTextures=c.shadowPartTextures[j];
+			break;
+		}
+		case 7: {
+			auto model=c.clothModels[j]=new CLayeredModel;
+			if (!model) return false;
+			model->flags |=2;
+			model->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,nodes);
+			model->partTextures=c.clothPartTextures[j];
+			model->stage1Key=TextureKeyForKind(0); model->stage23Key=0x102; model->drawMode=5; model->flags &=~8;
+			break;
+		}
+		}
+	}
+	// Texture registrate per ultime, come nel parser originale. Il metodo
+	// sized restituisce false se manca uno slot o se LoadTexture fallisce.
+	for (const auto &r:records) if (r.kind==PlayerDatKind::Texture) {
+		DWORD key=0;
+		if (!g_textureSlots.ParseTextureSized(r.data,r.size,key)) return false;
+		if (r.section==8) c.textureKeys[c.textureCount++]=key;
+		else c.ribbonTextureKeys[0]=key;
+	}
+	PublishPlayerDatGroup(character->models,character->partTextures,c.models,c.partTextures);
+	PublishPlayerDatGroup(character->gizaModels,character->gizaPartTextures,c.gizaModels,c.gizaPartTextures);
+	PublishPlayerDatGroup(character->shadowModels,character->shadowPartTextures,c.shadowModels,c.shadowPartTextures);
+	PublishPlayerDatGroup(character->clothModels,character->clothPartTextures,c.clothModels,c.clothPartTextures);
+	character->textureCount=c.textureCount;
+	memcpy(character->textureKeys,c.textureKeys,sizeof(c.textureKeys));
+	character->ribbonTextureKeys[0]=c.ribbonTextureKeys[0];
+	transaction.committed=true;
+	return true;
+}
+#endif

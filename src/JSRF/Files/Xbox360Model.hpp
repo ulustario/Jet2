@@ -75,11 +75,14 @@ inline std::uint8_t* copy_model_section(const void* data,std::size_t size) {
         }
     }
     if (visited!=nodes) return nullptr;
+    std::uint64_t nativeBytes=std::uint64_t(nodes)*128;
     for (std::size_t i=0;i<nodes;++i) {
         auto at=i*0x80;
         std::uint32_t mesh=0,materials=0,matCount=0,parts=0,partCount=0;
         if (!v.le32(at,mesh) || !v.le32(at+4,materials)|| !v.le32(at+0x6C,matCount) ||
             !v.le32(at+0x70,parts)|| !v.le32(at+0x74,partCount)) return nullptr;
+        nativeBytes += (mesh?32:0) + std::uint64_t(partCount)*32;
+        if (nativeBytes>64*1024*1024) return nullptr;
         if (materials && !partCount) matCount=1; // CollectTextures originale
         if ((matCount && !materials) || (partCount && !parts) ||
             !add(v,ranges,materials,matCount,20,Kind::Material,4) ||
@@ -170,7 +173,8 @@ inline bool player_dat_records(const void* data,std::size_t size,std::vector<Pla
 }
 inline std::uint32_t* copy_player_part_keys(const void* data,std::size_t size) {
     View v(data,size);
-    if (!size || size%4 || !v.fits(0,size) || size>64*1024*1024) return nullptr;
+    std::uint32_t count=0;
+    if (!size || size%4 || !v.fits(0,size) || size>64*1024*1024 || !v.le32(0,count) || count>size/4-1) return nullptr;
     auto out=static_cast<std::uint32_t*>(::operator new(size));
     if (!out) return nullptr;
     for(std::size_t i=0;i<size/4;++i) v.le32(i*4,out[i]);

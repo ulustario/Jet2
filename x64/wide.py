@@ -1975,6 +1975,10 @@ WIDE = {
          'rec->variantAnimations[j] = WideLoadMotion((const MotionDisc *)rec->variantAnimations[j]);'),
     ],
     'JSRF/Files/PlayerFileLoaders.cpp': [
+        ("case eREADCURRENTPLAYERPROGRESS_PARSEDAT:\n\t\tif (!this->FinishRead()) {\n\t\t\treturn FALSE;\n\t\t}\n\t\tthis->ParsePlayerDat((FileSection *)this->currentPlayerTempFileBuf, this->pendingCharacter);",
+         "case eREADCURRENTPLAYERPROGRESS_PARSEDAT:\n\t\tif (!this->FinishRead()) {\n\t\t\treturn FALSE;\n\t\t}\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideParsePlayerDat(this->currentPlayerTempFileBuf,this->fileSize,this->pendingCharacter)) return FALSE;\n#else\n\t\tthis->ParsePlayerDat((FileSection *)this->currentPlayerTempFileBuf, this->pendingCharacter);\n#endif"),
+        ("case eREADPLAYERPROGRESS_PARSEDAT:\n\t\tif (!this->FinishRead()) {\n\t\t\treturn FALSE;\n\t\t}\n\t\tthis->ParsePlayerDat((FileSection *)this->currentPlayerTempFileBuf, this->pendingCharacter);",
+         "case eREADPLAYERPROGRESS_PARSEDAT:\n\t\tif (!this->FinishRead()) {\n\t\t\treturn FALSE;\n\t\t}\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideParsePlayerDat(this->currentPlayerTempFileBuf,this->fileSize,this->pendingCharacter)) return FALSE;\n#else\n\t\tthis->ParsePlayerDat((FileSection *)this->currentPlayerTempFileBuf, this->pendingCharacter);\n#endif"),
         # I due state machine condividono il decoder bounded Player.bin su PowerPC.
         ("case eREADCURRENTPLAYERPROGRESS_PARSESHAREDANIMS:\n\t\tif (!this->FinishRead()) {\n\t\t\treturn FALSE;\n\t\t}\n\t\tthis->ParseSharedAnims(this->pendingSharedAnims->buf, this->pendingSharedAnims);",
          "case eREADCURRENTPLAYERPROGRESS_PARSESHAREDANIMS:\n\t\tif (!this->FinishRead()) {\n\t\t\treturn FALSE;\n\t\t}\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideParsePlayerBin(this->pendingSharedAnims->buf, this->fileSize, this->pendingSharedAnims->stats, this->pendingSharedAnims->tables, this->pendingSharedAnims->motions, this->pendingSharedAnims->cameraMotions)) return FALSE;\n#else\n\t\tthis->ParseSharedAnims(this->pendingSharedAnims->buf, this->pendingSharedAnims);\n#endif"),
@@ -2112,8 +2116,10 @@ WIDE = {
     ],
     # read through the Disc layouts (JSRF/Files/WideFiles.hpp)
     'JSRF/Core/CTextureSlots.cpp': [
+        ("inline void CTextureSlots::Free(TextureSlot * node) {",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\nbool CTextureSlots::ParseTextureSized(const void * data, size_t size, DWORD &key) {\n    jet2::xbox360::disc::PlayerTexturePlan plan{};\n    if (!jet2::xbox360::disc::player_texture_plan(data,size,plan)) return false;\n    UINT bucket=plan.key&0xFF;\n    for (TextureSlot * node=this->buckets[bucket];node!=NULL;node=node->next) {\n        if (node->key==plan.key) {\n            if (node->slot>=500 || node->refCount<=0) return false;\n            node->refCount++; key=plan.key; return true;\n        }\n    }\n    TextureSlot * node=this->freeHead;\n    if (!node) return false;\n    UINT slot=0;\n    for (;slot<500 && this->slotUsed[slot];++slot) {}\n    if (slot==500) return false;\n    TextureDesc desc{};\n    desc.data=const_cast<std::uint8_t*>(plan.pixels);\n    desc.width=plan.width; desc.height=plan.depth;\n    desc.flags=plan.flags; desc.levels=plan.levels;\n    // Registra soltanto dopo il risultato effettivo di LoadTexture.\n    if (g_pMGameGLInterface->LoadTexture(slot,&desc)<0) {\n        g_pMGameGLInterface->FreeTextures(slot);\n        return false;\n    }\n    this->freeHead=node->freeNext;\n    if (this->freeHead==NULL) this->freeTail=NULL;\n    this->freeCount--;\n    this->Link(node,plan.key,bucket);\n    this->slotUsed[slot]=TRUE;\n    node->slot=slot; key=plan.key;\n    return true;\n}\n#endif\n\ninline void CTextureSlots::Free(TextureSlot * node) {"),
         ('// A texture record of the files: the key, then the description, then the data\nstruct TextureRecord {\n\tUINT        key;\n\tDWORD       unused_0x04[3];\n\tTextureDesc desc;   // 0x10\n};\n',
-         '#include "../Files/WideFiles.hpp"   // TextureRecordDisc\n'),
+         '#include "../Files/WideFiles.hpp"   // TextureRecordDisc\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n#include "../Files/Xbox360PlayerTexture.hpp"\n#endif\n'),
         ('\tTextureRecord * record = (TextureRecord *)texData;\n',
          '\tconst TextureRecordDisc * record = (const TextureRecordDisc *)texData;\n'),
         ('\tTextureDesc * header = &record->desc;\n', ''),
@@ -2129,6 +2135,8 @@ WIDE = {
          'void CTextureSlots::ReleaseTextureList(UINT * handle) {\n\tUINT * block = handle;\n'),
     ],
     'JSRF/Core/CTextureSlots.hpp': [
+        ("DWORD ParseTexture(void * texData);",
+         "DWORD ParseTexture(void * texData);\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\tbool ParseTextureSized(const void * data, size_t size, DWORD &key);\n#endif"),
         ('UINT LoadFixedKeyTexture(int index, UINT texture);', 'UINT LoadFixedKeyTexture(int index, void * texture);'),
         ('DWORD ParseTextureList(void * records);', 'UINT * ParseTextureList(void * records);'),
         ('void ReleaseTextureList(DWORD handle);', 'void ReleaseTextureList(UINT * handle);'),
@@ -2426,6 +2434,8 @@ WIDE = {
         ('\tDWORD          entryList;  ', '\tCBufferEntryList * entryList;'),
     ],
     'MUSASHI/MGameGL.hpp': [
+        ("\t\t\tWORD width;   // 0x04\n\t\t\tWORD height;  // 0x06, or the depth of a volume texture",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\t\tWORD height;  // conserva dimensions: width nei 16 bit bassi\n\t\t\tWORD width;\n#else\n\t\t\tWORD width;   // 0x04\n\t\t\tWORD height;  // 0x06, or the depth of a volume texture\n#endif"),
         ('extern DWORD          g_device;', 'extern D3DDevice *   g_device;'),
         ('SetLightProperty(UINT index, UINT what, DWORD data);', 'SetLightProperty(UINT index, UINT what, size_t data);'),
     ],

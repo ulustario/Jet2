@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <xsdk/kernel.h>
 
 #if !defined(JET2_XBOX360_TARGET) || !defined(__BYTE_ORDER__) || __BYTE_ORDER__ != __ORDER_BIG_ENDIAN__
 #error "Gate clock eseguibile solo su Xbox 360 PPC32 big-endian"
@@ -19,8 +20,10 @@ extern "C" void HostStockLogicTick(void);
 extern "C" void D3DDevice_BlockUntilVerticalBlank();
 
 int main(){
+    DbgPrint("JET2_PREINIT_PHASE: main entered\n");
     int result=jet2_native_preinit_clock_regression();
     if(result)return result;
+    DbgPrint("JET2_PREINIT_PHASE: monotonic regression completed\n");
     // Il clock deve avanzare e attendere davvero: un timer/funzione vuota
     // supererebbe una verifica di sola monotonicità. Non è un test di
     // vblank hardware; la WSI non è stata creata in questo eseguibile.
@@ -35,6 +38,7 @@ int main(){
         previous=now;
     }
     const double elapsed=previous-start;
+    DbgPrint("JET2_PREINIT_PHASE: four pacing waits completed\n");
     // Quattro attese consecutive a REFRESH=59.94 devono richiedere
     // tempo reale, anche se la prima fosse al limite del periodo e
     // il runner host avesse jitter. Niente misura prestazioni.

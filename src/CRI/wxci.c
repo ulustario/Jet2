@@ -33,6 +33,9 @@ typedef struct {
 	Sint32 started;
 	Sint32 busy;
 } WXCI;
+#ifdef JET2_XBOX360_TARGET
+_Static_assert(sizeof(WXCI) == 0x150, "CRI original wxci_obj stride");
+#endif
 
 extern WXCI wxci_obj[40];
 extern char wxci_root_dir[256];

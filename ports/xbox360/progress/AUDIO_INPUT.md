@@ -87,3 +87,6 @@ Riferimenti tecnici vicini al codice: `ports/xbox360/audio_input/`,
 `AUDIO_INIT_LINK_MAP.md`, `CRI_ABI_AUDIT.md`. Ogni marker è riferito
 alla revisione che l'ha prodotto; i test delle revisioni successive
 possono ancora rilevare regressioni.
+
+## Stream ADX sintetico completo (nuovo gate)
+Preparato `jet2_game_audio_init_probe_stream` con fixture ADX a 48 kHz stereo non musicale, file temporaneo, due playback CRI completi sullo stesso handle, avanzamento campioni e contatori SDL realmente accettati. Sintassi host e struttura constexpr superate; il gate Xenia è da eseguire. Vedi `../audio_probe/ADX_STREAM.md`.

@@ -1496,6 +1496,23 @@ SDL_AudioStream * OpenDevice(spatial::Output output) {
 #endif
 }
 
+#ifdef JET2_XBOX360_TARGET
+// Contatori diagnostici opt-in: solo blocchi realmente accettati dalla SDL.
+// Nessuna copia di campioni e nessuna modifica al percorso normale.
+static unsigned s_streamProbe=0, s_streamProbeBlocks=0, s_streamProbeNonzero=0;
+static void ObserveProbeBlock(const float *samples,int count) {
+    if(!__atomic_load_n(&s_streamProbe,__ATOMIC_ACQUIRE)) return;
+    __atomic_add_fetch(&s_streamProbeBlocks,1,__ATOMIC_RELAXED);
+    for(int i=0;i<count;++i) {
+        const float v=samples[i];
+        if(v>0.00001f || v< -0.00001f) {
+            __atomic_add_fetch(&s_streamProbeNonzero,1,__ATOMIC_RELEASE);
+            break;
+        }
+    }
+}
+#endif
+
 unsigned __stdcall MixerThread(void *) {
 	sys::SoundThread();
 	// JSRF_MUTE=1, for tests: no device. The mixer still runs at its normal pace.
@@ -1610,6 +1627,7 @@ unsigned __stdcall MixerThread(void *) {
                 filled=false;
                 break;
             }
+            ObserveProbeBlock(samples,blockBytes/(int)sizeof(float));
 #else
 			SDL_PutAudioStreamData(stream, samples, blockBytes);
 #endif
@@ -1688,6 +1706,19 @@ extern "C" bool HostAudioSyntheticFrame(bool native,bool surround,float* measure
     s_buffers.pop_back();
     for(int c=0;c<6;++c) measured[c]=c<channels?output[(FRAME-1)*channels+c]:0;
     return true;
+}
+#endif
+
+#ifdef JET2_XBOX360_TARGET
+extern "C" void HostAudioStreamProbeEnable() {
+    // Solo un uso per processo prima dell'avvio del mixer.
+    __atomic_store_n(&s_streamProbeBlocks,0,__ATOMIC_RELAXED);
+    __atomic_store_n(&s_streamProbeNonzero,0,__ATOMIC_RELAXED);
+    __atomic_store_n(&s_streamProbe,1,__ATOMIC_RELEASE);
+}
+extern "C" void HostAudioStreamProbeSnapshot(unsigned *blocks,unsigned *nonzero) {
+    *nonzero=__atomic_load_n(&s_streamProbeNonzero,__ATOMIC_ACQUIRE);
+    *blocks=__atomic_load_n(&s_streamProbeBlocks,__ATOMIC_ACQUIRE);
 }
 #endif
 

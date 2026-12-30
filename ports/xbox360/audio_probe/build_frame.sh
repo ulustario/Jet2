@@ -14,7 +14,17 @@ mkdir -p "$5"
 out="$(realpath "$5")"
 [[ "$(git -C "$xsdk" rev-parse HEAD)" == 6fc921789543ca47eb869419dfef9fac35912999 ]]
 # Accetta il checkpoint preciso o un suo discendente integrato.
-git -C "$cpu" merge-base --is-ancestor 2be906c473362b129a85bbd86819023ab2de7bb5 HEAD
+# Il checkout Actions e' shallow: se il vecchio commit non e' presente
+# possiamo usare SOLO la checkout del progetto che stiamo realmente
+# compilando. Il CMake verifica i TU/headers e il linker le API.
+checkpoint=2be906c473362b129a85bbd86819023ab2de7bb5
+if git -C "$cpu" cat-file -e "$checkpoint^{commit}" 2>/dev/null; then
+    git -C "$cpu" merge-base --is-ancestor "$checkpoint" HEAD
+else
+    [[ "$(git -C "$cpu" rev-parse --is-shallow-repository)" == true ]]
+    [[ "$cpu" == "$(git -C "$root" rev-parse --show-toplevel)" ]]
+    echo "CPU runtime: checkout integrata shallow $(git -C "$cpu" rev-parse HEAD); verifica ABI tramite build reale."
+fi
 [[ -s "$sdl/SDL3Config.cmake" && -x "$toolchain/bin/powerpc-xsdk-elf-g++" ]]
 make -C "$xsdk" -j "$(nproc)" TOOLCHAIN="$toolchain/bin/powerpc-xsdk-elf-" build/libxsdk.a
 cmake -S "$root" -B "$out" -G Ninja \

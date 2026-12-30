@@ -27,6 +27,8 @@ extern "C" void ADXT_Destroy(ADX_TALK*);
 extern "C" void ADXT_Stop(ADX_TALK*);
 extern "C" int ADXT_GetStat(ADX_TALK*);
 extern "C" int ADXT_GetErrCode(ADX_TALK*);
+extern "C" int ADXT_GetNumSmplObuf(ADX_TALK*,int);
+extern "C" void ADXT_SetWaitPlayStart(ADX_TALK*,int);
 extern "C" void ADXT_GetTimeSfreq(ADX_TALK*,int*,int*);
 extern "C" void ADXT_StartFname(ADX_TALK*,char*);
 extern "C" void ADXCRS_Lock();
@@ -77,7 +79,28 @@ static int run() {
     for(int cycle=0;cycle<2;++cycle) {
         unsigned beforeBlocks=0,beforeNonzero=0;
         HostAudioStreamProbeSnapshot(&beforeBlocks,&beforeNonzero);
+        // La title/ending demo del gioco aspetta GetMusicState()==2:
+        // il suo manager rilascia WaitPlayStart solo a 0x2000 campioni.
+        // Riproduciamo espressamente la stessa soglia nel primo ciclo.
+        ADXT_SetWaitPlayStart(handle,cycle==0?1:0);
         ADXT_StartFname(handle,path);
+        if(cycle==0) {
+            bool ready=false;
+            int stat=0,error=0,buffered=0;
+            for(int i=0;i<200;++i) {
+                ADXCRS_Lock();
+                stat=ADXT_GetStat(handle); error=ADXT_GetErrCode(handle);
+                buffered=ADXT_GetNumSmplObuf(handle,0);
+                if(!error && stat==2 && buffered>=0x2000) {
+                    ADXT_SetWaitPlayStart(handle,0);ready=true;
+                }
+                ADXCRS_Unlock();
+                if(ready || error || stat>=3)break;
+                Sleep(25);
+            }
+            xsdk_log_write("JET2_ADX_STREAM_PREBUFFER ready=%d stat=%d error=%d buffered=%d",ready,stat,error,buffered);
+            if(!ready)return end(11);
+        }
         bool active=false, progressing=false, ended=false;
         int state=0,error=0,count=0,rate=0,previous=0;
         for(int i=0;i<600;++i) {

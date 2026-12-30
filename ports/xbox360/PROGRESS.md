@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 19:21 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 19:51 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,7 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-Ultima campagna [52811005195](https://github.com/ulustario/Jet2/actions/runs/52811005195), [commit f2b4560e](https://github.com/ulustario/Jet2/commit/f2b4560eab8704743d2ea1170fb22e9d31e0474c): **29/29 job riusciti**. Dopo setup3/visibilità e cattura GPU, ora passa anche vero script originale CMD45 carica risorse personaggio, WAIT 60 tick e CMD59 rilascio, clean shutdown su Xenia. Cache calda core295/295 hit 10,12s. Gioco completo/player non ancora collaudati.
+**Batch 33 su `xbox360-port`** · [a18e265a](https://github.com/ulustario/Jet2/commit/a18e265a8719568cbde6ab898b88c2cbd99efec4) · [run 52816836487](https://github.com/ulustario/Jet2/actions/runs/52816836487). L’audit degli shader è riuscito. Sono in corso le verifiche PowerPC e Xenia. La prova del frame nella campagna 31 si era fermata prima della cattura. L’ultimo collaudo interamente riuscito resta la [campagna 30](https://github.com/ulustario/Jet2/actions/runs/52811005195) con 29/29 job. Lo script ha caricato e rilasciato le risorse del personaggio. Lo spawn CMD73 ha per ora solo dati di prova verificati su host.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -19,9 +19,9 @@ Ultima campagna [52811005195](https://github.com/ulustario/Jet2/actions/runs/528
 | Endian | Toolkit letture esplicite LE/BE, buffer troncati e disallineati; test PowerPC per percorsi, modelli, stage, mesh, mappe, missioni, icone, cache, garage | compilazione gruppo loader effettivi riuscita nella campagna 21; collaudo con asset reali e integrazione bootstrap ancora necessari |
 | Memoria / OS | Xenia: memoria, ownership, diagnostica, filesystem, lettura/scrittura, salvataggi, storage, ABI; servizi nativi e regressione pre-main PASS | vita dei file, pressione descriptor, I/O e handle verificati nei test di servizi nativi; integrazione completa residua |
 | CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
-| Grafica | Vulkan4Xenon 1.0; pipeline, triangolo, BGRA/BC1/2/3, profondità e trasparenza, shader offline. Device Draw e composizione reali con confronto pixel su Xenia | pipeline/shader residui, stencil, GPU fisica/WSI; cache e riuso a memoria limitata |
+| Grafica | Vulkan4Xenon 1.0; pipeline, triangolo, BGRA/BC1/2/3, profondità e trasparenza, shader offline. Device Draw e composizione reali con confronto pixel su Xenia | verificare il frame CStage, i restanti shader e il display su hardware |
 | Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | inizializzazione audio e controller legacy PASS in Xenia; integrazione del flusso reale e verifica con risorse originali residue |
-| Gioco completo | XEX completo candidato collegato, bootstrap/Init/missione sintetica provati; gioco completo non ancora verificato | disco locale, bootstrap completo, link XEX, menu/title, ingresso in scena e gameplay reale, test regressione e console reale |
+| Gioco completo | XEX completo candidato collegato, bootstrap/Init/missione sintetica provati; gioco completo non ancora verificato | avvio da copia locale, menu, ingresso in scena, gameplay e console reale |
 
 ## Prove e cronologia verificabili
 - [52765333356](https://github.com/ulustario/Jet2/actions/runs/52765333356): 47 sorgenti originali + 5 bootstrap compilati, 24/27 prove guest passate; 3 errori relativi agli indici GPU (da non interpretare come guasto su hardware reale).
@@ -136,9 +136,21 @@ Ultima campagna [52811005195](https://github.com/ulustario/Jet2/actions/runs/528
 - [Safety fix Stage.bin](https://github.com/ulustario/Jet2/commit/1458a04e9957f9ceb84db562836c2857ccb36831): QueryStage indicizzava 3 elementi con sei selettori 2bit; rifiuto 3 nel parser nativo prima della copia, test malformati per ciascuno, baseline valida, ASan/UBSan PASS. Integrato nella campagna31.
 - [Pavimento originale](https://github.com/ulustario/Jet2/commit/6775febe3fce20be96e19e342ed83642d4740545) prossimo gate isolato: due triangoli upward ±8 y0, maschere reali, vero QueryStage/TraceSegment/NearestContact con hit/backface/mask/outside; host parser e sintassi oracle PASS, non ancora harness target. Audit CMD73→CPlayerSlots/CPlayerInput/CPlayer e necessità del primo tick physics/pose, skeleton e animazioni effettive, nessuna scorciatoia.
 
+### Esito campagna 31 — 30 dicembre, 19:25 CET
+- [Run 52811990322](https://github.com/ulustario/Jet2/actions/runs/52811990322) conclusa 29/30 success, regressioni character/stage visibility/boot tutte verdi; solo nuovo frame originale stage fallito. [Log effettivo](https://github.com/ulustario/Jet2/actions/runs/52811990322/artifacts/18266421438) raggiunge setup3/region originale, primo draw poi pixel shader generato assente dal catalogo offline: stage1 attr0000 FNV71525aef38fb9ce4 CRC bdb4bf81 bytes1935, HostFatal prima della cattura. Non è errore oracolo/PPM. Riprodurre HLSL generato esatto dalla configurazione sorgente o diagnostica esatta e compilazione offline verificando hash, senza fallback finto o bypass catalogo. Non dichiarare primo frame reale riuscito.
+- [Pavimento e stats cap](https://github.com/ulustario/Jet2/commit/91ad148cba19e68da1d5a8c6b6ff71544a0d371b), variante separata: QueryStage/TraceSegment/NearestContact con due triangoli upward normali, hit/maschera/backface/outside, reset query. Parser host GCC ASan/UBSan PASS, oracolo sintassi su header staged PASS, integrazione harness e gate successivi da verificare. Stats player `collider.partCnt` deve essere ≤12 perché SetupSphereQuery usa g_sphereColliderPartIds[12]; count12 accettato, fully-sized count13 respinto host ASan/UBSan, non toccati altri collider. Nessun player finto. Audit CMD73/CPlayerInput/CPlayer e despawn CMD77→wait prima FREE risorse.
+
+### Batch 32 e 33 — 30 dicembre 2026
+
+- [Batch 32](https://github.com/ulustario/Jet2/commit/3b0b9999d31c82a6a7e93ce2a8bc61cc31524471) aggiunge il test separato di collisione sul pavimento di CStage e il limite di 12 parti per il collider del player. Il primo collaudo Actions di queste modifiche avviene insieme al batch 33.
+- [Batch 33](https://github.com/ulustario/Jet2/commit/a18e265a8719568cbde6ab898b88c2cbd99efec4) integra la variante del pixel shader richiesta da CStage nel primo draw. La sorgente generata coincide con il log della campagna 31 per dimensione (1.935 byte), FNV64 `71525aef38fb9ce4` e CRC32 `bdb4bf81`. Il pacchetto completo rifiuta audit con voci mancanti, duplicate o estranee. Il test locale ha respinto anche il vecchio inventario senza `ps_527`.
+- [Audit Actions](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163492301932) superato. Compilati 97 vertex shader e 172 pixel shader. Dopo la deduplica e l’aggiunta del compositore e delle varianti di scala, 192 voci rimandano a 183 moduli Xenos distinti, con zero errori. Il [test host](https://github.com/ulustario/Jet2/blob/a18e265a8719568cbde6ab898b88c2cbd99efec4/ports/xbox360/test_stage_validation.sh) ha verificato la ricerca della chiave CStage, i descrittori e la corrispondenza tra ogni voce e il suo modulo.
+- [Dati sintetici CMD73](https://github.com/ulustario/Jet2/blob/a18e265a8719568cbde6ab898b88c2cbd99efec4/ports/xbox360/game_build/SYNTHETIC_PLAYER_SPAWN.md) verificati su host con GCC, ASan e UBSan. LeakSanitizer disattivato per incompatibilità con l’ambiente. Verificati comandi, flag, slot, risorse, scheletro a 18 ossa e pavimento. Rimossi il vecchio marker e i flag obsoleti dal manifest. Il test legge le strutture, senza eseguire lo spawn.
+
 ## Errori aperti e prossima campagna
-- Boot/Init/missione, setup3 CStage e visibilità, cattura offscreen fixture e cache calda confermati. Prossimi gate: vero comando caricamento personaggio/scheduler e un frame dell'engine originale, poi player/missioni e titolo. Il gioco completo, missioni reali, titolo/frame gameplay e display fisico richiedono ancora collaudo con copia autorizzata locale.
-- Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
+
+- Verificare [frame, collisioni e regressioni su Xenia](https://github.com/ulustario/Jet2/actions/runs/52816836487) prima di considerare risolto il blocco del primo draw. Servono entrambi i frame 640×480, il controllo PPM indipendente e l’uscita pulita del guest.
+- Restano da provare lo spawn e la rimozione del player sul target, l’avvio del gioco con dati locali autorizzati, titolo, missioni, input, audio, salvataggi e stabilità. Il display fisico e le prestazioni richiedono una Xbox 360.
 
 ## Dossier per area
 - [Formati binari, endian e asset](progress/ENDIAN_ASSETS.md)
@@ -156,7 +168,3 @@ Ultima campagna [52811005195](https://github.com/ulustario/Jet2/actions/runs/528
 - [Ricerca tecnica continua: port, toolchain e infrastruttura](progress/RESEARCH.md)
 
 Questo documento è l'indice ufficiale di avanzamento: non usa percentuali arbitrarie basate sul semplice numero di sorgenti.
-
-### Esito campagna 31 — 30 dicembre, 19:25 CET
-- [Run 52811990322](https://github.com/ulustario/Jet2/actions/runs/52811990322) conclusa 29/30 success, regressioni character/stage visibility/boot tutte verdi; solo nuovo frame originale stage fallito. [Log effettivo](https://github.com/ulustario/Jet2/actions/runs/52811990322/artifacts/18266421438) raggiunge setup3/region originale, primo draw poi pixel shader generato assente dal catalogo offline: stage1 attr0000 FNV71525aef38fb9ce4 CRC bdb4bf81 bytes1935, HostFatal prima della cattura. Non è errore oracolo/PPM. Riprodurre HLSL generato esatto dalla configurazione sorgente o diagnostica esatta e compilazione offline verificando hash, senza fallback finto o bypass catalogo. Non dichiarare primo frame reale riuscito.
-- [Pavimento e stats cap](https://github.com/ulustario/Jet2/commit/91ad148cba19e68da1d5a8c6b6ff71544a0d371b), variante separata: QueryStage/TraceSegment/NearestContact con due triangoli upward normali, hit/maschera/backface/outside, reset query. Parser host GCC ASan/UBSan PASS, oracolo sintassi su header staged PASS, integrazione harness e gate successivi da verificare. Stats player `collider.partCnt` deve essere ≤12 perché SetupSphereQuery usa g_sphereColliderPartIds[12]; count12 accettato, fully-sized count13 respinto host ASan/UBSan, non toccati altri collider. Nessun player finto. Audit CMD73/CPlayerInput/CPlayer e despawn CMD77→wait prima FREE risorse.

@@ -1,6 +1,6 @@
 # Jet2 Xbox 360 — Grafica / GPU / uscita video
 
-**Aggiornato:** 30 dicembre 2026, 14:47 UTC (15:47 Italia).  
+**Aggiornato:** 30 dicembre 2026, 19:51 CET.
 **Perimetro:** renderer nativo PowerPC/Xenos, compatibilità grafica del gioco originale, test riproducibili. Questo documento non contiene asset del gioco. Le modifiche sono state pubblicate su rami dedicati; il checkpoint del coordinatore integra i delta secondo l'esito dei gate.
 
 ## 1. Stato verificato in breve
@@ -11,13 +11,13 @@
 | Vulkan4Xenon 1.0, device/queue, memoria e readback | **PASS su Xenia** | Clear reale e 8.192 pixel verificati; poi triangolo RGB, upload e campionamento texture. |
 | Texture BGRA8, BC1, BC2, BC3 | **PASS su Xenia** | Fixture sintetiche, formato nativo, alpha/readback. Non è verifica di tutti gli asset JSRF. |
 | HLSL originale → SPIR-V 1.0 → Xenos | **PASS (offline e runtime fixture)** | DXC ufficiale, spirv-val e xost fissato; prova UBO/texture/sampler con shader sintetici. |
-| Catalogo degli shader baseline noti | **PASS (offline); moduli verificati su Xenia** | 97 VS fixed e 171 PS abbassati nativamente; 185 sorgenti uniche dopo deduplica. |
+| Catalogo degli shader | **Audit e test host superati** | [Batch 33](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163492301932) con 97 VS e 172 PS compilati. Il pacchetto completo ha 192 voci e 183 moduli distinti. La prova del frame su Xenia è in corso. |
 | Geometria indicizzata in Xenia | **FAIL identificato** | DMA index 16/32-bit non disegna anche tramite SDK diretto in questa configurazione Xenia. Non è dimostrato un difetto hardware. |
 | Fallback geometria espansa | **PASS su Xenia** | Stessi indici, attributi, ordine, depth e alpha; 2.448 pixel verificati. Percorso hardware indicizzato preservato. |
 | Vero `gpu::Device`, risorse | **PASS su Xenia** | Clear parziale, copy/readback 4.096 pixel, lookup shader e geometria espansa. |
 | Vero `gpu::Device::Submit` | **PASS su Xenia** | 4.096 pixel, geometria persistente e dinamica, UBO cambiato, guard band, 0 errori. |
 | Compositore + ScaledCopy originale | **PASS su Xenia offscreen** | Compositore 3.808 pixel, ScaledCopy 5.632 pixel n=1…4, 0 errori. Non è uscita HDMI fisica. |
-| Stencil, maschere, depthFailOp | **IMPLEMENTATO, runtime da verificare** | Gate aggiuntivo 4.096 pixel, ombre/spotlight originali: non dichiarato PASS finché eseguito. |
+| Stencil, maschere, depthFailOp | **PASS su Xenia** | [Campagna 17](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18251646580), 4.096 pixel verificati, zero errori. |
 | WSI fisica e vblank | **IMPLEMENTATO, hardware da verificare** | Acquire/fence/present reali, 720p FIFO, contatori interrupt; i gate offscreen non fingono display o vblank fisico. |
 | Riuso pipeline, sampler e UBO | **IMPLEMENTATO, runtime da verificare** | Cache limitate, sincronizzazione invariata; nessuna affermazione di FPS. |
 | Main originale del gioco | **IN INTEGRAZIONE** | Provider GPU reale pronto; compilazione/link del main e avvio con copia legittima restano da confermare. |

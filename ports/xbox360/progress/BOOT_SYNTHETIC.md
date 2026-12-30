@@ -40,7 +40,11 @@ Artefatto da conservare: directory `$GAME_BUILD/synthetic-boot/` intera, con XEX
 - `JET2_SYNTHETIC_BOOT shader objects VS=153/153 PS=11/11`;
 - `JET2_SYNTHETIC_BOOT PASS: original constructor, font/RT, shader objects, native audio/input and shutdown` e uscita guest pulita.
 
-**Verifica attuale:** helper agganciato al codice staged originale e test del decoder host ASan/UBSan riusciti (LeakSanitizer disattivato perché incompatibile con sandbox); 5632 B generati da Python; TU harness compilata in oggetto host reale. Non ancora link/esecuzione PPC del costruttore, che dipende dall'integrazione dei provider. Questa è la prossima barriera concreta, non un risultato già ottenuto.
+**Prima verifica su host:** helper agganciato al codice staged originale e test del decoder host ASan/UBSan riusciti (LeakSanitizer disattivato perché incompatibile con sandbox); 5632 B generati da Python; TU harness compilata in oggetto host reale.
+
+**Risultati guest.** Il [boot della campagna 28](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18265160184) ha completato il costruttore, l’inizializzazione audio e input, la creazione degli shader e la chiusura con stato 0. La [campagna 29](https://github.com/ulustario/Jet2/actions/runs/52808556069) ha verificato setup3 e visibilità. La [campagna 30](https://github.com/ulustario/Jet2/actions/runs/52811005195) ha verificato il caricamento CMD45, l’attesa di 60 tick e il rilascio CMD59.
+
+**Batch 33.** Il [test delle risorse sintetiche CMD73](https://github.com/ulustario/Jet2/blob/a18e265a8719568cbde6ab898b88c2cbd99efec4/ports/xbox360/game_build/test_player_spawn_fixture.cpp) verifica sul computer di compilazione gli otto comandi, i flag da `0x1B0` a `0x1B7` e lo slot 4. L’esecuzione di CMD73 e CMD77 sul target rimane da dimostrare. Vedi il [registro delle campagne](../PROGRESS.md).
 
 ## Progressione
 

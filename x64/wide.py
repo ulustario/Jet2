@@ -3,6 +3,10 @@ x64/edits.py and x64/ptr32_fixes.py. Files in src/ are changed directly.
 """
 
 WIDE = {
+    'JSRF/Files/CPlayDemo.cpp': [
+        ("g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, this->file->bytes[1]);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\tg_lpActMan->SetGlobal(eGLOBAL_CHAPTER, (this->file->missionCode >> 8) & 0xFF);\n#else\n\tg_lpActMan->SetGlobal(eGLOBAL_CHAPTER, this->file->bytes[1]);\n#endif"),
+    ],
     # moved four bytes per slot
     'JSRF/Sound/TrtSoundXbox.cpp': [
         ('(this->wavInfoArrCount - i) * 4 - 4);', '(this->wavInfoArrCount - i - 1) * sizeof(*slot));'),
@@ -552,6 +556,8 @@ WIDE = {
          '\t\tcase 1: return (void *)(size_t)file->textures2[z];'),
     ],
     'JSRF/Files/CacheCarEndingFiles.cpp': [
+        ("this->KeepEndingPlayDemo(this->endingDemo.file);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideLoadDemoSized(&this->endingDemo,this->endingDemo.file,this->fileSize)) return FALSE;\n#else\n\t\tthis->KeepEndingPlayDemo(this->endingDemo.file);\n#endif"),
         ('BOOL FileManager::readCacheTable() {\n\tchar pathBuf[260];\n',
          '#include "WideFiles.hpp"   // CacheTableDisc\n'
          '// Built from the file, which stays loaded since the paths point into it\n'
@@ -1800,6 +1806,12 @@ WIDE = {
          "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tcase 3: return p->tables && z<p->tableCount ? p->tables[z] : NULL;\n#else\n\t\tcase 3: return p->tables[z];\n#endif"),
     ],
     'JSRF/Files/TitleFiles.cpp': [
+        ("this->MakeTitleDatTables(this->titleDat);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideParseTitleDat(&this->title,this->titleDat,this->fileSize)) return FALSE;\n#else\n\t\tthis->MakeTitleDatTables(this->titleDat);\n#endif"),
+        ("this->MakeTitleBinTables(this->title.bin);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideParseTitleBin(&this->title,this->title.bin,this->fileSize)) return FALSE;\n#else\n\t\tthis->MakeTitleBinTables(this->title.bin);\n#endif"),
+        ("this->KeepTitlePlayDemo(this->playdemo.file);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideLoadDemoSized(&this->playdemo,this->playdemo.file,this->fileSize)) return FALSE;\n#else\n\t\tthis->KeepTitlePlayDemo(this->playdemo.file);\n#endif"),
         ('this->title.motions = (Motion **)operator new(this->title.motionCount * 4);',
          'this->title.motions = (Motion **)operator new(this->title.motionCount * sizeof(*this->title.motions));'),
         ('this->title.partTextures = (UINT **)operator new(this->title.partTexturesCount * 4);',

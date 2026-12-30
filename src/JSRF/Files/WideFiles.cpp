@@ -9,6 +9,8 @@
 #include "Xbox360StageExtras.hpp"
 #include "Xbox360Map.hpp"
 #include "Xbox360BootResources.hpp"
+#include "Xbox360Cache.hpp"
+#include "Xbox360Demo.hpp"
 #include <memory>
 #endif
 #include <string.h>
@@ -18,6 +20,8 @@
 #include "PlayerFile.hpp"
 #include "PlayerFileLoaders.hpp"
 #include "MapStageLoaders.hpp"
+#include "../Menu/CUncoveredPauseMenu.hpp"
+#include "../Mission/CMission.hpp"
 #include "../Core/CTextureSlots.hpp"
 #endif
 
@@ -1109,5 +1113,128 @@ bool WideParseSprNormDat(SprNormFiles * sprites,const void * data,size_t size) {
 	sprites->models=mt.release();sprites->modelCount=meshes.size();
 	sprites->entryList=reinterpret_cast<decltype(sprites->entryList)>(entry.release());
 	refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideRelocateCacheTable(void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	static_assert(sizeof(SCacheTable)==8 && sizeof(char*)==4,"cache table native PPC32");
+	if(!data || reinterpret_cast<std::uintptr_t>(data)%4)return false;
+	CachePathPlan plan;
+	if(!cache_path_plan(data,size,plan))return false;
+	auto base=static_cast<char*>(data);
+	auto table=static_cast<SCacheTable*>(data);
+	// I puntatori hanno 4 byte su Xenon; le stringhe non cambiano.
+	table->count=plan.paths.size();
+	table->paths=plan.paths.empty()?NULL:reinterpret_cast<char**>(base+plan.array);
+	for(size_t i=0;i<plan.paths.size();++i)table->paths[i]=base+plan.paths[i];
+	return true;
+}
+
+bool WideParseTitleBin(TitleFile * title,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!title||title->partTextures||title->motions)return false;
+	MapPlan plan;
+	if(!map_plan(data,size,true,plan,false)||plan.groups[1].entries.empty()||!plan.groups[1].entries[0].data)return false;
+	for(size_t i=0;i<title->modelCount;++i)
+		if(title->models[i]&&i>=plan.groups[0].entries.size())return false;
+	SprNormFiles proxy{};
+	if(!WideParseSprNormBin(&proxy,data,size))return false;
+	title->partTextures=proxy.partTextures;title->partTexturesCount=proxy.partTexturesCount;
+	title->motions=proxy.motions;title->motionCount=proxy.motionCount;
+	return true;
+}
+bool WideParseTitleDat(TitleFile * title,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!title||title->models||title->textures)return false;
+	MapPlan plan;
+	if(!map_plan(data,size,false,plan))return false;
+	auto &textures=plan.groups[0].entries;auto &meshes=plan.groups[1].entries;
+	if(meshes.size()<7)return false;
+	for(size_t i=0;i<7;++i)if(!meshes[i].data)return false; // CTitleScreen usa i 7 senza null check
+	TextureRefs refs;refs.keys.reserve(textures.size());
+	std::vector<std::unique_ptr<ModelNodes>> built(meshes.size());
+	std::vector<std::unique_ptr<CModel>> models(meshes.size());
+	for(size_t i=0;i<meshes.size();++i)if(meshes[i].data){
+		built[i].reset(new ModelNodes(meshes[i].data,meshes[i].size));
+		if(!built[i]||!built[i]->nodes)return false;
+	}
+	std::unique_ptr<DWORD,RawDelete> tt(static_cast<DWORD*>(operator new(textures.size()*sizeof(DWORD))));
+	std::unique_ptr<CModel*,RawDelete> mt(static_cast<CModel**>(operator new(meshes.size()*sizeof(CModel*))));
+	if((textures.size()&&!tt)||(meshes.size()&&!mt))return false;
+	for(size_t i=0;i<textures.size();++i){
+		DWORD key=0xFFFFFFFF;
+		if(textures[i].data&&!refs.acquire(textures[i].data,textures[i].size,key))return false;
+		tt.get()[i]=key;
+	}
+	for(size_t i=0;i<meshes.size();++i)if(built[i]){
+		models[i].reset(new CModel);auto m=models[i].get();if(!m)return false;
+		m->flags|=0x40;m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+		m->flags&=~1;m->flags&=~8;
+	}
+	for(size_t i=0;i<models.size();++i)mt.get()[i]=models[i].release();
+	title->textures=tt.release();title->textureCount=textures.size();
+	title->models=mt.release();title->modelCount=meshes.size();
+	refs.committed=true;return true;
+}
+
+bool WideLoadDemoSized(LoadedDemo * demo,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!demo)return false;
+	DemoPlan plan;
+	if(!demo_plan(data,size,plan))return false;
+	View v(data,size);auto raw=static_cast<const std::uint8_t*>(data);
+	struct Owned { const void* origin;std::unique_ptr<void,RawDelete> data; };
+	std::vector<Owned> owned;
+	std::unique_ptr<DemoEntry,RawDelete> entries(static_cast<DemoEntry*>(operator new(plan.entries.size()*sizeof(DemoEntry))));
+	if(!entries)return false;
+	std::memset(entries.get(),0,plan.entries.size()*sizeof(DemoEntry));
+	for(size_t i=0;i<plan.entries.size();++i){
+		auto &e=plan.entries[i];auto &dst=entries.get()[i];dst.frames=e.frames;
+		for(unsigned j=0;j<4;++j)if(e.players[j]){
+			auto span=demo_span(plan.players,e.players[j]);if(!span)return false;
+			std::unique_ptr<void,RawDelete> store(operator new(sizeof(PlayerStart)+span->size-52));
+			if(!store)return false;
+			auto player=static_cast<PlayerStart*>(store.get());
+			std::memset(player,0,sizeof(PlayerStart));
+			auto off=span->offset;
+			v.integer(off,Order::Little,player->state);v.integer(off+4,Order::Little,player->startFlags);
+			v.f32(off+8,player->startSpeed);v.f32(off+12,player->startPosition.x);v.f32(off+16,player->startPosition.y);v.f32(off+20,player->startPosition.z);
+			for(unsigned k=0;k<3;++k)v.integer(off+24+k*4,Order::Little,player->startAngles[k]);
+			v.integer(off+36,Order::Little,player->movementState);v.integer(off+40,Order::Little,player->recordOffset);
+			if(span->size>52){
+				player->inputRecord=reinterpret_cast<DWORD*>(player+1);
+				if(!demo_input_to_native(raw+off+52,span->size-52,player->inputRecord))return false;
+			}
+			dst.players[j]=player;owned.push_back({raw+off,std::move(store)});
+		}
+		dst.cameraCount=e.cameraCount;
+		std::unique_ptr<void,RawDelete> camStore(operator new(e.cameraCount*sizeof(DemoCamEntry)));
+		if(!camStore)return false;
+		auto cameras=static_cast<DemoCamEntry*>(camStore.get());
+		std::memset(cameras,0,e.cameraCount*sizeof(DemoCamEntry));
+		for(size_t j=0;j<e.cameraCount;++j){
+			auto at=std::size_t(e.cameras)+j*48;auto &c=cameras[j];
+			std::uint32_t key=0;
+			v.integer(at,Order::Little,c.frames);v.integer(at+4,Order::Little,c.flags);v.integer(at+8,Order::Little,c.mode);v.le32(at+12,key);
+			v.f32(at+16,c.pose.eye.x);v.f32(at+20,c.pose.eye.y);v.f32(at+24,c.pose.eye.z);
+			v.f32(at+28,c.pose.target.x);v.f32(at+32,c.pose.target.y);v.f32(at+36,c.pose.target.z);
+			v.integer(at+40,Order::Little,c.pose.fov);v.integer(at+44,Order::Little,c.pose.roll);
+			if(key){
+				auto span=demo_span(plan.keys,key);if(!span)return false;
+				std::unique_ptr<void,RawDelete> motion(build_camera_copy<CameraAnim,CameraPath,CameraKeyVector,CameraKeyValue>(raw+key,span->size));
+				if(!motion)return false;
+				c.keys=static_cast<CameraAnim*>(motion.get());
+				owned.push_back({raw+key,std::move(motion)});
+			}
+		}
+		dst.cameras=cameras;owned.push_back({raw+e.cameras,std::move(camStore)});
+	}
+	for(auto &a:owned)WideOwn(a.origin,a.data.release());
+	demo->count=plan.entries.size();demo->missionCode=plan.mission;
+	for(unsigned i=0;i<4;++i)demo->charIds[i]=plan.chars[i];
+	demo->entries=entries.release();WideOwn(data,demo->entries);
+	return true;
 }
 #endif

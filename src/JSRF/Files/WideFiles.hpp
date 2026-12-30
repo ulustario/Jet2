@@ -391,6 +391,12 @@ bool WideLoadLogoTextures(const void * data,size_t size,DWORD * dst);
 struct SprNormFiles;
 bool WideParseSprNormBin(SprNormFiles * sprites,const void * data,size_t size);
 bool WideParseSprNormDat(SprNormFiles * sprites,const void * data,size_t size);
+bool WideRelocateCacheTable(void * data,size_t size);
+struct TitleFile;
+struct LoadedDemo;
+bool WideParseTitleBin(TitleFile * title,const void * data,size_t size);
+bool WideParseTitleDat(TitleFile * title,const void * data,size_t size);
+bool WideLoadDemoSized(LoadedDemo * demo,const void * data,size_t size);
 #endif
 struct StageBuilt {
 	struct Collisions *     collisions;

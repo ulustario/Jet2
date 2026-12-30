@@ -95,8 +95,16 @@ bool load_player_bin(const void* data,std::size_t size,Stats*& stats,Tables*& ta
         if (t) ::operator delete(t);
         return false;
     }
-    if (s) { owner(sr.data,s); stats=reinterpret_cast<Stats*>(s); }
-    if (t) { owner(tr.data,t); tables=reinterpret_cast<Tables*>(t); }
+    if (s) {
+        if constexpr(std::is_invocable_v<Owner,const void*,void*,std::size_t>) owner(sr.data,s,sr.size);
+        else owner(sr.data,s);
+        stats=reinterpret_cast<Stats*>(s);
+    }
+    if (t) {
+        if constexpr(std::is_invocable_v<Owner,const void*,void*,std::size_t>) owner(tr.data,t,tr.size);
+        else owner(tr.data,t);
+        tables=reinterpret_cast<Tables*>(t);
+    }
     return true;
 }
 } // namespace jet2::xbox360::disc

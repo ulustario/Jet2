@@ -5,6 +5,7 @@
 #include "Xbox360PlayerBin.hpp"
 #include "Xbox360Model.hpp"
 #include "Xbox360PlayerTexture.hpp"
+#include "Xbox360StageBin.hpp"
 #include <memory>
 #endif
 #include <string.h>
@@ -262,7 +263,9 @@ bool WideParsePlayerBin(const void * data, UINT size, PlayerStatsBlock * &stats,
 	static_assert(sizeof(ColliderSpherePart)==0x24);
 	return jet2::xbox360::disc::load_player_bin<Motion, BoneKeys, D3DVECTOR, AngleTriple,
 		CameraAnim, CameraPath, CameraKeyVector, CameraKeyValue>(data,size,stats,tables,motions,cameras,
-		[](const void * source, void * built) { WideOwn(source,built); });
+		[](const void * source, void * built, size_t bytes=0) {
+			if (bytes) WideOwnSized(source,built,bytes); else WideOwn(source,built);
+		});
 }
 bool WideParseMiscBin(const void * data, UINT size, Motion * (&motions)[9], CameraAnim * (&cameras)[5]) {
 	return jet2::xbox360::disc::load_misc_animations<Motion, BoneKeys, D3DVECTOR, AngleTriple,
@@ -576,6 +579,18 @@ StageBuilt::~StageBuilt() {
 		operator delete(blocks[i]);
 	}
 }
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+StageBin * WideLoadStageBin(const void * data, size_t size) {
+	std::unique_ptr<void,void(*)(void*)> native(jet2::xbox360::disc::copy_stage_bin(data,size),
+		[](void * p){operator delete(p);});
+	if (!native) return NULL;
+	StageBin * stage = new StageBin(native.get());
+	if (!stage) return NULL;
+	stage->ownedStageFile = native.release();
+	return stage;
+}
+#endif
 
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 namespace {

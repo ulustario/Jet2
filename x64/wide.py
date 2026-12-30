@@ -1605,6 +1605,8 @@ WIDE = {
          '\t\t\treturn (void *)(size_t)files->textures[z];'),
     ],
     'JSRF/Files/MapStageLoaders.cpp': [
+        ('this->stagePending->stageBin = new StageBin(this->stagePending->stageBinFileBuf);',
+         '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tthis->stagePending->stageBin = WideLoadStageBin(this->stagePending->stageBinFileBuf,this->fileSize);\n\t\tif (!this->stagePending->stageBin) return FALSE;\n#else\n\t\tthis->stagePending->stageBin = new StageBin(this->stagePending->stageBinFileBuf);\n#endif'),
         ('this->mapPending->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);',
          'this->mapPending->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*this->mapPending->partTextures));'),
         ('this->mapPending->motions = (Motion * __ptr32 *)operator new(section->count * 4);',
@@ -2105,12 +2107,12 @@ WIDE = {
          '\t\tREGIONS(this->fileVisuals)[i].colourZones2.o += (UINT)this->fileVisuals;\n'
          '\t\tREGIONS(this->fileVisuals)[i].lightZones.o += (UINT)this->fileVisuals;\n'
          '\t}\n',
-         '\tthis->built = new StageBuilt(stgBinBuf);\n'
+         '\tthis->built = new StageBuilt(stgBinBuf);\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\tthis->ownedStageFile = NULL;\n#endif\n'
          '\tthis->collisions = this->built->collisions;\n'
          '\tthis->fileRails = &this->built->railLists;\n'
          '\tthis->fileVisuals = this->built->visuals;\n'),
         ('\tif (this->modelSets != NULL) {\n\t\toperator delete(this->modelSets);\n\t}\n}\n',
-         '\tif (this->modelSets != NULL) {\n\t\toperator delete(this->modelSets);\n\t}\n\tdelete this->built;\n}\n'),
+         '\tif (this->modelSets != NULL) {\n\t\toperator delete(this->modelSets);\n\t}\n\tdelete this->built;\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\toperator delete(this->ownedStageFile);\n#endif\n}\n'),
         ('// Turns an offset from base into a pointer\n#define RELOCATE(field, base) ((field)->p = (BYTE *)(base) + (field)->o)\n',
          ''),
     ],
@@ -2193,7 +2195,7 @@ WIDE = {
         ('\tStageCollisions * collisions;   // 0x08\n', '\tCollisions *      collisions;   // 0x08, StageBuilt::collisions\n'),
         ('\tStageRails *      fileRails;    // 0x0C\n', '\tGrindPathGroup * * fileRails;   // 0x0C, the address of StageBuilt::railLists\n'),
         ('\tStageBinFile *    fileBuf;           // 0xC48\n',
-         '\tStageBinFile *    fileBuf;           // 0xC48\n\tstruct StageBuilt * built;           // WideFiles.hpp\n'),
+         '\tStageBinFile *    fileBuf;           // 0xC48\n\tstruct StageBuilt * built;           // WideFiles.hpp\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\tvoid * ownedStageFile;\n#endif\n'),
         ('\tStageCollisions * GetCollisions() { return this->collisions; }', '\tCollisions * GetCollisions() { return this->collisions; }'),
         ('\tStageRails * GetRails() { return this->fileRails; }', '\tGrindPathGroup * __ptr32 * GetRails() { return this->fileRails; }'),
     ],

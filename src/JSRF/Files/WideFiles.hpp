@@ -375,6 +375,10 @@ static_assert(offsetof(StageVisualDisc, pad114) == 0x114, "StageVisualDisc pad11
 // A stage file's records as the game's, built without changing the file. The plain arrays (vertices, triangles,
 // nodes, objects, sub-regions, visible lists, zones) stay in the file's block, which must outlive this. Shared paths
 // are built once.
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+struct StageBin;
+StageBin * WideLoadStageBin(const void * data, size_t size);
+#endif
 struct StageBuilt {
 	struct Collisions *     collisions;
 	struct GrindPathGroup * railLists;   // the cells; the grind path list's header is this member's address

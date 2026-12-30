@@ -42,7 +42,15 @@ static int run_fixture(const wchar_t* folder) {
     offset.QuadPart=4;
     if(!SetFilePointerEx(file,offset,nullptr,FILE_BEGIN)||!SetEndOfFile(file)||!GetFileSizeEx(file,&size)||size.QuadPart!=4)
         return bad("truncate");
-    if(!CloseHandle(file))return bad("close");
+    HANDLE duplicate=nullptr;
+    if(!DuplicateHandle(GetCurrentProcess(),file,GetCurrentProcess(),&duplicate,0,FALSE,DUPLICATE_SAME_ACCESS))
+        return bad("duplicate handle");
+    if(!CloseHandle(file)){CloseHandle(duplicate);return bad("close");}
+    file=duplicate;
+    offset.QuadPart=0;
+    if(!SetFilePointerEx(file,offset,nullptr,FILE_BEGIN)||!ReadFile(file,got,3,&done,nullptr)||
+       done!=3||memcmp(got,bytes,3))return bad("read duplicate after original close");
+    if(!CloseHandle(file))return bad("close duplicate");
     file=INVALID_HANDLE_VALUE;
     if(!CopyFileW(name.c_str(),copy.c_str(),TRUE))return bad("copy");
     if(CopyFileW(name.c_str(),copy.c_str(),TRUE))return bad("copy fail if exists");

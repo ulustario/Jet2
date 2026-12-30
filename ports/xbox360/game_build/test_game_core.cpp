@@ -33,6 +33,9 @@ int main() {
     if (int status = test_graph()) return 20 + status;
     if (int status = test_regions()) return 40 + status;
     if (int status = test_abi()) return 60 + status;
+#ifdef JET2_REAL_MATH
+    jet2_core_log("JET2_REAL_GAME_MATH PASS: matrix GraphSearch, real IsInVolume");
+#endif
 #ifdef JET2_CORE_HOST
     std::puts("JET2_XTL_ABI PASS: integers, GUID, COM");
 #else

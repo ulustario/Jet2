@@ -286,3 +286,62 @@ danno diagnostiche e simboli, inclusi quelli diretti forniti e rimanenti.
 Non avviare un eseguibile gioco finché i simboli operativi non hanno
 implementazioni native e i percorsi errore di inizializzazione sono
 verificati. Le fixture restano esclusivamente nel test.
+
+## Matematica MUSASHI reale e hook BE
+
+Opzione -DJET2_USE_REAL_MATH=ON con repository contenente il modulo
+x64/xbox360/portable_sse.hpp dell'agente SIMD. Il target riusa le cinque
+unità effettive MMath/MMatrix/CollisionPlane/MatrixStack/MatrixQuaternions
+e le implementazioni originali GameHelpers. Niente mock di vDistSquared,
+PushMatrix/LoadMatrix/TransformVertex/PopMatrix o IsInVolume nel test:
+i casi GraphSearch con matrice e regioni dentro/fuori dal cubo usano ora
+quelle funzioni reali. Lo stato stack del test è memoria locale allineata
+e inizializzata come l'originale; non è un'implementazione finta di
+VirtualAlloc. Link GC elimina le routine inizializzazione non usate dal
+test. Il gioco vero richiede invece il servizio memoria nativo.
+Il test host ha prodotto JET2_REAL_GAME_MATH PASS (16 oggetti effettivi
+del sottogruppo necessario, archivio, link e runtime con tutti i marker).
+Il gate PPC necessita della toolchain; JET2_LINK_BOOTSTRAP impone ora
+JET2_USE_REAL_MATH e lista esplicita di librerie backend.
+
+Preparazione BE opzionale e rigorosa: dopo integrazione del modulo
+ports/xbox360/native32_endian.py e sue trasformazioni WIDE approvate,
+```sh
+python3 -B ports/xbox360/game_build/prepare_game.py --native-endian --output build/game-native-be
+```
+Il flag non applica wide.py in blocco: usa apply_native32_endian
+per-file prima dei fixup math/core, con SHA sorgente/preparato registrati.
+Se il modulo manca il comando fallisce esplicitamente. Il helper BE
+è stato verificato dall'agente endian su dieci file, la combinazione con
+questo target deve ancora essere provata dopo merge.
+
+## Gate integrato sul checkpoint a3e208c3
+
+Verificato staging `--native-endian` e inventario deterministico sullo
+snapshot effettivo integrato a3e208c3, con submodule c4180434. Compilati
+tutti i 47 originali core e le cinque unità math reali (52/52) più GUID,
+link ed esecuzione host: tutti cinque marker PASS, incluso
+JET2_REAL_GAME_MATH PASS. Il target game link richiede ora
+native_endian=true e real math, con backend reali espliciti.
+
+Con `--native-endian` il preparatore seleziona un archivio separato
+`jet2_game_native_data` per sette TU: FileManager, FileTypeReaders,
+CTextureSlots, WideFiles, MapStageLoaders, PlayerFileLoaders, StageBin.
+È un gate esplicito PPC32 (EXCLUDE_FROM_ALL) da compilare separatamente:
+```sh
+cmake --build build/xbox360-game-ppc --target jet2_game_native_data
+```
+Il corretto comportamento dei raw buffer va verificato su PPC32;
+non usare cast troncanti per far compilare artificialmente l'host.
+Audit host attuale: FileManager e WideFiles compilano; cinque bloccati
+dai cast puntatore→DWORD/UINT LP64, da riesaminare sul target. Il
+contratto XCreateSaveGame/signature/MU è dichiarato, e InterlockedExchange
+usa un'operazione atomica GCC nativa. Il salto goto fail di FileManager
+è sostituito dalle stesse istruzioni di cleanup nel suo scope originale.
+Il report è native_data_host_report.json.
+
+Il flag `--native-renderer` genera NativeRendererAliases.cpp tramite
+l'helper verificato dell'agente SIMD (provenienza aliases.asm, nessuna
+definizione fittizia). Testato inventario SHA e staging BE+renderer
+sul checkpoint a3e208c3 con helper 92ea10cc. Il modulo renderer statico
+separato dovrà includere questa unità generata, evitando doppioni math.

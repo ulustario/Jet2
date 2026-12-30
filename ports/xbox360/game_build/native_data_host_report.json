@@ -1,0 +1,79 @@
+{
+  "blocked": 5,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "first_causes": {
+    "cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘PlayerStatsBlock*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘StageCollisions*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘char*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1
+  },
+  "flags": [],
+  "passed": 2,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/FileManager.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/FileTypeReaders.cpp:28:34: error: cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/FileTypeReaders.cpp:29:32: error: cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/FileTypeReaders.cpp:224:9: error: ‘WIN32_FIND_DATA’ was not declared in this scope",
+        "JSRF/Files/FileTypeReaders.cpp:225:46: error: ‘wfd’ was not declared in this scope",
+        "JSRF/Files/FileTypeReaders.cpp:225:25: error: ‘FindFirstFile’ was not declared in this scope"
+      ],
+      "path": "JSRF/Files/FileTypeReaders.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/CTextureSlots.cpp:364:16: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Core/CTextureSlots.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/WideFiles.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/MapStageLoaders.cpp:483:35: error: cast from ‘char*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/MapStageLoaders.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/PlayerFileLoaders.cpp:105:128: error: cast from ‘PlayerStatsBlock*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/PlayerFileLoaders.cpp:153:106: error: cast from ‘PlayerTables*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/PlayerFileLoaders.cpp:181:128: error: cast from ‘PlayerStatsBlock*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/PlayerFileLoaders.cpp:229:106: error: cast from ‘PlayerTables*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/PlayerFileLoaders.cpp:834:22: error: ‘i’ was not declared in this scope; did you mean ‘id’?"
+      ],
+      "path": "JSRF/Files/PlayerFileLoaders.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/StageBin.cpp:601:45: error: cast from ‘StageCollisions*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/StageBin.cpp:621:37: error: cast from ‘StageRails*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/StageBin.cpp:628:47: error: cast from ‘StageRails*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/StageBin.cpp:637:40: error: cast from ‘StageVisuals*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/StageBin.cpp:638:41: error: cast from ‘StageVisuals*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/StageBin.cpp",
+      "role": "native-data"
+    }
+  ]
+}

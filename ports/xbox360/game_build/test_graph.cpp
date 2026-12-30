@@ -7,6 +7,7 @@
 // g_scratchPad proviene ora dalla vera unità dati JSRF/data_00231D40.cpp.
 // Il test non deve percorrere il caso matrice: finché il backend matematico
 // non viene collegato, qualsiasi suo utilizzo è un fallimento reale.
+ #ifndef JET2_REAL_MATH
 void PushMatrix() { std::abort(); }
 void PopMatrix() { std::abort(); }
 void LoadMatrix(float*) { std::abort(); }
@@ -15,6 +16,7 @@ float vDistSquared(D3DVECTOR* u, D3DVECTOR* v) {
     const float x = u->x - v->x, y = u->y - v->y, z = u->z - v->z;
     return x*x + y*y + z*z;
 }
+#endif
 
 #ifndef JET2_CORE_HOST
 static_assert(sizeof(GraphLink) == 0x10 && sizeof(GraphNode) == 0x2c, "ABI GraphNode");
@@ -52,6 +54,23 @@ int test_graph() {
     if (route[2].node != 2 || route[2].kind != 0 || route[2].point != &nodes[2].center) return 7;
     if (route[3].node != -1 || route[3].kind != 4) return 8;
     if (search.costs[2].cost != 8.0f) return 9;
+#ifdef JET2_REAL_MATH
+    // Setup dei dati dello stack nel test senza chiamare un allocatore finto.
+    extern float** g_lplpCurrentMatrix;
+    float** previous = g_lplpCurrentMatrix;
+    alignas(16) float stack[4][16]{};
+    float* top=stack[1];
+    g_lplpCurrentMatrix=&top;
+    IdentityMatrix();
+    alignas(16) float transform[16]={1,0,0,0,0,1,0,0,0,0,1,0,-2,0,0,1};
+    graph.matrix=transform;
+    p[0]=2;
+    const UINT transformed = search.FindContainingBox(p);
+    const bool restored = top==stack[1] && top[0]==1 && top[12]==0;
+    graph.matrix=nullptr;
+    g_lplpCurrentMatrix=previous;
+    if (transformed!=0 || !restored) return 11;
+#endif
     // Rimuovere il collegamento iniziale: la ricerca deve chiudere senza un percorso.
     nodes[0].linkCount=0;
     search.FindRoute(route,0,2);

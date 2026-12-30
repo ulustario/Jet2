@@ -2,7 +2,7 @@
 from native32_math import one
 
 def apply_core_fixups(rel, data):
-    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp"):
+    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp"):
         return data
     text=data.decode("latin-1").replace("\r\n","\n")
     if rel == "JSRF/Core/GameHelpers.cpp":
@@ -16,6 +16,10 @@ def apply_core_fixups(rel, data):
     elif rel == "JSRF/Jet2.cpp":
         text=one(text,"void main(void) {","int main(void) {")
         text=one(text,"\tg_lpActMan->RunMainLoop();\n\tdelete g_lpActMan;","\tint result = g_lpActMan->RunMainLoop();\n\tdelete g_lpActMan;\n\tg_lpActMan = NULL;\n\treturn result;")
+    elif rel == "JSRF/Files/FileManager.cpp":
+        # Stesso percorso failure dell\u0027originale, senza salto illegale GCC attraverso lo scope case 7.
+        text=one(text,"\t\t\t\tgoto fail;","\t\t\t\tthis->AbandonRead();\n\t\t\t\tthis->tagImage.done = TRUE;\n\t\t\t\tthis->tagFallbackUsed = TRUE;\n\t\t\t\treturn TRUE;")
+        text=one(text,"\t\t\t\tfail:\n","")
     else:
         # Il parametro istanza dell'XDK ha 32 bit. Mai troncare un puntatore LP64.
         text=one(text,"\tint ret = CreateInputManager((UINT)this->instance, this->window, 0, &g_inputManager, NULL);",

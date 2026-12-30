@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compila separatamente le unità della coda di port, senza fare linking fittizi."""
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -15,6 +16,11 @@ def main():
     parser.add_argument("--flag", action="append", default=[],
                         help="Ripetibile, usare --flag=-m...")
     parser.add_argument("--jobs", type=int, default=4)
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--all", action="store_true", help="Ogni TU della source tree")
+    selection.add_argument("--unreviewed-prefix", action="append", default=[], help="Solo TU ancora fuori dal batch; ripetibile")
+    parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument("--limit", type=int, default=0, help="0 = nessun limite")
     parser.add_argument("--output", type=Path, help="Nuovo file JSON; stdout se omesso")
     parser.add_argument("--fail-on-blocked", action="store_true")
     args = parser.parse_args()
@@ -29,7 +35,15 @@ def main():
             raise ValueError("Dichiarazione legacy alterata: " + name)
     shim = Path(__file__).resolve().parent / "include"
     records = {r["path"]: r for r in manifest["files"]}
-    units = manifest["candidate_batch"]
+    if args.all:
+        units = sorted(r["path"] for r in records.values() if r["role"] in ("core","batch-audit","audit-unit"))
+    elif args.unreviewed_prefix:
+        units = sorted(r["path"] for r in records.values() if r["role"]=="audit-unit" and any(r["path"].startswith(p) for p in args.unreviewed_prefix))
+    else:
+        units = manifest["candidate_batch"]
+    if args.offset<0 or args.limit<0:
+        parser.error("offset/limit non negativi")
+    units = units[args.offset:args.offset+args.limit if args.limit else None]
     for rel in units:
         file = (root / rel).resolve()
         if root.resolve() not in file.parents or hashlib.sha256(file.read_bytes()).hexdigest() != records[rel]["sha256"]:
@@ -56,7 +70,8 @@ def main():
                         diagnostics=diagnostics)
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             result = list(pool.map(compile_one, units))
-    report = dict(compiler=version, flags=args.flag, units=result,
+    causes = Counter(r["diagnostics"][0].split("error:",1)[-1].strip() if r["diagnostics"] else "errore senza diagnostica" for r in result if not r["compiled"])
+    report = dict(compiler=version, flags=args.flag, units=result, first_causes=dict(causes.most_common()),
                   passed=sum(r["compiled"] for r in result),
                   blocked=sum(not r["compiled"] for r in result))
     data = json.dumps(report, indent=2, sort_keys=True) + "\n"

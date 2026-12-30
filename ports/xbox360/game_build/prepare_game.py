@@ -3,6 +3,9 @@
 import argparse
 from collections import Counter
 import hashlib
+import importlib.util
+from native32_math import apply_header_fixups, apply_unit_fixups
+from native32_core import apply_core_fixups
 import json
 from pathlib import Path
 import re
@@ -26,7 +29,21 @@ CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp",
         "JSRF/Mission/MissionMap.cpp",
         "JSRF/Mission/MissionPlayerState.cpp",
         "JSRF/Mission/RacePathManager.cpp",
-        "JSRF/Player/PlayerParams.cpp")
+        "JSRF/Player/PlayerParams.cpp",
+        "JSRF/Core/GameHelpers.cpp",
+        "JSRF/Core/KeyframeAnimation.cpp",
+        "JSRF/Event/ActSequence.cpp",
+        "JSRF/Event/CFadeManager.cpp",
+        "JSRF/Event/SetActionDelete.cpp",
+        "JSRF/Files/FileManagerPlayerGet.cpp",
+        "JSRF/Files/LogoFiles.cpp",
+        "JSRF/Files/MarkTexFiles.cpp",
+        "JSRF/Menu/CTitleScreenHost.cpp",
+        "JSRF/Menu/GridLabel.cpp",
+        "JSRF/Menu/CMarquee.cpp",
+        "JSRF/Menu/PauseScreenTables.cpp",
+        "JSRF/Actor/CPeopleWalker.cpp",
+        "MUSASHI/InputStateTables.cpp")
 # Candidati del prossimo gruppo: ciascuno viene compilato indipendentemente da audit_batch.py.
 BATCH = (
     "JSRF/Stage/CSysBoxRegionManager.cpp",
@@ -54,6 +71,31 @@ BATCH = (
     "JSRF/Player/HalfpipeSkateState.cpp",
     "MUSASHI/InputStateTables.cpp",
     "MUSASHI/MatrixAngles.cpp",
+    "JSRF/Event/ActMan.cpp",
+    "JSRF/Event/ActSequence.cpp",
+    "JSRF/Event/Action.cpp",
+    "JSRF/Event/Event.cpp",
+    "JSRF/Event/FadeManagerExec.cpp",
+    "JSRF/Event/CFadeManager.cpp",
+    "JSRF/Event/SetActionDelete.cpp",
+    "JSRF/Files/FileManager.cpp",
+    "JSRF/Files/FileManagerEnemies.cpp",
+    "JSRF/Files/FileManagerPlayerGet.cpp",
+    "JSRF/Files/LogoFiles.cpp",
+    "JSRF/Files/MarkDefaultFiles.cpp",
+    "JSRF/Files/MarkTexFiles.cpp",
+    "JSRF/Menu/CLogoScreen.cpp",
+    "JSRF/Menu/CTitleScreen.cpp",
+    "JSRF/Menu/CTitleScreenHost.cpp",
+    "JSRF/Menu/CharacterGridMenu.cpp",
+    "JSRF/Menu/GridCursor.cpp",
+    "JSRF/Menu/GridLabel.cpp",
+    "JSRF/Menu/CMarquee.cpp",
+    "JSRF/Menu/PauseScreen.cpp",
+    "JSRF/Menu/PauseScreenTables.cpp",
+    "JSRF/Actor/CPeopleList.cpp",
+    "JSRF/Actor/CPeopleWalker.cpp",
+    "JSRF/Actor/ChainAttack.cpp",
 )
 PATTERNS = {
     "x86": r"(?i)\b(?:__asm|_asm|__m128\w*|_mm_\w+|__rdtsc)\b",
@@ -67,13 +109,20 @@ def inventory(repo):
     overlay = repo / "src"
     if not (original / "JSRF" / "Core" / "FRNG.cpp").is_file() or not overlay.is_dir():
         raise ValueError("Inizializzare Jet2Decomp e utilizzare la radice Jet2")
+    # Riusiamo esclusivamente il sostitutore asm originale, senza wide.py x64.
+    spec = importlib.util.spec_from_file_location("jet2_desktop_build", repo / "build.py")
+    desktop = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(desktop)
     records, sources = {}, {}
     for origin, base in (("submodule", original), ("overlay", overlay)):
         for path in sorted(base.rglob("*")):
             if path.is_symlink() or not path.is_file() or path.suffix not in SUFFIXES:
                 continue
             rel = path.relative_to(base).as_posix()
-            data = path.read_bytes()
+            raw = path.read_bytes()
+            data = apply_header_fixups(rel, raw)
+            data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
+            data = apply_core_fixups(rel, data)
             # L'overlay moderno ha precedenza come nel build desktop; nessun widening x64.
             tags = sorted(key for key, pattern in PATTERNS.items()
                           if re.search(pattern, data.decode("latin1")))
@@ -83,12 +132,13 @@ def inventory(repo):
                 tags.append("desktop-overlay")
             records[rel] = dict(path=rel, role=role, origin=origin, tags=tags,
                                 sha256=hashlib.sha256(data).hexdigest(),
+                                input_sha256=hashlib.sha256(raw).hexdigest(), patched=(data != raw),
                                 replaces_original=rel in records)
             sources[rel] = data
     for rel in set(CORE + BATCH):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 3, "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 4, "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources

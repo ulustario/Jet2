@@ -163,3 +163,46 @@ KeyframeAnimation e HalfpipeSkateState dichiarano fmin/fmax/rint in
 conflitto con la libreria C++ (coordinare con il nuovo modulo MMath);
 InputStateTables usa interlocked (backend atomiche/thread).
 Rimane necessario il gate PowerPC/Xenia con macro JET2_XBOX360_TARGET.
+
+## Staging matematico e batch da cinquanta unità
+
+Lo staging ora riutilizza le sostituzioni asm originali di build.py
+soltanto nelle unità autorizzate da native32_math.py, senza importare
+wide.py o modificare i target desktop. Il manifest conserva sha256 del
+sorgente originale e di quello preparato e indica le modifiche.
+In GameHelpers si rimuovono soltanto le definizioni globali new/delete:
+il CRT nativo resta proprietario dell'allocatore generale. In
+KeyframeAnimation la dichiarazione di new diventa <new>. Le tre funzioni
+fmin/fmax/rint del gioco sono rinominate coerentemente con il port desktop,
+dopo l'inclusione di math.h. Gli intrinsics Interlocked usano GCC nativo.
+Il logging Xenia viene emesso da native_log.cpp, che non include XTL
+perché HANDLE dell'SDK nativo ha tipo diverso da quello Win32.
+
+Nuovo audit di 50 unità (azioni, file manager, menu di avvio, player):
+39 oggetti compilati, 11 bloccati. 31 unità reali ammesse nell'archivio
+statico + GUID e quattro marker runtime host riusciti. InputStateTables
+ha compilato nello stesso audit ed è aggiunto come 32esima unità.
+Per le nuove unità è confermata compilazione oggetto; il link completo
+del gioco e i servizi operativi non sono ancora verificati.
+Report batch_50_host_report.json.
+
+Il gruppo math e le fixture GraphSearch/regioni devono ancora essere
+integrati con le implementazioni del port matematico e memoria reale;
+nessuna fixture è inserita nella libreria di gioco.
+I cast di puntatore a UINT/int nel lettore/relocatore e nei texture
+handle sono validi solo nell'ABI 32 bit e richiedono test PPC32; non
+mascherarli con cast troncanti per far passare il compilatore host.
+Gli header aggiungono dichiarazioni dei servizi file/input e diagnostica
+HostScreen, ma non le implementazioni. Il bootstrap ActMan e TitleScreen
+richiede il completamento dei loro grafi di simboli.
+
+Audit scalabile dei gruppi non ancora affrontati (nessuna duplicazione
+dei cinquanta già analizzati):
+```sh
+python3 -B ports/xbox360/game_build/audit_batch.py --prepared build/xbox360-game \
+  --unreviewed-prefix JSRF/ --limit 80 --offset 0 --output audit-jsrf-1.json
+python3 -B ports/xbox360/game_build/audit_batch.py --prepared build/xbox360-game \
+  --unreviewed-prefix MUSASHI/ --limit 80 --offset 0 --output audit-musashi-1.json
+```
+Ripetere con offset successivo, oppure --all per tutte le TU.
+Il report raggruppa automaticamente la prima causa d'errore.

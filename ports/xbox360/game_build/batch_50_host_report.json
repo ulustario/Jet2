@@ -1,0 +1,364 @@
+{
+  "blocked": 11,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "first_causes": {
+    "cast from ‘CollisionTreeNode*’ to ‘int’ loses precision [-fpermissive]": 1,
+    "cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘void*’ to ‘int’ loses precision [-fpermissive]": 2,
+    "‘HostScreen’ was not declared in this scope": 2,
+    "‘OPEN_EXISTING’ was not declared in this scope": 1,
+    "‘ReadFile’ was not declared in this scope; did you mean ‘ReadFileEx’?": 1,
+    "‘XDEVICE_TYPE_GAMEPAD_TABLE’ was not declared in this scope": 2
+  },
+  "flags": [],
+  "passed": 39,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysBoxRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysChallengeRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysRouteSectionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/ExitNameRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/PlaneRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/CFileLoader.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/FileTypeReaders.cpp:28:34: error: cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/FileTypeReaders.cpp:29:32: error: cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/FileTypeReaders.cpp:94:25: error: ‘CloseHandle’ was not declared in this scope",
+        "JSRF/Files/FileTypeReaders.cpp:101:75: error: ‘GENERIC_WRITE’ was not declared in this scope",
+        "JSRF/Files/FileTypeReaders.cpp:101:99: error: ‘CREATE_ALWAYS’ was not declared in this scope"
+      ],
+      "path": "JSRF/Files/FileTypeReaders.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/ProgressFileLoaders.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/SaveData.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/CLastStage.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/GameHelpers.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/AnimationMachine.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/KeyframeAnimation.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/MissionClock.cpp:39:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Mission/MissionClock.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/MissionMachine.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/MissionMap.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/MissionPlayerState.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/RacePathManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/NoiseTankGroup.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Hud/ScoreLabels.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Hud/TrickName.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Player/PlayerParams.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Player/HalfpipeSkateState.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "MUSASHI/InputStateTables.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "MUSASHI/MatrixAngles.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Event/ActMan.cpp:194:30: error: ‘HostScreen’ was not declared in this scope",
+        "JSRF/Event/ActMan.cpp:278:1: error: no declaration matches ‘CActMan::CActMan(unsigned int*, HWND)’",
+        "JSRF/Event/ActMan.cpp:695:17: error: ‘GENERIC_WRITE’ was not declared in this scope",
+        "JSRF/Event/ActMan.cpp:698:17: error: ‘CREATE_ALWAYS’ was not declared in this scope",
+        "JSRF/Event/ActMan.cpp:699:17: error: ‘FILE_FLAG_NO_BUFFERING’ was not declared in this scope"
+      ],
+      "path": "JSRF/Event/ActMan.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/ActSequence.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/Action.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Event/Event.cpp:46:9: error: ‘ReadFile’ was not declared in this scope; did you mean ‘ReadFileEx’?",
+        "JSRF/Event/Event.cpp:53:9: error: ‘FlushFileBuffers’ was not declared in this scope",
+        "JSRF/Event/Event.cpp:54:9: error: ‘CloseHandle’ was not declared in this scope; did you mean ‘CloseFile’?"
+      ],
+      "path": "JSRF/Event/Event.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/FadeManagerExec.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/CFadeManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/SetActionDelete.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/FileManager.cpp:202:56: error: ‘OPEN_EXISTING’ was not declared in this scope",
+        "JSRF/Files/FileManager.cpp:202:13: error: ‘XCreateSaveGame’ was not declared in this scope; did you mean ‘CreateSaveMenu’?",
+        "JSRF/Files/FileManager.cpp:202:90: error: ‘ERROR_SUCCESS’ was not declared in this scope; did you mean ‘EXIT_SUCCESS’?",
+        "JSRF/Files/FileManager.cpp:208:41: error: ‘GENERIC_READ’ was not declared in this scope",
+        "JSRF/Files/FileManager.cpp:208:55: error: ‘FILE_SHARE_READ’ was not declared in this scope"
+      ],
+      "path": "JSRF/Files/FileManager.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/FileManagerEnemies.cpp:119:112: error: cast from ‘CollisionTreeNode*’ to ‘int’ loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/FileManagerEnemies.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/FileManagerPlayerGet.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/LogoFiles.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/MarkDefaultFiles.cpp:76:63: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]",
+        "JSRF/Files/MarkDefaultFiles.cpp:98:63: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/MarkDefaultFiles.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/MarkTexFiles.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/CLogoScreen.cpp:39:29: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]",
+        "JSRF/Menu/CLogoScreen.cpp:40:29: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Menu/CLogoScreen.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/CTitleScreen.cpp:136:91: error: ‘HostScreen’ was not declared in this scope",
+        "JSRF/Menu/CTitleScreen.cpp:137:31: error: ‘HostScreen’ was not declared in this scope",
+        "JSRF/Menu/CTitleScreen.cpp:138:74: error: ‘HostScreen’ was not declared in this scope"
+      ],
+      "path": "JSRF/Menu/CTitleScreen.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CTitleScreenHost.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/CharacterGridMenu.cpp:195:46: error: ‘XDEVICE_TYPE_GAMEPAD_TABLE’ was not declared in this scope",
+        "JSRF/Menu/CharacterGridMenu.cpp:195:33: error: ‘XGetDevices’ was not declared in this scope",
+        "JSRF/Menu/CharacterGridMenu.cpp:296:38: error: ‘XDEVICE_TYPE_GAMEPAD_TABLE’ was not declared in this scope",
+        "JSRF/Menu/CharacterGridMenu.cpp:296:25: error: ‘XGetDevices’ was not declared in this scope",
+        "JSRF/Menu/CharacterGridMenu.cpp:732:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Menu/CharacterGridMenu.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/GridCursor.cpp:96:37: error: ‘XDEVICE_TYPE_GAMEPAD_TABLE’ was not declared in this scope",
+        "JSRF/Menu/GridCursor.cpp:96:24: error: ‘XGetDevices’ was not declared in this scope"
+      ],
+      "path": "JSRF/Menu/GridCursor.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/GridLabel.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CMarquee.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/PauseScreen.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/PauseScreenTables.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CPeopleList.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CPeopleWalker.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/ChainAttack.cpp",
+      "role": "batch-audit"
+    }
+  ],
+  "baseline": "Local prior checkout merged source prepared with native32_math hook, 31 originals in archive + GUID; final declarations and InputStateTables promotion reviewed separately (InputStateTables object already passed this audit)."
+}

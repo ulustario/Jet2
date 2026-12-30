@@ -48,6 +48,7 @@ inline constexpr HRESULT E_FAIL=static_cast<HRESULT>(0x80004005u);
 inline constexpr HRESULT E_UNEXPECTED=static_cast<HRESULT>(0x8000ffffu);
 inline constexpr HRESULT E_PENDING=static_cast<HRESULT>(0x8000000au);
 inline constexpr HRESULT E_OUTOFMEMORY=static_cast<HRESULT>(0x8007000eu);
+inline constexpr HRESULT CO_E_NOTINITIALIZED=static_cast<HRESULT>(0x800401f0u);
 inline constexpr HRESULT E_INVALIDARG=static_cast<HRESULT>(0x80070057u);
 inline constexpr bool SUCCEEDED(HRESULT x) { return x>=0; }
 inline constexpr bool FAILED(HRESULT x) { return x<0; }
@@ -110,6 +111,7 @@ inline bool IsEqualGUID(const GUID& lhs, const GUID& rhs) noexcept {
 // Restano simboli esterni: niente allocatore o Free fittizi.
 extern "C" void* KernelVirtualAlloc(void*,std::size_t,std::uint32_t,std::uint32_t);
 extern "C" int KernelVirtualFree(void*,std::size_t,std::uint32_t);
+extern "C" BOOL VirtualProtect(void*,SIZE_T,DWORD,DWORD*);
 #define VirtualAlloc KernelVirtualAlloc
 #define VirtualFree KernelVirtualFree
 
@@ -134,3 +136,45 @@ extern "C" BOOL GetOverlappedResult(HANDLE,OVERLAPPED*,DWORD*,BOOL);
 extern "C" BOOL ReadFileEx(HANDLE,void*,DWORD,OVERLAPPED*,LPOVERLAPPED_COMPLETION_ROUTINE);
 extern "C" int wsprintfA(char*,const char*,...);
 #define wsprintf wsprintfA
+
+// Adattamento degli intrinsics MSVC agli atomici GCC, stessa semantica
+// Interlocked* (operazione atomica e nuovo valore); non è un lock simulato.
+template<class T> inline T _InterlockedIncrement(volatile T* value) noexcept {
+#if defined(JET2_XBOX360_TARGET)
+    static_assert(sizeof(T)==4, "Interlocked campo a 32 bit");
+#endif
+    return __sync_add_and_fetch(value, 1);
+}
+template<class T> inline T _InterlockedDecrement(volatile T* value) noexcept {
+#if defined(JET2_XBOX360_TARGET)
+    static_assert(sizeof(T)==4, "Interlocked campo a 32 bit");
+#endif
+    return __sync_sub_and_fetch(value, 1);
+}
+
+// Contratti Win32/Xbox già dichiarati dal port desktop, solo lato chiamante.
+// Root e backend file/input forniranno i simboli operativi.
+inline constexpr DWORD ERROR_SUCCESS=0, GENERIC_READ=0x80000000u, GENERIC_WRITE=0x40000000u;
+inline constexpr DWORD FILE_SHARE_READ=1, FILE_SHARE_WRITE=2, CREATE_ALWAYS=2, OPEN_EXISTING=3, OPEN_ALWAYS=4;
+inline constexpr DWORD FILE_ATTRIBUTE_NORMAL=0x80, FILE_FLAG_NO_BUFFERING=0x20000000u, FILE_CURRENT=1;
+#define INVALID_HANDLE_VALUE reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(-1))
+extern "C" BOOL KernelReadFile(HANDLE,void*,DWORD,DWORD*,OVERLAPPED*);
+extern "C" BOOL KernelWriteFile(HANDLE,const void*,DWORD,DWORD*,OVERLAPPED*);
+#define ReadFile KernelReadFile
+#define WriteFile KernelWriteFile
+extern "C" BOOL CloseHandle(HANDLE);
+extern "C" DWORD GetFileSize(HANDLE,DWORD*);
+extern "C" DWORD SetFilePointer(HANDLE,LONG,LONG*,DWORD);
+extern "C" BOOL SetFilePointerEx(HANDLE,LARGE_INTEGER,LARGE_INTEGER*,DWORD);
+extern "C" BOOL FlushFileBuffers(HANDLE);
+extern "C" HANDLE CreateFileA(const char*,DWORD,DWORD,void*,DWORD,DWORD,HANDLE);
+extern "C" BOOL DeleteFileA(const char*);
+extern "C" BOOL CreateDirectoryA(const char*,void*);
+#define CreateFile CreateFileA
+#define DeleteFile DeleteFileA
+#define CreateDirectory CreateDirectoryA
+extern "C" void HostScreen(const char*,...);
+struct XPP_DEVICE_TYPE { ULONG Reserved[3]; };
+extern "C" XPP_DEVICE_TYPE XDEVICE_TYPE_GAMEPAD_TABLE, XDEVICE_TYPE_MEMORY_UNIT_TABLE;
+extern "C" DWORD XGetDevices(XPP_DEVICE_TYPE*);
+#define XDEVICE_TYPE_GAMEPAD (&XDEVICE_TYPE_GAMEPAD_TABLE)

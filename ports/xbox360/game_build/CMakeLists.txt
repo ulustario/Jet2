@@ -18,7 +18,7 @@ target_include_directories(jet2_game_core PUBLIC
 set_target_properties(jet2_game_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
 # Il costruttore inline originale viene chiamato da altre unità: deve essere emesso.
 target_compile_options(jet2_game_core PRIVATE -include xtl_calling.hpp -fkeep-inline-functions -ffunction-sections -fdata-sections -Wno-write-strings -ffp-contract=off -fno-strict-aliasing)
-add_executable(jet2_360_game_core_test test_game_core.cpp test_graph.cpp test_regions.cpp test_abi.cpp)
+add_executable(jet2_360_game_core_test test_game_core.cpp test_graph.cpp test_regions.cpp test_abi.cpp native_log.cpp)
 target_link_libraries(jet2_360_game_core_test PRIVATE jet2_game_core)
 # Gli header D3D/DSound includono metodi inline che chiamano i backend.
 # GC delle sezioni non referenziate, senza fornire fake implementazioni.

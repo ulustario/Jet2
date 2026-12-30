@@ -7,9 +7,7 @@ int test_regions();
 int test_abi();
 #include <cstdio>
 #include <cstring>
-#ifndef JET2_CORE_HOST
-#include "xsdk/log.h"
-#endif
+extern "C" void jet2_core_log(const char*);
 
 static_assert(sizeof(FRNG) == 4, "Layout originale FRNG");
 #ifndef JET2_CORE_HOST
@@ -38,22 +36,22 @@ int main() {
 #ifdef JET2_CORE_HOST
     std::puts("JET2_XTL_ABI PASS: integers, GUID, COM");
 #else
-    xsdk_log_write("JET2_XTL_ABI PASS: integers, GUID, COM");
+    jet2_core_log("JET2_XTL_ABI PASS: integers, GUID, COM");
 #endif
 #ifdef JET2_CORE_HOST
     std::puts("JET2_GAME_REGIONS PASS: box, challenge, exit name");
 #else
-    xsdk_log_write("JET2_GAME_REGIONS PASS: box, challenge, exit name");
+    jet2_core_log("JET2_GAME_REGIONS PASS: box, challenge, exit name");
 #endif
 #ifdef JET2_CORE_HOST
     std::puts("JET2_GAME_LOGIC PASS: HUD, sound indices, GraphSearch");
 #else
-    xsdk_log_write("JET2_GAME_LOGIC PASS: HUD, sound indices, GraphSearch");
+    jet2_core_log("JET2_GAME_LOGIC PASS: HUD, sound indices, GraphSearch");
 #endif
 #ifdef JET2_CORE_HOST
     std::puts("JET2_GAME_CORE PASS: FRNG, KeyNames");
 #else
-    xsdk_log_write("JET2_GAME_CORE PASS: FRNG, KeyNames");
+    jet2_core_log("JET2_GAME_CORE PASS: FRNG, KeyNames");
 #endif
     return 0;
 }

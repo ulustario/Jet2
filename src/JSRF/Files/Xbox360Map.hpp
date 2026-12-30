@@ -4,7 +4,7 @@
 #include "Xbox360PlayerTexture.hpp"
 
 namespace jet2::xbox360::disc {
-enum class MapKind { PartKeys,Motion,Table,Texture,Model };
+enum class MapKind { PartKeys,Motion,Table,Texture,Model,Opaque };
 struct MapSpan { const std::uint8_t* data=nullptr;std::size_t size=0; };
 struct MapGroup { MapKind kind; std::vector<MapSpan> entries; };
 struct MapPlan { std::vector<MapGroup> groups; };
@@ -30,7 +30,7 @@ inline bool map_plan_typed(const void* data,std::size_t size,const MapKind* kind
                     PlayerTexturePlan t{};if(!player_texture_plan(rec.payload,rec.size,t))return false;
                 }else if(kind==MapKind::Table){
                     if(rec.size%4)return false;
-                }else if(rec.size<(kind==MapKind::Motion?8u:16u))return false;
+                }else if(kind!=MapKind::Opaque&&rec.size<(kind==MapKind::Motion?8u:16u))return false;
                 group.entries.push_back({rec.payload,rec.size});
             }else group.entries.push_back({});
         }

@@ -388,6 +388,8 @@ struct CollisionTreeNode;
 CollisionTreeNode* WideCopyCollisionTree(const void* data,size_t size);
 struct StageObjFile;
 struct CarObject;
+bool WideBuildStageObjBin(StageObjFile* file,const void* data,size_t size);
+bool WideBuildCarBin(CarObject* file,const void* data,size_t size);
 bool WideBuildStageObjDat(StageObjFile* file,const void* data,size_t size);
 bool WideBuildCarDat(CarObject* file,const void* data,size_t size);
 struct PeopleFile;

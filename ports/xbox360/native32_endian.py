@@ -76,6 +76,12 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
     if rel=="JSRF/Files/CacheCarEndingFiles.cpp":
         selected.append(("\tdatHeld:\n\t\tif (this->FinishRead()) {\n\t\t\tRelocateSection((FileSection *)reader.file);\n\t\t\treader.entry = &((FileSection *)reader.file)->first;\n\t\t\treader.state = 0x1F;",
                          "\tdatHeld:\n\t\tif (this->FinishRead()) {\n\t\t\tif (!WideBuildCarDat(reader.cur,reader.file,this->fileSize)) return FALSE;\n\t\t\treader.state = 0x2B;"))
+    if rel=="JSRF/Files/EffectAndStageObjFiles.cpp":
+        selected.append(("\tcase 2:\n\t\tif (this->FinishRead()) {\n\t\t\tRelocateSection((FileSection *)this->stageObjFileBuf);\n\t\t\tthis->stageObjEntry = (FileSectionEntry *)((BYTE *)this->stageObjFileBuf + 0x10);\n\t\t\tthis->stageObjState = 4;",
+                         "\tcase 2:\n\t\tif (this->FinishRead()) {\n\t\t\tif (!WideBuildStageObjBin(this->stageObjPending,this->stageObjFileBuf,this->fileSize)) return FALSE;\n\t\t\tthis->stageObjState = 3;"))
+    if rel=="JSRF/Files/CacheCarEndingFiles.cpp":
+        selected.append(("\tbinHeld:\n\t\tif (this->FinishRead()) {\n\t\t\tRelocateSection((FileSection *)reader.file);\n\t\t\treader.entry = &((FileSection *)reader.file)->first;\n\t\t\treader.state = 4;",
+                         "\tbinHeld:\n\t\tif (this->FinishRead()) {\n\t\t\tif (!WideBuildCarBin(reader.cur,reader.file,this->fileSize)) return FALSE;\n\t\t\treader.state = 3;"))
     if rel=="JSRF/Files/PeopleFiles.cpp":
         selected=[('this->ParsePeopleDat(this->peopleFile);','if (!WideBuildPeopleDat(rec,this->peopleFile,this->fileSize)) return FALSE;'),
                   ('this->ParsePeopleBin(rec->file);','if (!WideBuildPeopleBin(rec,rec->file,this->fileSize)) return FALSE;'),

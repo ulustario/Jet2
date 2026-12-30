@@ -1581,3 +1581,148 @@ bool WideBuildCarDat(CarObject* file,const void* bytes,size_t size){
     b.refs.committed=true;return true;
 }
 #endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+namespace {
+using namespace jet2::xbox360::disc;
+using RawBlock=std::unique_ptr<std::uint8_t,RawDelete>;
+static void normalizeWords(const View& v,BYTE* dst,size_t off,size_t bytes){
+    for(size_t j=0;j<bytes;j+=4){UINT x=0;v.le32(off+j,x);memcpy(dst+off+j,&x,4);}
+}
+static RawBlock copyRail(MapSpan rec){
+    std::uint32_t off=0,count=0;
+    if(!object_rail_plan(rec.data,rec.size,off,count))return {};
+    RawBlock dst(static_cast<BYTE*>(operator new(rec.size)));if(!dst)return {};
+    memcpy(dst.get(),rec.data,rec.size);View v(rec.data,rec.size);
+    normalizeWords(v,dst.get(),0,12);
+    if(off){normalizeWords(v,dst.get(),off,count*24u);void* ptr=dst.get()+off;memcpy(dst.get(),&ptr,4);}
+    return dst;
+}
+static RawBlock copyTag(MapSpan rec){
+    ObjectTagPlan p{};
+    if(!object_tag_plan(rec.data,rec.size,p))return {};
+    RawBlock dst(static_cast<BYTE*>(operator new(rec.size)));if(!dst)return {};
+    memcpy(dst.get(),rec.data,rec.size);View v(rec.data,rec.size);
+    normalizeWords(v,dst.get(),0,0xB8);
+    if(p.marks)normalizeWords(v,dst.get(),p.marks,p.count*0xA8u);
+    if(p.points)normalizeWords(v,dst.get(),p.points,0x48); // ultimi 8 byte sono padding
+    if(p.volume)normalizeWords(v,dst.get(),p.volume,0x90);
+    if(p.matrix)normalizeWords(v,dst.get(),p.matrix,0x40);
+    RelocateTagRecord(reinterpret_cast<TagData*>(dst.get()));return dst;
+}
+struct BinTable {
+    std::vector<RawBlock> blocks;
+    std::unique_ptr<void*,RawDelete> table;
+    bool build(const MapGroup& g){
+        blocks.resize(g.entries.size());
+        table.reset(static_cast<void**>(operator new(g.entries.size()*sizeof(void*))));
+        return !g.entries.size()||table!=nullptr;
+    }
+    void** publish(const MapGroup& g){
+        for(size_t i=0;i<blocks.size();++i){
+            auto ptr=blocks[i].release();table.get()[i]=ptr;
+            if(ptr)WideOwn(g.entries[i].data,ptr);
+        }
+        return table.release();
+    }
+};
+}
+bool WideBuildStageObjBin(StageObjFile* file,const void* bytes,size_t size){
+    if(!file||file->fileNumber>4||file->bin||file->partTextures||file->motions||file->collisionTrees||file->recordTables||file->pathsAndChildren||file->boxParts)return false;
+    MapPlan p;if(!object_bin_plan(bytes,size,false,p))return false;
+    BinTable tables[6];
+    for(unsigned group=0;group<6;++group)if(!tables[group].build(p.groups[group]))return false;
+    // Riferimenti a ChildEntry conosciuti dalla ParentRecord: validare tipo e numero prima del cast.
+    std::map<size_t,size_t> childCounts;
+    if(p.groups[3].entries.size()>0xC){
+        auto r=p.groups[3].entries[0xC];
+        if(r.data){
+            if(r.size%0x40)return false;
+            View v(r.data,r.size);
+            for(size_t off=0;off<r.size;off+=0x40){
+                UINT key=0,count=0;v.le32(off+8,key);v.le32(off+12,count);
+                if(!count)continue;
+                UINT base=file->fileNumber<<10;
+                if(key<base||key-base>=p.groups[4].entries.size()||object_rail_slot(file->fileNumber,key-base))return false;
+                auto& n=childCounts[key-base];if(count>n)n=count;
+            }
+        }
+    }
+    for(unsigned group=0;group<6;++group){
+        auto& entries=p.groups[group].entries;
+        for(size_t i=0;i<entries.size();++i){
+            auto r=entries[i];if(!r.data)continue;
+            RawBlock fresh;
+            switch(group){
+            case 0:fresh.reset(reinterpret_cast<BYTE*>(copy_player_part_keys(r.data,r.size)));break;
+            case 1:fresh.reset(reinterpret_cast<BYTE*>(WideLoadMotionCopy(r.data,r.size)));break;
+            case 2:fresh.reset(reinterpret_cast<BYTE*>(WideCopyCollisionTree(r.data,r.size)));break;
+            case 3:{
+                auto stride=stage_record_stride(i);
+                // Slot 3/0xA non hanno consumer tipizzato: bytes originali restano nel .bin; non esporre come struct.
+                if(!stride)continue;
+                fresh.reset(copy_object_records(r.data,r.size,stride,i==0?0x30:stride));break;
+            }
+            case 4:
+                if(object_rail_slot(file->fileNumber,i))fresh=copyRail(r);
+                else {
+                    auto f=childCounts.find(i);if(f==childCounts.end())continue;
+                    if(r.size/0x20<f->second)return false;
+                    fresh.reset(copy_object_records(r.data,r.size,0x20,0x20));
+                }
+                break;
+            case 5:fresh.reset(copy_object_records(r.data,r.size,0x74,0x74));break;
+            }
+            if(!fresh)return false;
+            tables[group].blocks[i]=std::move(fresh);
+        }
+    }
+    for(auto c:childCounts)if(!tables[4].blocks[c.first])return false;
+    file->partTextures=reinterpret_cast<UINT**>(tables[0].publish(p.groups[0]));file->partTexturesCount=p.groups[0].entries.size();
+    file->motions=reinterpret_cast<Motion**>(tables[1].publish(p.groups[1]));file->motionCount=p.groups[1].entries.size();
+    file->collisionTrees=tables[2].publish(p.groups[2]);file->collisionTreeCount=p.groups[2].entries.size();
+    file->recordTables=tables[3].publish(p.groups[3]);file->recordTableCount=p.groups[3].entries.size();
+    file->pathsAndChildren=tables[4].publish(p.groups[4]);file->pathsAndChildrenCount=p.groups[4].entries.size();
+    file->boxParts=tables[5].publish(p.groups[5]);file->boxPartCount=p.groups[5].entries.size();
+    return true;
+}
+bool WideBuildCarBin(CarObject* file,const void* bytes,size_t size){
+    if(!file||file->dat||file->tracks||file->partTextures1||file->partTextures2||file->colliders||file->tags||file->recordTables||file->boxParts)return false;
+    MapPlan p;if(!object_bin_plan(bytes,size,true,p))return false;
+    BinTable tables[7];
+    for(unsigned group=0;group<7;++group){
+        if(!tables[group].build(p.groups[group]))return false;
+        auto& entries=p.groups[group].entries;
+        for(size_t i=0;i<entries.size();++i){
+            auto r=entries[i];if(!r.data)continue;
+            RawBlock fresh;
+            switch(group){
+            case 0:{
+                if(!car_track_valid(r.data,r.size))return false;
+                std::uint32_t count=0;View(r.data,r.size).le32(0,count);
+                auto total=8+count*16u;
+                fresh.reset(copy_object_records(r.data,total,total,total));break;
+            }
+            case 1:case 2:fresh.reset(reinterpret_cast<BYTE*>(copy_player_part_keys(r.data,r.size)));break;
+            case 3:fresh.reset(reinterpret_cast<BYTE*>(WideCopyCollisionTree(r.data,r.size)));break;
+            case 4:fresh=copyTag(r);break;
+            case 5:{
+                auto stride=car_record_stride(i);if(!stride)continue;
+                fresh.reset(copy_object_records(r.data,r.size,stride,stride));break;
+            }
+            case 6:fresh.reset(copy_object_records(r.data,r.size,0x74,0x74));break;
+            }
+            if(!fresh)return false;
+            tables[group].blocks[i]=std::move(fresh);
+        }
+    }
+    file->tracks=tables[0].publish(p.groups[0]);file->trackCount=p.groups[0].entries.size();
+    file->partTextures1=reinterpret_cast<UINT**>(tables[1].publish(p.groups[1]));file->partTextures1Count=p.groups[1].entries.size();
+    file->partTextures2=reinterpret_cast<UINT**>(tables[2].publish(p.groups[2]));file->partTextures2Count=p.groups[2].entries.size();
+    file->colliders=reinterpret_cast<CollisionTreeNode**>(tables[3].publish(p.groups[3]));file->colliderCount=p.groups[3].entries.size();
+    file->tags=reinterpret_cast<TagData**>(tables[4].publish(p.groups[4]));file->tagCount=p.groups[4].entries.size();
+    file->recordTables=tables[5].publish(p.groups[5]);file->recordTableCount=p.groups[5].entries.size();
+    file->boxParts=tables[6].publish(p.groups[6]);file->boxPartCount=p.groups[6].entries.size();
+    return true;
+}
+#endif

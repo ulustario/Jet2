@@ -1,6 +1,7 @@
 // DSP56300 interpreter (dsp56300.h). Decodes only the forms the GP's programs use (encodings from
 // Jet2Decomp/tools/dsp56k.py). Any other word is logged once and ends the call.
 #include "dsp56300.h"
+#include "audio_endian.h"
 #include <string.h>
 #include <array>
 #include <bit>
@@ -253,12 +254,12 @@ void Dsp56300::Dma() {
 			if (!s) continue;
 			if (toScratch) {
 				uint32_t v = ReadMem(memSpace, memAt + memIndex);
-				if (item == 2) { uint16_t h = (uint16_t)(v >> 8); memcpy(s, &h, 2); }
-				else memcpy(s, &v, 4);
+				// Lo scratch è l'immagine a byte della memoria Xbox, non l'heap nativo.
+				if (item == 2) soundbytes::store_le(s, uint16_t(v >> 8));
+				else soundbytes::store_le(s, v);
 			} else {
-				uint32_t v = 0;
-				if (item == 2) { uint16_t h; memcpy(&h, s, 2); v = (uint32_t)h << 8; }
-				else memcpy(&v, s, 4);
+				uint32_t v = item == 2 ? uint32_t(soundbytes::load_le<uint16_t>(s)) << 8
+				                       : soundbytes::load_le<uint32_t>(s);
 				WriteMem(memSpace, memAt + memIndex, v);
 			}
 		}

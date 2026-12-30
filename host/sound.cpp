@@ -6,6 +6,7 @@
 // (host/spatial.cpp).
 //
 // A buffer's play cursor is the mixer's position. The streaming code (CRI's ADX) writes behind it.
+#include "audio_endian.h"
 #include <windows.h>
 #include <mmsystem.h>
 #include <process.h>
@@ -230,8 +231,8 @@ DWORD s_listenerMask;
 // the listener's unit axes
 Vector3 s_listenerRight = { 1.0f, 0.0f, 0.0f }, s_listenerUp = { 0.0f, 1.0f, 0.0f }, s_listenerAhead = { 0.0f, 0.0f, 1.0f };
 
-constexpr DWORD COMMAND_BLOCK = 2048, IMAGE_CODE = COMMAND_BLOCK + 24, PROCESS_FRAME = 0x171, STATE_BASE = 0x80;
-constexpr DWORD SCRATCH_IMAGE = 0x8000, SCRATCH_DELAYS = 0xC000, NOT_USED = 0xFFFFFFFF;
+constexpr DWORD COMMAND_BLOCK = soundbytes::command_block, IMAGE_CODE = soundbytes::image_code, PROCESS_FRAME = 0x171, STATE_BASE = 0x80;
+constexpr DWORD SCRATCH_IMAGE = soundbytes::scratch_image, SCRATCH_DELAYS = 0xC000, NOT_USED = 0xFFFFFFFF;
 constexpr uint64_t FRAME_BUDGET = 400000;  // instructions. The hardware's frame is 0x19E10 cycles.
 
 Dsp56300 * s_gp;
@@ -272,7 +273,7 @@ void Lfsr(uint64_t seed, void * contents, int length) {
 	if (seed) s_shiftRegister = seed;
 	s_shiftRegister = ((((s_shiftRegister >> 63) ^ (s_shiftRegister >> 3) ^ (s_shiftRegister >> 2) ^ s_shiftRegister) & 1) << 63) |
 		(s_shiftRegister >> 1);
-	if (contents) memcpy(contents, &s_shiftRegister, length);
+	if (contents) (void)soundbytes::low_le64(contents, s_shiftRegister, length);
 }
 
 void GenerateKey(BYTE * key) {
@@ -284,8 +285,7 @@ void Decode(const BYTE * key, BYTE * data, DWORD size) {
 	BYTE privateKey[8], devKey[8];
 	GenerateKey(privateKey);
 	memcpy(devKey, key, 8);
-	uint64_t seed;
-	memcpy(&seed, privateKey, 8);
+	uint64_t seed = soundbytes::load_le<uint64_t>(privateKey);
 	Lfsr(seed, nullptr, 0);
 	for (DWORD i = 0; i < size; i++) {
 		BYTE temp = (BYTE)(data[i] - privateKey[i % 8] * devKey[i % 8]), temp2;
@@ -307,9 +307,7 @@ struct ProcessorLocked {
 };
 
 DWORD ScratchWord(DWORD at) {
-	DWORD v;
-	memcpy(&v, &s_gp->scratch[at], 4);
-	return v;
+	return soundbytes::load_le<uint32_t>(&s_gp->scratch[at]);
 }
 
 // Copies state from the scratch image to X memory, as the default program does between frames (DefaultExec.asm)
@@ -337,7 +335,7 @@ void CommitEffectChanges() {
 }
 
 bool EffectRange(DWORD index, DWORD offset, DWORD bytes) {
-	return s_gpLoaded && index < s_effects.size() && !(offset & 3) && !(bytes & 3) && offset + bytes <= s_effects[index].stateBytes;
+	return s_gpLoaded && index < s_effects.size() && !(offset & 3) && !(bytes & 3) && offset <= s_effects[index].stateBytes && bytes <= s_effects[index].stateBytes - offset;
 }
 
 bool GetEffectData(DWORD index, DWORD offset, void * data, DWORD bytes) {
@@ -354,8 +352,17 @@ bool GetEffectData(DWORD index, DWORD offset, void * data, DWORD bytes) {
 bool SetEffectData(DWORD index, DWORD offset, const void * data, DWORD bytes, bool deferred) {
 	ProcessorLocked processor;
 	if (!EffectRange(index, offset, bytes)) return false;
-	DWORD scratchOffset = s_effects[index].scratchState + offset;
-	if (scratchOffset + bytes <= SCRATCH_IMAGE) memcpy(&s_gp->scratch[scratchOffset], data, bytes);
+	if (!bytes) return true;
+	if (!data) return false;
+	const uint64_t scratchAt = uint64_t(s_effects[index].scratchState) + offset;
+	if (scratchAt > UINT32_MAX) return false;
+	DWORD scratchOffset = DWORD(scratchAt);
+	// I DWORD API sono nativi; lo scratch del DSP contiene sempre byte Xbox LE.
+	if (scratchOffset <= SCRATCH_IMAGE && bytes <= SCRATCH_IMAGE - scratchOffset) {
+		if (!soundbytes::native_dwords_to_le(s_gp->scratch.data() + scratchOffset, SCRATCH_IMAGE - scratchOffset, data, bytes)) return false;
+	} else if (deferred) {
+		return false;   // non programmare una copia da scratch fuori intervallo
+	}
 	if (deferred) {
 		// separate updates are sent as one block, with whatever lies between them
 		DWORD size = bytes;
@@ -380,30 +387,24 @@ bool SetEffectData(DWORD index, DWORD offset, const void * data, DWORD bytes, bo
 // Decodes each effect's code with its key, then loads code and state as the default program does
 bool DownloadImage(const BYTE * image, DWORD size) {
 	ProcessorLocked processor;
-	if (size <= IMAGE_CODE || size > SCRATCH_IMAGE) return false;
-	DWORD command[6];
-	memcpy(command, image + COMMAND_BLOCK, sizeof command);
+	soundbytes::EffectFileHeader parsed{};
+	if (!soundbytes::parse_effect_header(image, size, parsed)) return false;
+	const auto& command = parsed.command;
+	const auto& maps = parsed.maps;
 	DWORD codeLength = command[1], stateLength = command[3];
-	uint64_t descriptorAt = (uint64_t)IMAGE_CODE + ((uint64_t)codeLength + stateLength) * 4;
-	if (descriptorAt + 8 > size) return false;
+	if (PROCESS_FRAME + codeLength > Dsp56300::PSIZE || uint64_t(STATE_BASE) + command[0] + stateLength > 0x1000) return false;
+	DWORD count = parsed.count, totalScratch = parsed.totalScratch;
 	std::vector<BYTE> copy(image, image + size);
-	DWORD count, totalScratch;
-	memcpy(&count, &copy[descriptorAt], 4);
-	memcpy(&totalScratch, &copy[descriptorAt + 4], 4);
-	if (!count || count > 64 || descriptorAt + 8 + (uint64_t)count * 40 > size || totalScratch > (64u << 20)) return false;
-	DWORD maps[64][8];
-	memcpy(maps, &copy[descriptorAt + 8], count * 32);
-	BYTE * keys = &copy[descriptorAt + 8 + count * 32];
+	BYTE * keys = &copy[parsed.keysAt];
 	BYTE key[8];
 	GenerateKey(key);
 	Decode(key, keys, 8 * count);
 	DWORD codeAt = IMAGE_CODE;
 	for (DWORD i = 0; i < count; i++) {
-		if (codeAt + maps[i][1] > IMAGE_CODE + codeLength * 4) return false;
+		if (maps[i][1] > IMAGE_CODE + codeLength * 4 - codeAt) return false;
 		Decode(keys + 8 * i, &copy[codeAt], maps[i][1]);
 		codeAt += maps[i][1];
 	}
-	if (PROCESS_FRAME + codeLength > Dsp56300::PSIZE || STATE_BASE + command[0] + stateLength > 0x1000) return false;
 
 	if (!s_gp) s_gp = new Dsp56300;
 	s_gp->Reset();
@@ -1009,6 +1010,7 @@ void Sample(Buffer & b, long long frame, float & left, float & right) {
 		left = b.decoded[frame % 64][0] * (1.0f / 32768.0f);
 		right = b.decoded[frame % 64][1] * (1.0f / 32768.0f);
 	} else if (b.bits == 16) {
+		// PCM in RAM: un decoder può aver già scritto campioni nativi. Non scambiare qui globalmente.
 		const SHORT * s = (const SHORT *)b.data + (size_t)frame * b.channels;
 		left = s[0] * (1.0f / 32768.0f);
 		right = b.channels > 1 ? s[1] * (1.0f / 32768.0f) : left;

@@ -378,6 +378,9 @@ static_assert(offsetof(StageVisualDisc, pad114) == 0x114, "StageVisualDisc pad11
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 struct StageBin;
 StageBin * WideLoadStageBin(const void * data, size_t size);
+bool WideKeepBackdropMotions(StageBin * stage, void * data, size_t size);
+bool WideLoadStageExtras(StageBin * stage, const void * data, size_t size);
+bool WideLoadStageModelSet(StageBin * stage, UINT modelSet, const void * data, size_t size);
 #endif
 struct StageBuilt {
 	struct Collisions *     collisions;

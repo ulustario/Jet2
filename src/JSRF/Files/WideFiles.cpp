@@ -6,6 +6,7 @@
 #include "Xbox360Model.hpp"
 #include "Xbox360PlayerTexture.hpp"
 #include "Xbox360StageBin.hpp"
+#include "Xbox360StageExtras.hpp"
 #include <memory>
 #endif
 #include <string.h>
@@ -718,5 +719,174 @@ bool WideParsePlayerDat(const void * data, UINT size, LoadedCharacter * characte
 	character->ribbonTextureKeys[0]=c.ribbonTextureKeys[0];
 	transaction.committed=true;
 	return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+namespace {
+struct RawDelete { void operator()(void * p) const { operator delete(p); } };
+using OwnedMotion=std::unique_ptr<Motion,RawDelete>;
+using OwnedKeys=std::unique_ptr<UINT,RawDelete>;
+struct TextureRefs {
+	std::vector<DWORD> keys;
+	bool committed=false;
+	~TextureRefs() { if (!committed) for(auto key:keys) g_textureSlots.ReleaseTexture(key); }
+	bool acquire(const void * data,size_t size,DWORD &key) {
+		if(!g_textureSlots.ParseTextureSized(data,size,key))return false;
+		keys.push_back(key);return true;
+	}
+};
+}
+bool WideKeepBackdropMotions(StageBin * stage,void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!stage || stage->stageTBinBuf)return false;
+	std::vector<StageExtraRecord> records;
+	if(!stage_extra_records(data,size,true,records))return false;
+	std::vector<OwnedMotion> built(records.size());
+	for(size_t i=0;i<records.size();++i) {
+		auto &r=records[i];
+		if(stage->backdropMotions[r.group][r.index])return false;
+		built[i].reset(WideLoadMotionCopy(r.data,r.size));
+		if(!built[i])return false;
+	}
+	for(size_t i=0;i<records.size();++i) {
+		auto &r=records[i];
+		stage->backdropMotions[r.group][r.index]=built[i].release();
+		WideOwn(r.data,stage->backdropMotions[r.group][r.index]);
+	}
+	stage->stageTBinBuf=data; // il distruttore libera il file dopo i model
+	return true;
+}
+
+bool WideLoadStageExtras(StageBin * stage,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!stage || stage->extraTextureCount)return false;
+	for(unsigned i=0;i<10;++i) {
+		if(stage->key100Handles[i]||stage->key101Handles[i])return false;
+		for(unsigned j=0;j<5;++j)if(stage->backdropModels[i][j]||stage->backdropPartTextures[i][j])return false;
+	}
+	std::vector<StageExtraRecord> records;
+	if(!stage_extra_records(data,size,false,records))return false;
+	OwnedKeys keys[10][5];
+	std::unique_ptr<CModel> models[10][5];
+	std::vector<std::unique_ptr<ModelNodes>> built(records.size());
+	for(size_t i=0;i<records.size();++i){
+		auto &r=records[i];
+		if(r.kind==StageExtraKind::PartKeys){
+			keys[r.group/2][r.index].reset(copy_player_part_keys(r.data,r.size));
+			if(!keys[r.group/2][r.index])return false;
+		}else if(r.kind==StageExtraKind::Model){
+			built[i].reset(new ModelNodes(r.data,r.size));
+			if(!built[i]||!built[i]->nodes)return false;
+		}
+	}
+	for(size_t i=0;i<records.size();++i)if(records[i].kind==StageExtraKind::Model){
+		auto &r=records[i];
+		auto n=r.group/2,k=r.index;
+		models[n][k].reset(new CModel);
+		auto model=models[n][k].get();
+		if(!model)return false;
+		model->flags &=~2;model->flags |=8;
+		model->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+		model->partTextures=keys[n][k].get();model->drawMode=0;
+	}
+	TextureRefs refs;refs.keys.reserve(records.size());
+	DWORD extras[5]{},key100[10]{},key101[10]{};
+	UINT count=0;
+	for(auto &r:records)if(r.kind==StageExtraKind::Texture){
+		DWORD key=0;if(!refs.acquire(r.data,r.size,key))return false;
+		if(r.group==20)extras[count++]=key;
+		else if(r.group==21)key100[r.index]=key;
+		else key101[r.index]=key;
+	}
+	for(unsigned n=0;n<10;++n)for(unsigned k=0;k<5;++k){
+		stage->backdropPartTextures[n][k]=keys[n][k].release();
+		stage->backdropModels[n][k]=models[n][k].release();
+	}
+	stage->extraTextureCount=count;
+	memcpy(stage->extraTextures,extras,count*sizeof(DWORD));
+	memcpy(stage->key100Handles,key100,sizeof(key100));memcpy(stage->key101Handles,key101,sizeof(key101));
+	refs.committed=true;return true;
+}
+
+bool WideLoadStageModelSet(StageBin * stage,UINT modelSet,const void * data,size_t size) {
+	using namespace jet2::xbox360::disc;
+	if(!stage||modelSet>=stage->fileBuf->modelSetStarts[2]||stage->modelSets[modelSet].list||stage->modelSets[modelSet].handle)return false;
+	StageSetPlan plan;
+	if(!stage_modelset_plan(data,size,stage->modelCnt,plan))return false;
+	struct NewModel {
+		OwnedKeys keys;
+		std::unique_ptr<ModelNodes> built;
+		std::unique_ptr<CModel> model;
+		UINT kind=0,mode=0;
+		BOOL lighting=FALSE;
+	};
+	std::map<UINT,NewModel> newModels;
+	std::map<UINT,UINT> adds;
+	for(auto &r:plan.models) {
+		auto &existing=stage->models[r.model];
+		auto &n=adds[r.model];++n;
+		if(existing.model){
+			if(existing.refs<=0 || std::uint64_t(existing.refs)+n>0x7FFFFFFF)return false;
+			continue;
+		}
+		if(newModels.count(r.model))continue;
+		auto &fresh=newModels[r.model];
+		fresh.kind=r.kind;fresh.mode=r.mode;
+		fresh.keys.reset(copy_player_part_keys(r.keys,r.keysSize));
+		if(!fresh.keys)return false;
+		fresh.built.reset(new ModelNodes(r.mesh,r.meshSize));
+		if(!fresh.built||!fresh.built->nodes)return false;
+	}
+	std::unique_ptr<StageModelList,RawDelete> list(static_cast<StageModelList*>(operator new(4+plan.models.size()*4)));
+	OwnedKeys handle(static_cast<UINT*>(operator new(4+plan.textures.size()*4)));
+	if(!list||!handle)return false;
+	list->count=plan.models.size();
+	auto ids=reinterpret_cast<UINT*>(list.get())+1;
+	for(size_t i=0;i<plan.models.size();++i)ids[i]=plan.models[i].model;
+	// Modelli nuovi in ordine record (material refs identici all'ordine del gioco).
+	for(auto &r:plan.models) {
+		auto it=newModels.find(r.model);
+		if(it==newModels.end()||it->second.model)continue;
+		auto &fresh=it->second;
+		auto node=fresh.built->nodes;
+		if(node->textures){node->textures->ambient=0xFFFFFF;node->textures->emissive=0;}
+		fresh.model.reset(new CModel);
+		auto model=fresh.model.get();
+		if(!model)return false;
+		if(fresh.kind==3||fresh.kind==4)model->flags|=0x20;
+		model->Create(g_pMGameGLInterface,g_drawFactory,node);
+		model->partTextures=fresh.keys.get();
+		if(fresh.kind==2||fresh.kind==4){
+			model->drawMode=2;model->stage1Key=0x101;
+		}else{
+			model->drawMode=(node->textures && node->textures->specular!=0 && node->textures->specular!=0xFFFFFF && node->textures->specular!=0xFF0000)?2:6;
+			switch(fresh.mode){
+			case 2:model->stage1Key=0xFFFFFFFF;break;
+			case 0:model->drawMode=2;fresh.lighting=TRUE;model->stage1Key=0x101;model->flags|=1;break;
+			case 1:model->stage1Key=0x101;break;
+			}
+		}
+	}
+	TextureRefs refs;refs.keys.reserve(plan.textures.size());
+	handle.get()[0]=plan.textures.size();
+	for(size_t i=0;i<plan.textures.size();++i){
+		DWORD key=0;
+		if(!refs.acquire(plan.textures[i].data,plan.textures[i].size,key))return false;
+		handle.get()[i+1]=key;
+	}
+	for(auto &entry:adds){
+		UINT id=entry.first;
+		auto &dst=stage->models[id];
+		auto fresh=newModels.find(id);
+		if(fresh!=newModels.end()){
+			dst.kind=fresh->second.kind;dst.lighting=fresh->second.lighting;
+			dst.partTextures=fresh->second.keys.release();dst.model=fresh->second.model.release();
+			dst.refs=entry.second;
+		}else dst.refs+=entry.second;
+	}
+	stage->modelSets[modelSet].list=list.release();
+	stage->modelSets[modelSet].handle=reinterpret_cast<decltype(stage->modelSets[modelSet].handle)>(handle.release());
+	refs.committed=true;return true;
 }
 #endif

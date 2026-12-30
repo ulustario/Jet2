@@ -7,6 +7,11 @@ def one(text, old, new):
     return text.replace(old, new, 1)
 
 def apply_mesh_fixups(src, functions: Callable):
+    # I tre check di layout originali fanno cadere intenzionalmente
+    # position kind 8 nel caso 2/6 quando è presente il flag packed bones.
+    fall="\t\tif (!(flags & 0x1000)) {\n\t\t\tbreak;\n\t\t}\n\tcase 2:"
+    if src.count(fall)!=3: raise RuntimeError("attesi tre fallthrough FVF")
+    src=src.replace(fall,fall.replace("\n\tcase 2:","\n        [[fallthrough]];\n\tcase 2:"))
     funcs = {name:(a,b) for name,a,b in functions(src)}
     # La dimensione usa le stesse regole originali di VertexFormat e
     # TexCoordSize; i dati in ingresso sono già DWORD nativi.

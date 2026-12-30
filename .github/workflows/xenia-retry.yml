@@ -1,0 +1,100 @@
+name: Xbox 360 - riprova Xenia senza ricompilare
+on:
+  push:
+    branches: [xbox360-port]
+    paths: ['.github/workflows/xenia-retry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  xenia-smoke:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jet2-360-probe
+          path: probe
+          run-id: 52750736437
+          github-token: ${{ github.token }}
+      - name: Cache archivio Xenia Canary
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xenia-download
+          key: xenia-canary-win64-1abdb0b-43204eb2
+      - name: Installa Xenia Canary verificato
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $download = Join-Path $env:RUNNER_TEMP 'xenia-download'
+          New-Item -ItemType Directory -Force $download | Out-Null
+          $archive = Join-Path $download 'xenia_canary_windows.7z'
+          if (!(Test-Path $archive)) {
+            Invoke-WebRequest 'https://github.com/ulustario/Jet2/releases/download/tools-xenia-canary-1abdb0b/xenia_canary_windows.7z' -OutFile $archive
+          }
+          $expected = '43204eb2fcf12c8e0ffaca3c2fa9f399f4f00bc8ef689b8c30f1d4d5ab18c3b3'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expected) {
+            Remove-Item $archive -Force
+            throw 'SHA256 Xenia non corrispondente'
+          }
+          $dest = Join-Path $env:RUNNER_TEMP 'xenia'
+          & 'C:\Program Files\7-Zip\7z.exe' x $archive "-o$dest" -y
+          if ($LASTEXITCODE -ne 0) { throw 'Estrazione Xenia fallita' }
+      - name: Configurazione primo avvio su runner effimero
+        shell: pwsh
+        run: |
+          # Il messaggio iniziale propone di aprire la guida (sì/no).
+          # Nel CI senza utente si usa solo il nostro XEX sintetico e non si apre il browser.
+          # Xenia 1abdb0b, emulator.h: EmulatorFlagDisclaimerAcknowledged = 1 << 0.
+          # emulator.cc salva il bit in HKCU:SOFTWARE\\Xenia\\XEFLAGS dopo la risposta.
+          $key = 'HKCU:\Software\Xenia'
+          New-Item -Path $key -Force | Out-Null
+          $old = (Get-ItemProperty -Path $key -Name XEFLAGS -ErrorAction SilentlyContinue).XEFLAGS
+          New-ItemProperty -Path $key -Name XEFLAGS -PropertyType QWord -Value ([long]$old -bor 1) -Force | Out-Null
+          Get-ItemProperty -Path $key -Name XEFLAGS
+      - name: Avvio XEX e verifica del log guest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'xenia'
+          $exe = Get-ChildItem $dest -Recurse -Filter 'xenia_canary.exe' | Select-Object -First 1
+          if (!$exe) { throw 'Eseguibile Xenia assente' }
+          $title = (Resolve-Path 'probe/jet2_360_probe.xex').Path
+          New-Item -ItemType File -Force 'probe/dbgprint.txt' | Out-Null
+          New-Item -ItemType File -Force (Join-Path $exe.DirectoryName 'portable.txt') | Out-Null
+          $logs = Join-Path $env:RUNNER_TEMP 'xenia-logs'
+          New-Item -ItemType Directory -Force $logs | Out-Null
+          $hostLog = Join-Path $logs 'xenia.log'
+          $argsList = @('"' + $title + '"', '--headless=true', '--gpu=null', '--flush_log=true', '--mount_cache=true', '--allow_game_relative_writes=true', '--log_file="' + $hostLog + '"')
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList $argsList -WorkingDirectory $exe.DirectoryName -PassThru
+          $marker = 'Jet2 probe: puntatori 32 bit, PowerPC big endian; decodifica LE32 OK'
+          $passed = $false
+          $deadline = (Get-Date).AddSeconds(90)
+          try {
+            do {
+              Start-Sleep -Seconds 2
+              $candidates = @(Get-ChildItem $dest,'probe',$logs -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
+              foreach ($file in $candidates) {
+                try { $body = Get-Content $file.FullName -Raw -ErrorAction Stop } catch { continue }
+                if ($body -and $body.Contains($marker) -and $body -match 'exit: status 0(?:\D|$)') { $passed = $true; break }
+              }
+              $p.Refresh()
+            } while (!$passed -and !$p.HasExited -and (Get-Date) -lt $deadline)
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            Get-ChildItem $dest,'probe' -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+              Copy-Item $_.FullName (Join-Path $logs $_.Name) -Force -ErrorAction SilentlyContinue
+            }
+            Get-ChildItem $logs -File | ForEach-Object { Write-Host "=== $($_.Name) ==="; Get-Content $_.FullName -Tail 80 }
+          }
+          if (!$passed) { throw 'Xenia: log guest con marker e uscita 0 non verificato' }
+          Write-Host 'PASS: XEX eseguito in Xenia, marker guest e uscita 0 verificati.'
+      - name: Conserva diagnostica Xenia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xenia-smoke-logs
+          path: ${{ runner.temp }}/xenia-logs
+          retention-days: 7
+          if-no-files-found: warn

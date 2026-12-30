@@ -4,6 +4,13 @@
 #include <xtl.h>
 
 #include "SaveData.hpp"
+#ifdef JET2_XBOX360_TARGET
+#include "Xbox360SaveCodec.hpp"
+#include <cstdlib>
+#include <cstddef>
+#include <utility>
+#include <limits>
+#endif
 #include "../Event/Action.hpp"
 #include "../Menu/RoboyMenuFull.hpp" // resetHighScores
 #include "../../MUSASHI/MMath.hpp" // Random
@@ -683,6 +690,15 @@ DWORD CSaveData::GetSaveDataSize() {
 // Address: 0x0003A920
 // Returns TRUE if the checksum is wrong
 BOOL CSaveData::Decode(void * lpvSaveData) {
+#ifdef JET2_XBOX360_TARGET
+	using namespace jet2::xbox360::save;
+	static_assert(sizeof(sdData)==sd_bytes && sizeof(SSaveKey)==key_bytes);
+	static_assert(sizeof(float)==4 && std::numeric_limits<float>::is_iec559);
+	static_assert(offsetof(sdData,m_HighScores)==scores_start && sizeof(sdData::sdTestRunScore)==score_bytes);
+	static_assert(offsetof(sdData,m_dwChapterTimer)==scores_end);
+	if(!decode_slot(lpvSaveData,slot_bytes,&g_scratchPad.saveData,native_order()))return TRUE;
+	UINT i=0;
+#else
 	SSaveKey key = *(SSaveKey *)lpvSaveData;
 	BYTE * lpbData = (BYTE *)lpvSaveData + sizeof(SSaveKey);
 	DWORD adwChecksum[8];
@@ -732,6 +748,7 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 		}
 	}
 
+#endif
 	// Values used as table indexes. Saves also come from consoles, emulators and other ports, so only values no real
 	// save has are changed.
 	sdData & data = g_scratchPad.saveData;
@@ -759,13 +776,24 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 // Address: 0x0003AB60
 void CSaveData::Encode(void * lpvOutSaveData) {
 	UINT i;
+#ifndef JET2_XBOX360_TARGET
 	BYTE * lpbData = (BYTE *)lpvOutSaveData + sizeof(SSaveKey);
+#endif
 	// Pack up selected tags
 	for (i = 0; i < 5; i++) {
 		m_SaveData.m_dwSelectedTags[i] = m_dwSelectedTags[0][0][i];
 		m_SaveData.m_dwCustomTagSelected[i] = m_bCustomTagSelected[0][0][i];
 	}
 
+#ifdef JET2_XBOX360_TARGET
+	using namespace jet2::xbox360::save;
+	Key key;
+	for(auto & value:key.rotate)value=static_cast<BYTE>(Random());
+	for(i=0;i<8;i++)key.lane[i]=key.bit[i]=static_cast<BYTE>(i);
+	for(i=0;i<8;i++)std::swap(key.lane[i],key.lane[Random()>>8&7]);
+	for(i=0;i<8;i++)std::swap(key.bit[i],key.bit[Random()>>8&7]);
+	if(!encode_slot(&m_SaveData,native_order(),key,lpvOutSaveData,slot_bytes))std::abort();
+#else
 	SSaveKey key;
 
 	memset(key.m_dwChecksum, 0, sizeof key.m_dwChecksum);
@@ -837,7 +865,7 @@ void CSaveData::Encode(void * lpvOutSaveData) {
 	} while (i < sizeof(sdData) + 8);
 
 	*(SSaveKey *)lpvOutSaveData = key;
-
+#endif
 }
 
 // Address: 0x0003AE00

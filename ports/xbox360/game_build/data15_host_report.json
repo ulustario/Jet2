@@ -1,0 +1,153 @@
+{
+  "blocked": 10,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "first_causes": {
+    "cast from ‘DemoFile*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘PlayerStatsBlock*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘StageCollisions*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘char**’ to ‘int’ loses precision [-fpermissive]": 1,
+    "cast from ‘char*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 2,
+    "cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1
+  },
+  "flags": [],
+  "passed": 5,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/FileManager.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/FileTypeReaders.cpp:28:34: error: cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/FileTypeReaders.cpp:29:32: error: cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/FileTypeReaders.cpp:224:9: error: ‘WIN32_FIND_DATA’ was not declared in this scope",
+        "JSRF/Files/FileTypeReaders.cpp:225:46: error: ‘wfd’ was not declared in this scope",
+        "JSRF/Files/FileTypeReaders.cpp:225:25: error: ‘FindFirstFile’ was not declared in this scope"
+      ],
+      "path": "JSRF/Files/FileTypeReaders.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/CTextureSlots.cpp:364:16: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Core/CTextureSlots.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/WideFiles.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/MapStageLoaders.cpp:507:35: error: cast from ‘char*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/MapStageLoaders.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/PlayerFileLoaders.cpp:105:128: error: cast from ‘PlayerStatsBlock*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/PlayerFileLoaders.cpp:153:106: error: cast from ‘PlayerTables*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/PlayerFileLoaders.cpp:181:128: error: cast from ‘PlayerStatsBlock*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/PlayerFileLoaders.cpp:229:106: error: cast from ‘PlayerTables*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/PlayerFileLoaders.cpp:834:22: error: ‘i’ was not declared in this scope; did you mean ‘id’?"
+      ],
+      "path": "JSRF/Files/PlayerFileLoaders.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/StageBin.cpp:601:45: error: cast from ‘StageCollisions*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/StageBin.cpp:621:37: error: cast from ‘StageRails*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/StageBin.cpp:628:47: error: cast from ‘StageRails*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/StageBin.cpp:637:40: error: cast from ‘StageVisuals*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/StageBin.cpp:638:41: error: cast from ‘StageVisuals*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/StageBin.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Stage/CSysTagManager.cpp:444:45: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Stage/CSysTagManager.cpp:447:45: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Stage/CSysTagManager.cpp:450:45: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Stage/CSysTagManager.cpp:885:43: error: cast from ‘TagData*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Stage/CSysTagManager.cpp:888:46: error: cast from ‘TagData*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Stage/CSysTagManager.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/TitleFiles.cpp:173:135: error: cast from ‘DemoFile*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/TitleFiles.cpp:178:122: error: cast from ‘DemoFile*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/TitleFiles.cpp:181:152: error: cast from ‘DemoFile*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/TitleFiles.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/CPlayDemo.cpp:179:86: error: cast from ‘PlayerStart*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/CPlayDemo.cpp:270:55: error: expected ‘(’ before ‘nop’",
+        "JSRF/Files/CPlayDemo.cpp:270:55: error: ‘nop’ was not declared in this scope"
+      ],
+      "path": "JSRF/Files/CPlayDemo.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/CacheCarEndingFiles.cpp:99:41: error: cast from ‘char**’ to ‘int’ loses precision [-fpermissive]",
+        "JSRF/Files/CacheCarEndingFiles.cpp:99:60: error: cast from ‘SCacheTable*’ to ‘int’ loses precision [-fpermissive]",
+        "JSRF/Files/CacheCarEndingFiles.cpp:102:41: error: cast from ‘SCacheTable*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/CacheCarEndingFiles.cpp:148:41: error: cast from ‘char**’ to ‘int’ loses precision [-fpermissive]",
+        "JSRF/Files/CacheCarEndingFiles.cpp:148:60: error: cast from ‘SCacheTable*’ to ‘int’ loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/CacheCarEndingFiles.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/CCacheBuilder.cpp:102:67: error: cast from ‘char*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/CCacheBuilder.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/FontGarageFiles.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/IconAndSprNormLoaders.cpp",
+      "role": "native-data"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CModel.cpp",
+      "role": "native-data"
+    }
+  ]
+}

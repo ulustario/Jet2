@@ -20,7 +20,10 @@ def main():
     selection.add_argument("--all", action="store_true", help="Ogni TU della source tree")
     selection.add_argument("--bootstrap", action="store_true", help="Solo nucleo avvio originale")
     selection.add_argument("--closure", action="store_true", help="Unità da collegare al bootstrap")
+    selection.add_argument("--native-data", action="store_true", help="Audit loader del profilo BE nativo")
+    selection.add_argument("--menu-batch", action="store_true", help="Audit gruppo menu/missione originale")
     selection.add_argument("--unreviewed-prefix", action="append", default=[], help="Solo TU ancora fuori dal batch; ripetibile")
+    parser.add_argument("--exclude-fold", action="store_true", help="Esclude filler fold_/unwind_ x86")
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int, default=0, help="0 = nessun limite")
     parser.add_argument("--output", type=Path, help="Nuovo file JSON; stdout se omesso")
@@ -38,15 +41,22 @@ def main():
     shim = Path(__file__).resolve().parent / "include"
     records = {r["path"]: r for r in manifest["files"]}
     if args.all:
-        units = sorted(r["path"] for r in records.values() if r["role"] in ("core","bootstrap","batch-audit","closure-audit","audit-unit"))
+        units = sorted(r["path"] for r in records.values() if r["role"] in ("core","bootstrap","batch-audit","closure-audit","menu-audit","native-data","audit-unit"))
     elif args.bootstrap:
         units = manifest["bootstrap"]
     elif args.closure:
         units = manifest["closure"]
+    elif args.native_data:
+        units=manifest["native_data"]
+        if not units: parser.error("Preparare prima --native-endian")
+    elif args.menu_batch:
+        units=manifest["menu_batch"]
     elif args.unreviewed_prefix:
         units = sorted(r["path"] for r in records.values() if r["role"]=="audit-unit" and any(r["path"].startswith(p) for p in args.unreviewed_prefix))
     else:
         units = manifest["candidate_batch"]
+    if args.exclude_fold:
+        units=[u for u in units if not Path(u).name.startswith(("fold_","unwind_"))]
     if args.offset<0 or args.limit<0:
         parser.error("offset/limit non negativi")
     units = units[args.offset:args.offset+args.limit if args.limit else None]

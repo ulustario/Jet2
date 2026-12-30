@@ -13,7 +13,13 @@
 // In a network session every machine must see the same stream states, because game steps wait on them (a race's count
 // starts once its voice has). The state is computed in ticks from the request: a stream starts after a fifth of a
 // second and plays for the length of its file.
+#ifdef JET2_XBOX360_TARGET
+// Primo target locale: lo stato del decoder reale governa il gioco; non
+// richiede il simulatore di durata delle sessioni di rete desktop.
+static int HostStreamModelled() { return 0; }
+#else
 extern "C" int HostStreamModelled(void);   // host/net.cpp: a network session
+#endif
 extern "C" int HostStreamFrames(const char * name);   // host/files.cpp
 extern float g_tickStep;                   // Core/TickRate.cpp: fraction of a 60 Hz frame per tick
 static struct StreamModel { float age; int frames; unsigned char on, paused, loop; } s_model[4];
@@ -118,7 +124,11 @@ static int s_songsStarted;                // songs started, for tests (HostScree
 static double s_songBegan;                // when the last one started
 
 static BOOL InWorld() {
+#ifdef JET2_XBOX360_TARGET
+    return FALSE; // il primo port funziona in locale
+#else
 	return HostNetState() == 3;
+#endif
 }
 
 // Music Shuffle setting: 0 off, 1 each place's songs, 2 every song. Always 2 in the online world, and for Next song
@@ -923,7 +933,9 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 // Address: 0x00116E30
 void CTrtADXStreamManagerXbox::Exec0Default() {
 	this->UpdateStreamStates();
+#ifndef JET2_XBOX360_TARGET
 	HostScreen("music song=%d custom=%d started=%d", this->currentSongId, this->currentSongId >= CUSTOM_SONG, s_songsStarted);   // for tests
+#endif
 	this->StepMusicFades();
 	this->SetVolumes();
 	if (this->musicDucked != 0 && this->jingleState == 0) {

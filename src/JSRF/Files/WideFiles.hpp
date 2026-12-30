@@ -386,6 +386,25 @@ bool WideLoadStageModelSet(StageBin * stage, UINT modelSet, const void * data, s
 struct MapRecord;
 bool WideParseMapBin(MapRecord * map,const void * data,size_t size);
 bool WideParseMapDat(MapRecord * map,const void * data,size_t size);
+struct CharIconRecord;
+bool WideBuildCharIcon(CharIconRecord* icon,const void* data,size_t size);
+bool WideLoadEndingTextures(const void* data,size_t size,DWORD* dst);
+struct GarageRecord;
+bool WideParseGarageBin(GarageRecord * garage,const void * data,size_t size);
+bool WideParseGarageDat(GarageRecord * garage,const void * data,size_t size);
+struct ProgressFile;
+bool WideBuildProgress(ProgressFile * progress,const void * data,size_t size);
+bool WideLoadFontTextures(const void * data,size_t size,DWORD * dst);
+bool WideLoadLogoTextures(const void * data,size_t size,DWORD * dst);
+struct SprNormFiles;
+bool WideParseSprNormBin(SprNormFiles * sprites,const void * data,size_t size);
+bool WideParseSprNormDat(SprNormFiles * sprites,const void * data,size_t size);
+bool WideRelocateCacheTable(void * data,size_t size);
+struct TitleFile;
+struct LoadedDemo;
+bool WideParseTitleBin(TitleFile * title,const void * data,size_t size);
+bool WideParseTitleDat(TitleFile * title,const void * data,size_t size);
+bool WideLoadDemoSized(LoadedDemo * demo,const void * data,size_t size);
 #endif
 struct StageBuilt {
 	struct Collisions *     collisions;

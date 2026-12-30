@@ -180,3 +180,23 @@ extern "C" DWORD XGetDevices(XPP_DEVICE_TYPE*);
 #define XDEVICE_TYPE_GAMEPAD (&XDEVICE_TYPE_GAMEPAD_TABLE)
 
 extern "C" void Sleep(DWORD milliseconds);
+
+// Contratti del servizio storage/salvataggi nativo (implementazione host/files.cpp).
+extern "C" DWORD XCreateSaveGame(const char*,const WCHAR*,DWORD,DWORD,char*,UINT);
+extern "C" DWORD XDeleteSaveGame(const char*,const WCHAR*);
+extern "C" DWORD XMountMUA(DWORD,DWORD,char*);
+extern "C" DWORD XUnmountMU(DWORD,DWORD);
+struct XCALCSIG_SIGNATURE { BYTE Signature[20]; };
+extern "C" HANDLE XCalculateSignatureBegin(DWORD);
+extern "C" DWORD XCalculateSignatureUpdate(HANDLE,const BYTE*,ULONG);
+extern "C" DWORD XCalculateSignatureEnd(HANDLE,XCALCSIG_SIGNATURE*);
+extern "C" BOOL GetDiskFreeSpaceExA(const char*,ULARGE_INTEGER*,ULARGE_INTEGER*,ULARGE_INTEGER*);
+#define GetDiskFreeSpaceEx GetDiskFreeSpaceExA
+extern "C" DWORD XGetDiskSectorSize(const char*);
+extern "C" void OutputDebugStringA(const char*);
+template<class T,class U> inline T InterlockedExchange(volatile T* value,U desired) noexcept {
+#if defined(JET2_XBOX360_TARGET)
+    static_assert(sizeof(T)==4, "Interlocked campo a 32 bit");
+#endif
+    return __atomic_exchange_n(value,static_cast<T>(desired),__ATOMIC_SEQ_CST);
+}

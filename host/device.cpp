@@ -28,6 +28,9 @@
 #include "host.h"
 #include "snow.h"
 #include "png.h"
+#ifdef JET2_XBOX360_TARGET
+#include "xbox360/native_vertex_bridge.hpp"
+#endif
 extern "C" void HostNetCancel(void);   // host/online.cpp: leaves the online world
 
 void HostCreateWindow();
@@ -2300,6 +2303,9 @@ static UINT TypeSize(BYTE type) {
 	}
 }
 
+#ifdef JET2_XBOX360_TARGET
+[[maybe_unused]]
+#endif
 static void ParseDeclaration(const DWORD * token, VertexShaderObject & shader) {
 	UINT stream = 0, offset = 0;
 	for (; *token != 0xFFFFFFFF; token++) {
@@ -2333,6 +2339,33 @@ static void ParseDeclaration(const DWORD * token, VertexShaderObject & shader) {
 		}
 	}
 }
+
+#ifdef JET2_XBOX360_TARGET
+// Le API D3D guest accettano puntatori senza una lunghezza. Il port nativo
+// usa il vero controllo range della memoria prima di usare ParseDeclaration.
+static bool NativeVertexReadable(const void *p, size_t bytes) {
+    return p && !IsBadReadPtr(p, bytes);
+}
+static bool NativeParseDeclaration(const DWORD *token, VertexShaderObject &shader) {
+    using namespace jet2::xbox360;
+    size_t words=0;
+    fvf::Declaration declaration;
+    if (!vertex_bridge::declaration_words(reinterpret_cast<const uint32_t *>(token), NativeVertexReadable, words) ||
+        !fvf::parse_vertex_declaration(reinterpret_cast<const uint32_t *>(token), words, declaration))
+        return false;
+    shader.layout={};
+    shader.layout.attributes=declaration.layout.attributes;
+    shader.layout.streams=declaration.layout.streams;
+    for (unsigned i=0;i<16;++i) {
+        const auto &slot=declaration.layout.slot[i];
+        shader.layout.slot[i]={slot.stream,slot.type,slot.offset};
+    }
+    shader.constants.clear();
+    for (auto &item:declaration.constants)
+        shader.constants.emplace_back((DWORD)item.first,std::move(item.second));
+    return true;
+}
+#endif
 
 static void LayoutFromFvf(DWORD fvf, VertexLayout & layout) {
 	layout = VertexLayout();
@@ -2377,10 +2410,29 @@ static const VertexLayout & CurrentLayout() {
 extern "C" {
 
 HRESULT __stdcall D3DDevice_CreateVertexShader(const DWORD * declaration, const DWORD * function, DWORD * handle, DWORD) {
+#ifdef JET2_XBOX360_TARGET
+    if (!handle) return E_INVALIDARG;
+    *handle=0;
+    void *storage=AlignedAlloc(sizeof(VertexShaderObject),16);
+    if (!storage) return E_OUTOFMEMORY;
+    VertexShaderObject *shader=new(storage) VertexShaderObject;
+    auto reject=[&]() { shader->~VertexShaderObject(); AlignedFree(shader); return E_INVALIDARG; };
+    if (declaration && !NativeParseDeclaration(declaration,*shader)) return reject();
+    if (function) {
+        if ((reinterpret_cast<uintptr_t>(function)&3) || !NativeVertexReadable(function,sizeof(DWORD)))
+            return reject();
+        size_t length=function[0]>>16;
+        if (length>(SIZE_MAX/sizeof(DWORD)-1)/4 ||
+            !NativeVertexReadable(function,(1+4*length)*sizeof(DWORD))) return reject();
+    }
+#else
 	VertexShaderObject * shader = new (AlignedAlloc(sizeof(VertexShaderObject), 16)) VertexShaderObject;
+#endif
 	static uint64_t serials;
 	shader->serial = ++serials;
+#ifndef JET2_XBOX360_TARGET
 	if (declaration) ParseDeclaration(declaration, *shader);
+#endif
 	if (function) {
 		UINT length = function[0] >> 16;
 		shader->program.assign(function + 1, function + 1 + 4 * length);
@@ -3511,6 +3563,9 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 
 // Converts one attribute to four floats per vertex; out advances stride floats. One loop per format, because this
 // runs for every vertex drawn.
+#ifdef JET2_XBOX360_TARGET
+[[maybe_unused]]
+#endif
 static void FetchAttribute(const BYTE * source, UINT sourceStride, BYTE type, float * out, UINT stride, UINT count) {
 	int n = type >> 4;
 	if (n > 4) n = 4;
@@ -3962,8 +4017,68 @@ static void Submit(gpu::Topology topology, uint16_t attributes, UINT vertexCount
 	DrawPlaced(place, attributes, topology, nullptr, vertexCount, (UINT)s_expanded.size());
 }
 
+#ifdef JET2_XBOX360_TARGET
+static bool s_nativeFetchOk;
+// Reuse the desktop attribute map, but fetch through the bounded PPC bridge.
+static uint16_t NativeFetch(UINT first, UINT count, const BYTE *up, UINT upStride) {
+    using namespace jet2::xbox360;
+    auto reject=[](const char *why)->uint16_t {
+        s_nativeFetchOk=false;s_fetched.clear();
+        static unsigned logged;
+        if(logged++<16) HostLog("PPC vertex fetch rejected: %s",why);
+        return 0;
+    };
+    if(!CurrentProgramObject()) {
+        DWORD position=s_vertexHandle&0xE;
+        if(position!=2&&position!=4) return reject("fixed FVF requires post-skinning XYZ or XYZRHW");
+    }
+    const VertexLayout &current=CurrentLayout();
+    fvf::Declaration declaration;
+    declaration.layout.attributes=current.attributes;
+    declaration.layout.streams=current.streams;
+    for(unsigned i=0;i<16;++i){
+        const Slot &slot=current.slot[i];
+        declaration.layout.slot[i]={slot.stream,slot.type,slot.offset};
+    }
+    vertex_bridge::RawStream raw[16]{};
+    for(unsigned i=0;i<16;++i) if(current.streams&(1u<<i)){
+        if(up) { raw[i]={reinterpret_cast<const uint8_t*>(up),0,upStride,false}; continue; }
+        XResource *buffer=s_streams[i].buffer;
+        if(!buffer) continue; // same defaults as host.Fetch
+        if(!NativeVertexReadable(buffer,sizeof(XResource))||!buffer->Data) return reject("invalid vertex resource");
+        auto data=reinterpret_cast<const uint8_t*>(buffer->Data);
+        raw[i]={data,0,s_streams[i].stride,false};
+        if(buffer->Common&XCOMMON_CREATED){
+            if(!NativeVertexReadable(buffer,sizeof(XHostResource))) return reject("invalid created vertex resource");
+            auto *owned=static_cast<XHostResource*>(buffer);
+            if(owned->magic!=XHOST_MAGIC||!owned->memory) return reject("unowned vertex buffer");
+            auto base=reinterpret_cast<uintptr_t>(owned->memory),address=reinterpret_cast<uintptr_t>(data);
+            // NewBuffer stores the exact allocation length in Format.
+            if(address<base||address-base>owned->Format) return reject("vertex buffer address outside allocation");
+            raw[i].capacity=owned->Format-(address-base);
+            raw[i].capacity_known=true;
+        }
+    }
+    vertex_bridge::PreparedStreams args;
+    if(!vertex_bridge::prepare_streams(declaration.layout,raw,first,count,NativeVertexReadable,args))
+        return reject("stride, capacity or memory range");
+    // Reserve at most 32 MiB for a single CPU expansion on the 512 MiB console.
+    if(args.floats>8*1024*1024) return reject("vertex expansion exceeds native budget");
+    s_fetched.resize(args.floats);
+    if(!args.mask){s_nativeFetchOk=true;return 0;} // default-only vertex inputs
+    fvf::FetchInfo info;
+    if(!fvf::expand_vertex_declaration(declaration,args.streams,first,count,s_fetched.data(),s_fetched.size(),info))
+        return reject("attribute expansion");
+    s_nativeFetchOk=true;
+    return info.attributes;
+}
+#endif
+
 // Fetches vertices [first, first + count) of the layout. up and upStride: the memory of a Draw*UP call.
 static uint16_t Fetch(UINT first, UINT count, const BYTE * up, UINT upStride) {
+#ifdef JET2_XBOX360_TARGET
+    return NativeFetch(first,count,up,upStride);
+#else
 	const VertexLayout & layout = CurrentLayout();
 	uint16_t attributes = 0;
 	for (int i = 0; i < 16; i++) {
@@ -3985,6 +4100,7 @@ static uint16_t Fetch(UINT first, UINT count, const BYTE * up, UINT upStride) {
 		at += 4;
 	}
 	return attributes;
+#endif
 }
 
 // Geometry cache. The game draws the stage from buffers it wrote once, so a repeated draw is kept on the GPU once its
@@ -4346,17 +4462,30 @@ static void Watch(GeometryEntry & e, const WORD * indices, UINT count, UINT firs
 static void DrawIndices(DWORD type, UINT count, const WORD * indices, UINT base, const BYTE * up, UINT stride) {
 	if (!count || Unseen()) return;
 	GeometryEntry * watching = nullptr;
+#ifdef JET2_XBOX360_TARGET
+    if (!indices || (reinterpret_cast<uintptr_t>(indices)&1) || count>SIZE_MAX/sizeof(WORD) ||
+        !NativeVertexReadable(indices,count*sizeof(WORD))) return;
+    // The desktop geometry cache probes guest memory before validation.
+    // Keep it off until native resource lifetime tracking is complete.
+#else
 	if (!up) {
 		if (DrawKept(type, count, indices, base)) return;
 		watching = s_watching;
 	}
+#endif
 	UINT low = 0xFFFFFFFF, high = 0;
 	for (UINT i = 0; i < count; i++) {
 		low = std::min<UINT>(low, indices[i]);
 		high = std::max<UINT>(high, indices[i]);
 	}
 	UINT vertices = high - low + 1;
+#ifdef JET2_XBOX360_TARGET
+    if(base>UINT32_MAX-low)return;
+#endif
 	uint16_t attributes = Fetch(base + low, vertices, up, stride);
+#ifdef JET2_XBOX360_TARGET
+    if(!s_nativeFetchOk)return;
+#endif
 	gpu::Topology topology = Expand(type, count, s_expanded, [&](UINT i) { return (uint32_t)(indices[i] - low); });
 	Submit(topology, attributes, vertices);
 	if (watching) Watch(*watching, indices, count, base, low, vertices, attributes, topology);
@@ -4384,9 +4513,16 @@ extern "C" {
 
 void __stdcall D3DDevice_DrawVertices(DWORD type, UINT first, UINT count) {
 	if (!count || Unseen()) return;
+#ifdef JET2_XBOX360_TARGET
+    GeometryEntry *watching=nullptr;
+#else
 	if (DrawKept(type, count, nullptr, first)) return;
 	GeometryEntry * watching = s_watching;
+#endif
 	uint16_t attributes = Fetch(first, count, nullptr, 0);
+#ifdef JET2_XBOX360_TARGET
+    if(!s_nativeFetchOk)return;
+#endif
 	gpu::Topology topology = Expand(type, count, s_expanded, [](UINT i) { return i; });
 	Submit(topology, attributes, count);
 	if (watching) Watch(*watching, nullptr, count, first, 0, count, attributes, topology);
@@ -4394,7 +4530,13 @@ void __stdcall D3DDevice_DrawVertices(DWORD type, UINT first, UINT count) {
 
 void __stdcall D3DDevice_DrawVerticesUP(DWORD type, UINT count, const BYTE * data, UINT stride) {
 	if (!count || Unseen()) return;
+#ifdef JET2_XBOX360_TARGET
+    if(!data)return;
+#endif
 	uint16_t attributes = Fetch(0, count, data, stride);
+#ifdef JET2_XBOX360_TARGET
+    if(!s_nativeFetchOk)return;
+#endif
 	gpu::Topology topology = Expand(type, count, s_expanded, [](UINT i) { return i; });
 	Submit(topology, attributes, count);
 }

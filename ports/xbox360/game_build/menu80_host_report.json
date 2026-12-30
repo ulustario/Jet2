@@ -1,0 +1,553 @@
+{
+  "blocked": 14,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "first_causes": {
+    "call of overloaded ‘FileCheck(eFILETYPE, BOOL&)’ is ambiguous": 1,
+    "cast from ‘BOOL*’ {aka ‘int*’} to ‘int’ loses precision [-fpermissive]": 1,
+    "cast from ‘ModelNode*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘WCHAR*’ {aka ‘short unsigned int*’} to ‘int’ loses precision [-fpermissive]": 1,
+    "cast from ‘char*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]": 1,
+    "cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]": 3,
+    "cast from ‘void*’ to ‘int’ loses precision [-fpermissive]": 1,
+    "invalid conversion from ‘SectionSource*’ to ‘int’ [-fpermissive]": 1,
+    "‘HostSkipEvent’ was not declared in this scope": 1,
+    "‘SYSTEMTIME’ was not declared in this scope": 1,
+    "‘UINT64’ has not been declared": 1
+  },
+  "flags": [],
+  "passed": 66,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/CBatchBuffer.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/ClothGrid.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/TickRate.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/CEventCamera.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Event/CEventPlayer.cpp:250:33: error: ‘HostSkipEvent’ was not declared in this scope"
+      ],
+      "path": "JSRF/Event/CEventPlayer.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/HostGlue.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/PlayerCamera.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Event/PlayerCameraModes.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/CFlagList.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/EffectAndStageObjFiles.cpp:461:136: error: cast from ‘void*’ to ‘int’ loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/EffectAndStageObjFiles.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/EffectModels.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/EffectTables.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/Europe.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/EventFiles.cpp:605:29: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/EventFiles.cpp:656:29: error: cast from ‘UINT*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/EventFiles.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/MotionFile.cpp:20:22: error: cast from ‘ModelNode*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/MotionFile.cpp:24:71: error: cast from ‘MeshDescription*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/MotionFile.cpp:27:51: error: cast from ‘WORD*’ {aka ‘short unsigned int*’} to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/MotionFile.cpp:30:61: error: cast from ‘PackedMaterial*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/MotionFile.cpp:33:53: error: cast from ‘ModelNode*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Files/MotionFile.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/PeopleFiles.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/TalkEventFiles.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/WideDemo.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/WideMission.cpp:459:62: error: invalid conversion from ‘SectionSource*’ to ‘int’ [-fpermissive]"
+      ],
+      "path": "JSRF/Files/WideMission.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/WidePeople.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/WideStage.cpp:10:28: error: ‘UINT64’ has not been declared",
+        "JSRF/Files/WideStage.cpp:11:41: error: ‘UINT64’ was not declared in this scope; did you mean ‘UINT’?",
+        "JSRF/Files/WideStage.cpp:60:60: error: ‘UINT64’ was not declared in this scope; did you mean ‘UINT’?",
+        "JSRF/Files/WideStage.cpp:64:62: error: ‘UINT64’ was not declared in this scope; did you mean ‘UINT’?",
+        "JSRF/Files/WideStage.cpp:106:46: error: ‘UINT64’ was not declared in this scope; did you mean ‘UINT’?"
+      ],
+      "path": "JSRF/Files/WideStage.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/BestScoreRow.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CBlastPointList.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CCharacterIcon.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CCharacterSelectOverlay.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CChoiceBox.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CCityMap.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/CClearScreen.cpp:443:9: error: ‘SYSTEMTIME’ was not declared in this scope",
+        "JSRF/Menu/CClearScreen.cpp:445:23: error: ‘time’ was not declared in this scope",
+        "JSRF/Menu/CClearScreen.cpp:445:9: error: ‘GetLocalTime’ was not declared in this scope"
+      ],
+      "path": "JSRF/Menu/CClearScreen.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CCopSpawnView.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/CEndingPictures.cpp:132:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Menu/CEndingPictures.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CEndingScene.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CFullScreenView.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CItemPicture.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CMissionEndLabel.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CMissionEndMenu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CRankRoulette.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/CSaveMenu.cpp:143:75: error: cast from ‘WCHAR*’ {aka ‘short unsigned int*’} to ‘int’ loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Menu/CSaveMenu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CStageGoalsPage.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CSystemPage.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CUncoveredPauseMenu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CVersusCamera.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CVersusTagCamera.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/CharacterPortraits.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/GarageMusicPage.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/MainPage.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/MenuKeys.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/MissionStartWindow.cpp:257:22: error: cast from ‘BOOL*’ {aka ‘int*’} to ‘int’ loses precision [-fpermissive]",
+        "JSRF/Menu/MissionStartWindow.cpp:257:39: error: cast from ‘BOOL*’ {aka ‘int*’} to ‘int’ loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Menu/MissionStartWindow.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/NetLobby.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/OptionsPage.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/PauseMap.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/PauseMapItems.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/PauseSettings.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/RoboyMenuFull.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/RoboyMenuFullPause.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/SaveConfirmMenu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/SaveMediaMenu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/SaveMenu.cpp:41:69: error: cast from ‘char*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Menu/SaveMenu.cpp:206:60: error: cast from ‘char*’ to ‘DWORD’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Menu/SaveMenu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/SaveSlots.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/ScreenBars.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/SongTitles.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/TestRunPage.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/TutorialPage.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/VersusMenu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/VersusModeSelect.cpp:588:83: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Menu/VersusModeSelect.cpp:623:63: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Menu/VersusModeSelect.cpp:627:63: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Menu/VersusModeSelect.cpp:774:67: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Menu/VersusModeSelect.cpp:871:67: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Menu/VersusModeSelect.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Menu/VersusTagDraw.cpp:341:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Menu/VersusTagDraw.cpp:370:59: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Menu/VersusTagDraw.cpp:429:75: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Menu/VersusTagDraw.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/VersusTagSaves.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/VersusTagSelectStart.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Menu/VersusTagSelectSteps.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CGizaModel.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CLapMarkers.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CLayeredModel.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/CMission.cpp:247:22: error: call of overloaded ‘FileCheck(eFILETYPE, BOOL&)’ is ambiguous",
+        "JSRF/Mission/CMission.cpp:251:42: error: call of overloaded ‘FileQueue(eFILETYPE, BOOL&)’ is ambiguous",
+        "JSRF/Mission/CMission.cpp:258:22: error: call of overloaded ‘FileCheck(eFILETYPE, BOOL&)’ is ambiguous",
+        "JSRF/Mission/CMission.cpp:781:45: error: ‘struct CActMan’ has no member named ‘SetGlobalPointer’",
+        "JSRF/Mission/CMission.cpp:975:45: error: ‘struct CActMan’ has no member named ‘SetGlobalPointer’"
+      ],
+      "path": "JSRF/Mission/CMission.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CMissionGeometry.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CMissionWindow.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CNoiseTank.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CPaintModel.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CRaceMarkers.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/CTalkEvent.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/Countdown.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/MissionObjectManager.cpp",
+      "role": "audit-unit"
+    }
+  ]
+}

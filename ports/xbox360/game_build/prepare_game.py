@@ -11,8 +11,17 @@ from pathlib import Path
 import re
 
 UNITS = ("JSRF/", "MUSASHI/", "CRI/", "XDK/Uuid/")
-NATIVE_REVERT = frozenset(("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp"))
-BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", *sorted(NATIVE_REVERT))
+NATIVE_REVERT = frozenset(("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
+                           "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp", "JSRF/Files/CPlayDemo.cpp"))
+BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp")
+NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
+               "JSRF/Core/CTextureSlots.cpp", "JSRF/Files/WideFiles.cpp",
+               "JSRF/Files/MapStageLoaders.cpp", "JSRF/Files/PlayerFileLoaders.cpp",
+               "JSRF/Files/StageBin.cpp", "JSRF/Stage/CSysTagManager.cpp",
+               "JSRF/Files/TitleFiles.cpp", "JSRF/Files/CPlayDemo.cpp",
+               "JSRF/Files/CacheCarEndingFiles.cpp", "JSRF/Files/CCacheBuilder.cpp",
+               "JSRF/Files/FontGarageFiles.cpp", "JSRF/Files/IconAndSprNormLoaders.cpp",
+               "JSRF/Mission/CModel.cpp")
 LEGACY_DECLARATIONS = ("xtl_d3d8.h", "xtl_dsound.h", "xgraphics.h")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
@@ -60,7 +69,49 @@ CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp",
         "JSRF/Hud/Timer.cpp",
         "JSRF/Mission/ModelMeshDraw.cpp",
         "JSRF/Actor/CSysPortalManager.cpp",
-        "JSRF/Actor/CSysTeleporterManager.cpp")
+        "JSRF/Actor/CSysTeleporterManager.cpp",
+        "JSRF/Input/Rumble.cpp",
+        "JSRF/data_0020C750.cpp",
+        "JSRF/data_001F97A8.cpp",
+        "JSRF/Effect/LightStack.cpp",
+        "JSRF/Core/CBatchBuffer.cpp",
+        "JSRF/Core/ClothGrid.cpp",
+        "JSRF/Menu/BestScoreRow.cpp",
+        "JSRF/Menu/CBlastPointList.cpp",
+        "JSRF/Menu/CCharacterIcon.cpp",
+        "JSRF/Menu/CChoiceBox.cpp",
+        "JSRF/Menu/CEndingScene.cpp",
+        "JSRF/Menu/CFullScreenView.cpp",
+        "JSRF/Menu/CMissionEndLabel.cpp",
+        "JSRF/Menu/CMissionEndMenu.cpp",
+        "JSRF/Menu/CRankRoulette.cpp",
+        "JSRF/Menu/CStageGoalsPage.cpp",
+        "JSRF/Menu/CSystemPage.cpp",
+        "JSRF/Menu/CUncoveredPauseMenu.cpp",
+        "JSRF/Menu/CVersusCamera.cpp",
+        "JSRF/Menu/CVersusTagCamera.cpp",
+        "JSRF/Menu/CharacterPortraits.cpp",
+        "JSRF/Menu/MainPage.cpp",
+        "JSRF/Menu/PauseMap.cpp",
+        "JSRF/Menu/RoboyMenuFullPause.cpp",
+        "JSRF/Menu/SaveConfirmMenu.cpp",
+        "JSRF/Menu/SaveMediaMenu.cpp",
+        "JSRF/Menu/SaveSlots.cpp",
+        "JSRF/Menu/ScreenBars.cpp",
+        "JSRF/Menu/SongTitles.cpp",
+        "JSRF/Menu/TestRunPage.cpp",
+        "JSRF/Menu/TutorialPage.cpp",
+        "JSRF/Menu/VersusMenu.cpp",
+        "JSRF/Menu/VersusTagSaves.cpp",
+        "JSRF/Menu/VersusTagSelectStart.cpp",
+        "JSRF/Menu/VersusTagSelectSteps.cpp",
+        "JSRF/Mission/CGizaModel.cpp",
+        "JSRF/Mission/CLapMarkers.cpp",
+        "JSRF/Mission/CLayeredModel.cpp",
+        "JSRF/Mission/CMissionGeometry.cpp",
+        "JSRF/Mission/CMissionWindow.cpp",
+        "JSRF/Mission/CPaintModel.cpp",
+        "JSRF/Mission/CRaceMarkers.cpp")
 # Candidati del prossimo gruppo: ciascuno viene compilato indipendentemente da audit_batch.py.
 BATCH = (
     "JSRF/Stage/CSysBoxRegionManager.cpp",
@@ -142,6 +193,91 @@ CLOSURE = (
     "MUSASHI/MatrixStack.cpp",
     "MUSASHI/MatrixQuaternions.cpp",
     "MUSASHI/LinearCurve.cpp",
+    "JSRF/data_0020C750.cpp",
+    "JSRF/data_001F97A8.cpp",
+    "JSRF/Effect/LightStack.cpp",
+)
+MENU_BATCH = (
+    "JSRF/Core/CBatchBuffer.cpp",
+    "JSRF/Core/ClothGrid.cpp",
+    "JSRF/Core/TickRate.cpp",
+    "JSRF/Event/CEventCamera.cpp",
+    "JSRF/Event/CEventPlayer.cpp",
+    "JSRF/Event/HostGlue.cpp",
+    "JSRF/Event/PlayerCamera.cpp",
+    "JSRF/Event/PlayerCameraModes.cpp",
+    "JSRF/Files/CFlagList.cpp",
+    "JSRF/Files/EffectAndStageObjFiles.cpp",
+    "JSRF/Files/EffectModels.cpp",
+    "JSRF/Files/EffectTables.cpp",
+    "JSRF/Files/Europe.cpp",
+    "JSRF/Files/EventFiles.cpp",
+    "JSRF/Files/MotionFile.cpp",
+    "JSRF/Files/PeopleFiles.cpp",
+    "JSRF/Files/TalkEventFiles.cpp",
+    "JSRF/Files/WideDemo.cpp",
+    "JSRF/Files/WideMission.cpp",
+    "JSRF/Files/WidePeople.cpp",
+    "JSRF/Files/WideStage.cpp",
+    "JSRF/Menu/BestScoreRow.cpp",
+    "JSRF/Menu/CBlastPointList.cpp",
+    "JSRF/Menu/CCharacterIcon.cpp",
+    "JSRF/Menu/CCharacterSelectOverlay.cpp",
+    "JSRF/Menu/CChoiceBox.cpp",
+    "JSRF/Menu/CCityMap.cpp",
+    "JSRF/Menu/CClearScreen.cpp",
+    "JSRF/Menu/CCopSpawnView.cpp",
+    "JSRF/Menu/CEndingPictures.cpp",
+    "JSRF/Menu/CEndingScene.cpp",
+    "JSRF/Menu/CFullScreenView.cpp",
+    "JSRF/Menu/CItemPicture.cpp",
+    "JSRF/Menu/CMissionEndLabel.cpp",
+    "JSRF/Menu/CMissionEndMenu.cpp",
+    "JSRF/Menu/CRankRoulette.cpp",
+    "JSRF/Menu/CSaveMenu.cpp",
+    "JSRF/Menu/CStageGoalsPage.cpp",
+    "JSRF/Menu/CSystemPage.cpp",
+    "JSRF/Menu/CUncoveredPauseMenu.cpp",
+    "JSRF/Menu/CVersusCamera.cpp",
+    "JSRF/Menu/CVersusTagCamera.cpp",
+    "JSRF/Menu/CharacterPortraits.cpp",
+    "JSRF/Menu/GarageMusicPage.cpp",
+    "JSRF/Menu/MainPage.cpp",
+    "JSRF/Menu/MenuKeys.cpp",
+    "JSRF/Menu/MissionStartWindow.cpp",
+    "JSRF/Menu/NetLobby.cpp",
+    "JSRF/Menu/OptionsPage.cpp",
+    "JSRF/Menu/PauseMap.cpp",
+    "JSRF/Menu/PauseMapItems.cpp",
+    "JSRF/Menu/PauseSettings.cpp",
+    "JSRF/Menu/RoboyMenuFull.cpp",
+    "JSRF/Menu/RoboyMenuFullPause.cpp",
+    "JSRF/Menu/SaveConfirmMenu.cpp",
+    "JSRF/Menu/SaveMediaMenu.cpp",
+    "JSRF/Menu/SaveMenu.cpp",
+    "JSRF/Menu/SaveSlots.cpp",
+    "JSRF/Menu/ScreenBars.cpp",
+    "JSRF/Menu/SongTitles.cpp",
+    "JSRF/Menu/TestRunPage.cpp",
+    "JSRF/Menu/TutorialPage.cpp",
+    "JSRF/Menu/VersusMenu.cpp",
+    "JSRF/Menu/VersusModeSelect.cpp",
+    "JSRF/Menu/VersusTagDraw.cpp",
+    "JSRF/Menu/VersusTagSaves.cpp",
+    "JSRF/Menu/VersusTagSelectStart.cpp",
+    "JSRF/Menu/VersusTagSelectSteps.cpp",
+    "JSRF/Mission/CGizaModel.cpp",
+    "JSRF/Mission/CLapMarkers.cpp",
+    "JSRF/Mission/CLayeredModel.cpp",
+    "JSRF/Mission/CMission.cpp",
+    "JSRF/Mission/CMissionGeometry.cpp",
+    "JSRF/Mission/CMissionWindow.cpp",
+    "JSRF/Mission/CNoiseTank.cpp",
+    "JSRF/Mission/CPaintModel.cpp",
+    "JSRF/Mission/CRaceMarkers.cpp",
+    "JSRF/Mission/CTalkEvent.cpp",
+    "JSRF/Mission/Countdown.cpp",
+    "JSRF/Mission/MissionObjectManager.cpp",
 )
 PATTERNS = {
     "x86": r"(?i)\b(?:__asm|_asm|__m128\w*|_mm_\w+|__rdtsc)\b",
@@ -150,7 +286,7 @@ PATTERNS = {
     "desktop-pointer-shim": r"\b(?:P32P|PPCAST|OUTP|P32_SIZE|INLINE_EMITTED)\b",
 }
 
-def inventory(repo, native_endian=False):
+def inventory(repo, native_endian=False, native_renderer=False):
     original = repo / "Jet2Decomp" / "src"
     overlay = repo / "src"
     if not (original / "JSRF" / "Core" / "FRNG.cpp").is_file() or not overlay.is_dir():
@@ -160,6 +296,7 @@ def inventory(repo, native_endian=False):
     desktop = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(desktop)
     endian = None
+    native_save = None
     if native_endian:
         endian_path = repo / "ports/xbox360/native32_endian.py"
         if not endian_path.is_file():
@@ -167,6 +304,11 @@ def inventory(repo, native_endian=False):
         endian_spec = importlib.util.spec_from_file_location("jet2_native_endian", endian_path)
         endian = importlib.util.module_from_spec(endian_spec)
         endian_spec.loader.exec_module(endian)
+        save_path=repo / "ports/xbox360/game_build/native32_save.py"
+        if save_path.is_file():
+            save_spec=importlib.util.spec_from_file_location("jet2_native_save",save_path)
+            native_save=importlib.util.module_from_spec(save_spec)
+            save_spec.loader.exec_module(native_save)
     records, sources = {}, {}
     for origin, base in (("submodule", original), ("overlay", overlay)):
         for path in sorted(base.rglob("*")):
@@ -177,6 +319,8 @@ def inventory(repo, native_endian=False):
                 continue
             raw = path.read_bytes()
             data = endian.apply_native32_endian(rel, raw, repo) if endian else raw
+            if native_save:
+                data=native_save.apply_native32_save(rel,data,repo)
             data = apply_header_fixups(rel, data)
             data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
             data = apply_core_fixups(rel, data)
@@ -184,7 +328,7 @@ def inventory(repo, native_endian=False):
             tags = sorted(key for key, pattern in PATTERNS.items()
                           if re.search(pattern, data.decode("latin1")))
             unit = path.suffix in (".c", ".cpp") and rel.startswith(UNITS)
-            role = "bootstrap" if rel in BOOTSTRAP else "core" if rel in CORE else "batch-audit" if rel in BATCH else "closure-audit" if rel in CLOSURE else "audit-unit" if unit else "support"
+            role = "bootstrap" if rel in BOOTSTRAP else "native-data" if native_endian and rel in NATIVE_DATA else "core" if rel in CORE else "batch-audit" if rel in BATCH else "closure-audit" if rel in CLOSURE else "menu-audit" if rel in MENU_BATCH else "audit-unit" if unit else "support"
             if origin == "overlay":
                 tags.append("desktop-overlay")
             records[rel] = dict(path=rel, role=role, origin=origin, tags=tags,
@@ -192,10 +336,23 @@ def inventory(repo, native_endian=False):
                                 input_sha256=hashlib.sha256(raw).hexdigest(), patched=(data != raw),
                                 replaces_original=rel in records, reverted_overlay=(rel in NATIVE_REVERT and (overlay/rel).is_file()))
             sources[rel] = data
-    for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE):
+    if native_renderer:
+        alias_path = repo / "ports/xbox360/game_build/native32_render_aliases.py"
+        if not alias_path.is_file():
+            raise ValueError("Integrare prima il generatore degli alias renderer nativi")
+        alias_spec = importlib.util.spec_from_file_location("jet2_render_aliases", alias_path)
+        alias_mod = importlib.util.module_from_spec(alias_spec)
+        alias_spec.loader.exec_module(alias_mod)
+        rel="MUSASHI/NativeRendererAliases.cpp"
+        data=alias_mod.generate_render_aliases(repo, desktop.functions)
+        records[rel]=dict(path=rel, role="native-renderer", origin="generated-alias", tags=[],
+                          sha256=hashlib.sha256(data).hexdigest(), input_sha256=None,
+                          patched=True, replaces_original=False, reverted_overlay=False)
+        sources[rel]=data
+    for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE + MENU_BATCH + (NATIVE_DATA if native_endian else ())):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 6, "native_endian": native_endian, "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 9, "native_save": native_save is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": list(NATIVE_DATA) if native_endian else [], "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources
@@ -207,12 +364,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[3])
     parser.add_argument("--native-endian", action="store_true", help="Applica il modulo BE nativo verificato")
+    parser.add_argument("--native-renderer", action="store_true", help="Genera alias renderer provati dal binario originale")
     output = parser.add_mutually_exclusive_group(required=True)
     output.add_argument("--output", type=Path, help="Nuova cartella, esterna ai sorgenti")
     output.add_argument("--manifest-only", action="store_true")
     args = parser.parse_args()
     repo = args.repo.resolve()
-    manifest, sources = inventory(repo, args.native_endian)
+    manifest, sources = inventory(repo, args.native_endian,args.native_renderer)
     if args.manifest_only:
         print(serialize(manifest), end="")
         return
@@ -241,6 +399,9 @@ def main():
     bootstrap = [r["path"] for r in manifest["files"] if r["role"] == "bootstrap"]
     (dst / "bootstrap_sources.cmake").write_text(
         "set(JET2_BOOTSTRAP_SOURCES\n" + "".join('  "${SOURCE}/' + p + '"\n' for p in bootstrap) + ")\n", encoding="utf-8")
+    native_data = [r["path"] for r in manifest["files"] if r["role"] == "native-data"]
+    (dst / "native_data_sources.cmake").write_text(
+        "set(JET2_NATIVE_DATA_SOURCES\n" + "".join('  "${SOURCE}/' + p + '"\n' for p in native_data) + ")\n", encoding="utf-8")
     print(manifest["counts"])
 
 if __name__ == "__main__":

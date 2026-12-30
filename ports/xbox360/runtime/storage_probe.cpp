@@ -11,6 +11,8 @@ extern "C" BOOL __stdcall HostWriteFile(HANDLE,const void*,DWORD,DWORD*,OVERLAPP
 extern "C" BOOL __stdcall HostGetDiskFreeSpaceEx(const char*,ULARGE_INTEGER*,ULARGE_INTEGER*,ULARGE_INTEGER*);
 extern "C" void* HostDiscFileWhole(const char*,unsigned*);
 extern "C" void HostDiscFileFree(void*);
+#include "save_storage_checks.hpp"
+#include "save_file_checks.hpp"
 
 namespace {
 constexpr char root[]="game:/jet2_storage_probe";
@@ -31,6 +33,12 @@ int run_fixture(){
     auto cleanup=[]{
         DeleteFileW(native_file);
         DeleteFileW(L"game:/jet2_storage_probe/save/save.bin");
+        DeleteFileW(L"game:/jet2_storage_probe/save/JSRFDATA.SAV");
+        DeleteFileW(L"game:/jet2_storage_probe/save/JSRFDATA.SAV.tmp");
+        DeleteFileW(L"game:/jet2_storage_probe/save/graffiti/GRAFFITI001/save.dat");
+        DeleteFileW(L"game:/jet2_storage_probe/save/graffiti/GRAFFITI001/SaveImage.xbx");
+        RemoveDirectoryW(L"game:/jet2_storage_probe/save/graffiti/GRAFFITI001");
+        RemoveDirectoryW(L"game:/jet2_storage_probe/save/graffiti");
         DeleteFileW(L"game:/jet2_storage_probe/save/cache/cache.bin");
         RemoveDirectoryW(L"game:/jet2_storage_probe/save/cache");
         RemoveDirectoryW(L"game:/jet2_storage_probe/save");
@@ -74,6 +82,10 @@ int run_fixture(){
         file=CreateFileA(invalid,GENERIC_READ,0,nullptr,OPEN_EXISTING,0,nullptr);
         if(file!=INVALID_HANDLE_VALUE){CloseHandle(file);return fail(12);}
     }
+    const int save_result=test::save_check();
+    if(save_result)return fail(save_result);
+    const int file_result=test::save_file_check();
+    if(file_result)return fail(file_result);
     ULARGE_INTEGER available{},total{},free{};
     if(!HostGetDiskFreeSpaceEx("U:\\",&available,&total,&free)||!total.QuadPart||
        available.QuadPart>free.QuadPart||free.QuadPart>total.QuadPart)return fail(14);

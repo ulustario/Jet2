@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.25)
+project(jet2_garage_probe CXX)
+add_executable(jet2_360_garage_test ../../tests/garage_endian_test.cpp)
+set_target_properties(jet2_360_garage_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_options(jet2_360_garage_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+xsdk_add_xex(jet2_360_garage_test NAME "Jet2 Garage regression")

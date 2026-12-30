@@ -52,3 +52,36 @@ if(JET2_BUILD_FRAME_PROBE)
     target_link_libraries(jet2_mixer_frame_probe PRIVATE SDL3::SDL3-static)
     xsdk_add_xex(jet2_mixer_frame_probe)
 endif()
+
+# File target vero del checkpoint CPU storage. Il probe non richiede
+# risorse del gioco e deve essere un titolo separato (env data/save proprie).
+option(JET2_BUILD_AUDIO_STORAGE_PROBE "Build real audio header/storage/settings XEX" OFF)
+if(JET2_BUILD_AUDIO_STORAGE_PROBE)
+    get_filename_component(JET2_AUDIO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+    if(NOT EXISTS "${JET2_CPU_ROOT}/host/xbox360/storage_route.hpp")
+        message(FATAL_ERROR "JET2_CPU_ROOT must have target storage bridge")
+    endif()
+    add_executable(jet2_audio_storage_probe
+        audio_storage_probe.cpp
+        "${JET2_AUDIO_ROOT}/host/sound.cpp"
+        "${JET2_AUDIO_ROOT}/host/dsp56300.cpp"
+        "${JET2_AUDIO_ROOT}/host/spatial.cpp"
+        "${JET2_AUDIO_ROOT}/host/xbox360/sound_settings.cpp"
+        "${JET2_CPU_ROOT}/host/files.cpp"
+        "${JET2_CPU_ROOT}/host/posix/kernel.cpp"
+        "${JET2_CPU_ROOT}/host/xbox360/sys_runtime.cpp"
+        "${JET2_CPU_ROOT}/host/xbox360/sys_paths.cpp"
+        "${JET2_CPU_ROOT}/host/xbox360/memory_services.cpp"
+        "${JET2_CPU_ROOT}/host/xbox360/memory_query_native.cpp"
+        "${JET2_CPU_ROOT}/host/xbox360/memory_abi.cpp"
+        "${JET2_CPU_ROOT}/host/xbox360/wide_ownership.cpp")
+    target_compile_features(jet2_audio_storage_probe PRIVATE cxx_std_20)
+    target_compile_definitions(jet2_audio_storage_probe PRIVATE
+        JET2_XBOX360_TARGET=1 __stdcall= __cdecl=)
+    target_compile_options(jet2_audio_storage_probe PRIVATE -ffunction-sections -fdata-sections)
+    target_include_directories(jet2_audio_storage_probe PRIVATE
+        "${JET2_CPU_ROOT}/host/posix" "${JET2_CPU_ROOT}/host" "${JET2_AUDIO_ROOT}/host/posix")
+    target_link_options(jet2_audio_storage_probe PRIVATE -Wl,--gc-sections)
+    target_link_libraries(jet2_audio_storage_probe PRIVATE SDL3::SDL3-static)
+    xsdk_add_xex(jet2_audio_storage_probe)
+endif()

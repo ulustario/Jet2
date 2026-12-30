@@ -1,0 +1,466 @@
+// Primo backend concreto gpu::Device per Vulkan4Xenon. Synchronous gate,
+// offscreen: nessun percorso SDL o finto present. Solo build Xbox 360.
+#include "../gpu.h"
+#include "../../ports/xbox360/gpu/xenos_device.hpp"
+#include "../../ports/xbox360/gpu/xenos_draw_backend.hpp"
+
+#include "../../ports/xbox360/gpu/xenos_expand_indices.hpp"
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+#include <vector>
+namespace gpu {
+namespace x=jet2::xbox360::graphics;
+namespace {
+struct Buffer {
+    VkBuffer handle=VK_NULL_HANDLE; VkDeviceMemory memory=VK_NULL_HANDLE;
+    VkDeviceSize bytes=0;
+    void destroy(VkDevice d) {
+        if(handle)vkDestroyBuffer(d,handle,nullptr);
+        if(memory)vkFreeMemory(d,memory,nullptr);
+        *this={};
+    }
+};
+VkFormat format(Format f) {
+    switch(f) {
+    case FORMAT_BGRA8:return VK_FORMAT_B8G8R8A8_UNORM;
+    case FORMAT_BC1:return VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
+    case FORMAT_BC2:return VK_FORMAT_BC2_UNORM_BLOCK;
+    case FORMAT_BC3:return VK_FORMAT_BC3_UNORM_BLOCK;
+    case FORMAT_DEPTH:return VK_FORMAT_D24_UNORM_S8_UINT;
+    case FORMAT_FLOAT16:return VK_FORMAT_R16G16B16A16_SFLOAT;
+    case FORMAT_HDR10:return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+    default:return VK_FORMAT_UNDEFINED;
+    }
+}
+bool checked_size(std::size_t a,std::size_t b,std::size_t& out) {
+    if(b&&a>SIZE_MAX/b)return false;
+    out=a*b;return true;
+}
+// Fail closed: expanding indices changes Vulkan VertexIndex. Conservative
+// detection includes legacy VertexId and member decoration.
+bool reads_vertex_index(const XenosShaderEntry& entry) {
+    const auto* words=entry.spirv;const auto n=entry.spirv_bytes/4;
+    if(!words||n<5)return true;
+    for(std::size_t i=5;i<n;) {
+        const auto count=words[i]>>16,op=words[i]&0xffff;
+        if(!count||count>n-i)return true;
+        if(op==71&&count>=4&&words[i+2]==11&&(words[i+3]==5||words[i+3]==42))return true;
+        if(op==72&&count>=5&&words[i+3]==11&&(words[i+4]==5||words[i+4]==42))return true;
+        i+=count;
+    }
+    return false;
+}
+void fail(const char* operation) {
+    std::fprintf(stderr,"JET2 XENOS DEVICE FAIL: %s\n",operation);
+    std::abort();
+}
+}
+struct Texture {
+    TextureDesc desc{};
+    VkFormat format=VK_FORMAT_UNDEFINED;
+    VkImage image=VK_NULL_HANDLE;
+    VkDeviceMemory memory=VK_NULL_HANDLE;
+    VkImageView view=VK_NULL_HANDLE;
+    VkImageAspectFlags aspect=VK_IMAGE_ASPECT_COLOR_BIT;
+    bool initialized=false;
+};
+struct Shader { x::CachedShader cached{};uint16_t attributes=0; };
+struct Geometry {
+    Buffer vertices{},indices{};
+    x::DrawGeometry native{};
+    unsigned stride=0;
+};
+namespace {
+struct Targets {
+    VkRenderPass pass=VK_NULL_HANDLE;VkFramebuffer fb=VK_NULL_HANDLE;
+    void destroy(VkDevice d) {
+        if(fb)vkDestroyFramebuffer(d,fb,nullptr);
+        if(pass)vkDestroyRenderPass(d,pass,nullptr);
+        *this={};
+    }
+};
+class XenosDevice final : public Device {
+    VkInstance instance=VK_NULL_HANDLE;
+    VkPhysicalDevice physical=VK_NULL_HANDLE;
+    x::Device v{};
+    VkPhysicalDeviceProperties props{};
+    VkPhysicalDeviceMemoryProperties memory{};
+    VkCommandPool pool=VK_NULL_HANDLE;
+    VkCommandBuffer cmd=VK_NULL_HANDLE;
+    bool expanded=false,af=false;
+    Texture* blank=nullptr;
+    Sampler lastSamplers[4]{};
+    std::atomic_flag shaderLock=ATOMIC_FLAG_INIT;
+    // Resource operations are synchronous. No resources are freed before
+    // queue completion, even if a draw has thrown a Vulkan result.
+    bool begin() {
+        if(vkResetCommandPool(v.handle,pool,0)!=VK_SUCCESS)return false;
+        VkCommandBufferBeginInfo ci{};ci.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+        ci.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        return vkBeginCommandBuffer(cmd,&ci)==VK_SUCCESS;
+    }
+    bool end() {
+        if(vkEndCommandBuffer(cmd)!=VK_SUCCESS)return false;
+        VkSubmitInfo si{};si.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO;si.commandBufferCount=1;si.pCommandBuffers=&cmd;
+        return vkQueueSubmit(v.queue,1,&si,VK_NULL_HANDLE)==VK_SUCCESS&&vkQueueWaitIdle(v.queue)==VK_SUCCESS;
+    }
+    bool allocate(const VkMemoryRequirements& req,VkMemoryPropertyFlags required,
+                  VkMemoryPropertyFlags preferred,VkDeviceMemory& out) {
+        const auto type=x::memory_type(memory,req.memoryTypeBits,required,preferred);
+        if(type==UINT32_MAX||!req.size||req.size>SIZE_MAX)return false;
+        VkMemoryAllocateInfo ai{};ai.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;ai.memoryTypeIndex=type;ai.allocationSize=req.size;
+        return vkAllocateMemory(v.handle,&ai,nullptr,&out)==VK_SUCCESS;
+    }
+    bool make_buffer(std::size_t bytes,VkBufferUsageFlags usage,const void* source,Buffer& out) {
+        if(!bytes)return false;
+        VkBufferCreateInfo bi{};bi.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;bi.size=bytes;bi.usage=usage;
+        bi.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
+        if(vkCreateBuffer(v.handle,&bi,nullptr,&out.handle)!=VK_SUCCESS)return false;
+        VkMemoryRequirements requirements{};vkGetBufferMemoryRequirements(v.handle,out.handle,&requirements);
+        if(!allocate(requirements,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT|((usage&VK_BUFFER_USAGE_TRANSFER_DST_BIT)?VK_MEMORY_PROPERTY_HOST_CACHED_BIT:0),out.memory)||
+           vkBindBufferMemory(v.handle,out.handle,out.memory,0)!=VK_SUCCESS){out.destroy(v.handle);return false;}
+        out.bytes=bytes;
+        if(source) {
+            void* p=nullptr;
+            if(vkMapMemory(v.handle,out.memory,0,bytes,0,&p)!=VK_SUCCESS){out.destroy(v.handle);return false;}
+            std::memcpy(p,source,bytes);
+            VkMappedMemoryRange r{};r.sType=VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;r.memory=out.memory;r.size=VK_WHOLE_SIZE;
+            auto status=vkFlushMappedMemoryRanges(v.handle,1,&r);
+            vkUnmapMemory(v.handle,out.memory);
+            if(status!=VK_SUCCESS){out.destroy(v.handle);return false;}
+        }
+        return true;
+    }
+    void barrier(Texture* t,VkImageLayout old_layout,VkImageLayout new_layout) {
+        VkImageMemoryBarrier b{};b.sType=VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        b.oldLayout=old_layout;b.newLayout=new_layout;b.image=t->image;
+        b.srcAccessMask=old_layout==VK_IMAGE_LAYOUT_UNDEFINED?0:VK_ACCESS_MEMORY_WRITE_BIT;
+        b.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT;
+        b.srcQueueFamilyIndex=b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+        b.subresourceRange={t->aspect,0,t->desc.levels,0,t->desc.kind==KIND_CUBE?6u:1u};
+        vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,0,0,nullptr,0,nullptr,1,&b);
+    }
+    bool create_targets(Texture* colour,Texture* depth,bool discard,Targets& t) {
+        if(!colour||!colour->desc.target||colour->desc.format==FORMAT_DEPTH||
+           (depth&&(!depth->desc.target||depth->desc.format!=FORMAT_DEPTH||
+                    depth->desc.width!=colour->desc.width||depth->desc.height!=colour->desc.height)))return false;
+        VkAttachmentDescription a[2]{};
+        a[0].format=colour->format;a[0].samples=VK_SAMPLE_COUNT_1_BIT;
+        a[0].loadOp=colour->initialized&&!discard?VK_ATTACHMENT_LOAD_OP_LOAD:VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        a[0].storeOp=VK_ATTACHMENT_STORE_OP_STORE;
+        a[0].stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE;a[0].stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        a[0].initialLayout=a[0].finalLayout=VK_IMAGE_LAYOUT_GENERAL;
+        if(depth) {
+            a[1]=a[0];a[1].format=depth->format;
+            a[1].loadOp=depth->initialized?VK_ATTACHMENT_LOAD_OP_LOAD:VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            a[1].stencilLoadOp=a[1].loadOp;a[1].stencilStoreOp=VK_ATTACHMENT_STORE_OP_STORE;
+        }
+        const VkAttachmentReference c{0,VK_IMAGE_LAYOUT_GENERAL},z{1,VK_IMAGE_LAYOUT_GENERAL};
+        VkSubpassDescription sub{};sub.pipelineBindPoint=VK_PIPELINE_BIND_POINT_GRAPHICS;sub.colorAttachmentCount=1;sub.pColorAttachments=&c;
+        sub.pDepthStencilAttachment=depth?&z:nullptr;
+        VkRenderPassCreateInfo ri{};ri.sType=VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;ri.attachmentCount=depth?2:1;
+        ri.pAttachments=a;ri.subpassCount=1;ri.pSubpasses=&sub;
+        if(vkCreateRenderPass(v.handle,&ri,nullptr,&t.pass)!=VK_SUCCESS)return false;
+        const VkImageView views[]{colour->view,depth?depth->view:VK_NULL_HANDLE};
+        VkFramebufferCreateInfo fi{};fi.sType=VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;fi.renderPass=t.pass;
+        fi.attachmentCount=depth?2:1;fi.pAttachments=views;fi.width=colour->desc.width;fi.height=colour->desc.height;fi.layers=1;
+        if(vkCreateFramebuffer(v.handle,&fi,nullptr,&t.fb)!=VK_SUCCESS){t.destroy(v.handle);return false;}
+        return true;
+    }
+    void start_pass(const Targets& t,const Texture* c) {
+        VkRenderPassBeginInfo ri{};ri.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+        ri.renderPass=t.pass;ri.framebuffer=t.fb;ri.renderArea.extent={c->desc.width,c->desc.height};
+        vkCmdBeginRenderPass(cmd,&ri,VK_SUBPASS_CONTENTS_INLINE);
+    }
+public:
+    explicit XenosDevice(bool cpu_indices):expanded(cpu_indices){}
+    bool init() {
+        if(x::create_instance(vkGetInstanceProcAddr,false,instance)!=VK_SUCCESS||
+           x::physical_device(vkGetInstanceProcAddr,instance,physical)!=VK_SUCCESS)return false;
+        VkPhysicalDeviceFeatures available{};vkGetPhysicalDeviceFeatures(physical,&available);
+        af=available.samplerAnisotropy;
+        if(x::create_device(vkGetInstanceProcAddr,instance,physical,VK_NULL_HANDLE,{af,false},v)!=VK_SUCCESS)return false;
+        vkGetPhysicalDeviceProperties(physical,&props);vkGetPhysicalDeviceMemoryProperties(physical,&memory);
+        VkCommandPoolCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        ci.queueFamilyIndex=v.family;ci.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        if(vkCreateCommandPool(v.handle,&ci,nullptr,&pool)!=VK_SUCCESS)return false;
+        VkCommandBufferAllocateInfo ai{};ai.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;ai.commandPool=pool;
+        ai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;ai.commandBufferCount=1;
+        if(vkAllocateCommandBuffers(v.handle,&ai,&cmd)!=VK_SUCCESS)return false;
+        const std::uint8_t white[]{255,255,255,255};
+        const SubData initial{white,4,4};TextureDesc td{};
+        blank=CreateTexture(td,&initial);
+        return blank!=nullptr;
+    }
+    ~XenosDevice() override {
+        for(auto* shader:shaders){x::destroy_cached_shader(v.handle,shader->cached);delete shader;}
+        if(blank)Release(blank);
+        if(pool)vkDestroyCommandPool(v.handle,pool,nullptr);
+        if(v.handle)vkDestroyDevice(v.handle,nullptr);
+        if(instance)vkDestroyInstance(instance,nullptr);
+    }
+    const char* Name() override {return "Xbox 360 Vulkan4Xenon (offscreen, synchronous)";}
+    Texture * CreateTexture(const TextureDesc& desc,const SubData* initial) override {
+        // Prima fase fedele: sample singolo, mip già forniti; niente
+        // generateMips o render target cube/3D nascosto.
+        if(!desc.width||!desc.height||!desc.depth||!desc.levels||desc.levels>16||desc.samples!=1||
+           desc.width>props.limits.maxImageDimension2D||desc.height>props.limits.maxImageDimension2D||
+           desc.depth>props.limits.maxImageDimension3D||desc.generateMips||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1))||
+           (desc.kind==KIND_3D&&desc.levels!=1)||(desc.kind!=KIND_3D&&desc.depth!=1)||
+           (desc.format==FORMAT_DEPTH&&(!desc.target||initial)))return nullptr;
+        auto* t=new(std::nothrow) Texture;if(!t)return nullptr;
+        t->desc=desc;t->format=format(desc.format);
+        if(t->format==VK_FORMAT_UNDEFINED){delete t;return nullptr;}
+        if(desc.format==FORMAT_DEPTH)t->aspect=VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT;
+        VkImageCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        ci.format=t->format;ci.imageType=desc.kind==KIND_3D?VK_IMAGE_TYPE_3D:VK_IMAGE_TYPE_2D;
+        ci.extent={desc.width,desc.height,desc.depth};ci.mipLevels=desc.levels;
+        ci.arrayLayers=desc.kind==KIND_CUBE?6:1;
+        ci.flags=desc.kind==KIND_CUBE?VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT:0;
+        ci.samples=VK_SAMPLE_COUNT_1_BIT;ci.tiling=VK_IMAGE_TILING_OPTIMAL;
+        ci.usage=VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        if(desc.format==FORMAT_DEPTH) {
+            ci.usage|=VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+            if(desc.readDepth)ci.usage|=VK_IMAGE_USAGE_SAMPLED_BIT;
+        } else {
+            ci.usage|=VK_IMAGE_USAGE_SAMPLED_BIT;
+            if(desc.target)ci.usage|=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        }
+        ci.sharingMode=VK_SHARING_MODE_EXCLUSIVE;ci.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED;
+        if(vkCreateImage(v.handle,&ci,nullptr,&t->image)!=VK_SUCCESS){Release(t);return nullptr;}
+        VkMemoryRequirements req{};vkGetImageMemoryRequirements(v.handle,t->image,&req);
+        if(!allocate(req,0,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,t->memory)||
+           vkBindImageMemory(v.handle,t->image,t->memory,0)!=VK_SUCCESS){Release(t);return nullptr;}
+        VkImageViewCreateInfo vi{};vi.sType=VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        vi.image=t->image;vi.format=t->format;vi.viewType=desc.kind==KIND_CUBE?VK_IMAGE_VIEW_TYPE_CUBE:
+            desc.kind==KIND_3D?VK_IMAGE_VIEW_TYPE_3D:VK_IMAGE_VIEW_TYPE_2D;
+        vi.subresourceRange={t->aspect,0,desc.levels,0,ci.arrayLayers};
+        if(vkCreateImageView(v.handle,&vi,nullptr,&t->view)!=VK_SUCCESS){Release(t);return nullptr;}
+        Buffer source{};std::vector<std::uint8_t> upload;std::vector<VkBufferImageCopy> regions;
+        if(initial) {
+            const bool bc=desc.format==FORMAT_BC1||desc.format==FORMAT_BC2||desc.format==FORMAT_BC3;
+            const unsigned unit=desc.format==FORMAT_BC1||desc.format==FORMAT_FLOAT16?8:bc?16:4;
+            for(unsigned face=0;face<ci.arrayLayers;++face)for(unsigned level=0;level<desc.levels;++level) {
+                unsigned w=std::max(1u,desc.width>>level),h=std::max(1u,desc.height>>level),z=std::max(1u,desc.depth>>level);
+                std::size_t row=std::size_t(bc?(w+3)/4:w)*unit,rows=bc?(h+3)/4:h,slice=0,bytes=0,pitch_extent=0;
+                const auto& src=initial[face*desc.levels+level];
+                std::size_t source_bytes=0;
+                if(!src.data||row>src.rowPitch||!checked_size(src.rowPitch,rows,pitch_extent)||pitch_extent>src.slicePitch||
+                   !checked_size(src.slicePitch,z,source_bytes)||!checked_size(row,rows,slice)||!checked_size(slice,z,bytes)||bytes>SIZE_MAX-upload.size()) {Release(t);return nullptr;}
+                VkBufferImageCopy copy{};copy.bufferOffset=upload.size();copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,level,face,1};
+                copy.imageExtent={w,h,z};regions.push_back(copy);
+                auto at=upload.size();upload.resize(at+bytes);
+                const auto* p=static_cast<const std::uint8_t*>(src.data);
+                for(unsigned layer=0;layer<z;++layer)for(std::size_t y=0;y<rows;++y)
+                    std::memcpy(upload.data()+at+layer*slice+y*row,p+std::size_t(layer)*src.slicePitch+y*src.rowPitch,row);
+            }
+            if(!make_buffer(upload.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT,upload.data(),source)){Release(t);return nullptr;}
+        }
+        bool ok=begin();
+        if(ok) {
+            barrier(t,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_GENERAL);
+            if(initial)vkCmdCopyBufferToImage(cmd,source.handle,t->image,VK_IMAGE_LAYOUT_GENERAL,regions.size(),regions.data());
+            ok=end();
+        }
+        source.destroy(v.handle);
+        if(!ok){Release(t);return nullptr;}
+        t->initialized=initial!=nullptr;return t;
+    }
+    void Release(Texture* t) override {
+        if(!t)return;
+        if(t->view)vkDestroyImageView(v.handle,t->view,nullptr);
+        if(t->image)vkDestroyImage(v.handle,t->image,nullptr);
+        if(t->memory)vkFreeMemory(v.handle,t->memory,nullptr);
+        delete t;
+    }
+    void ClearColour(Texture* t,const float rgba[4],const RECT* rects,UINT count) override {
+        if(!t||!rgba||!t->desc.target||t->desc.format==FORMAT_DEPTH)fail("ClearColour");
+        if(rects&&count) {
+            Targets target{};if(!create_targets(t,nullptr,false,target)||!begin())fail("ClearColour renderpass");
+            start_pass(target,t);
+            VkClearAttachment a{};a.aspectMask=VK_IMAGE_ASPECT_COLOR_BIT;
+            std::memcpy(a.clearValue.color.float32,rgba,16);
+            for(unsigned i=0;i<count;++i) {
+                const auto& r=rects[i];auto l=std::clamp<long>(r.left,0,t->desc.width),top=std::clamp<long>(r.top,0,t->desc.height);
+                auto rr=std::clamp<long>(r.right,l,t->desc.width),b=std::clamp<long>(r.bottom,top,t->desc.height);
+                if(rr==l||b==top)continue;
+                VkClearRect cr{{{int32_t(l),int32_t(top)},{uint32_t(rr-l),uint32_t(b-top)}},0,1};
+                vkCmdClearAttachments(cmd,1,&a,1,&cr);
+            }
+            vkCmdEndRenderPass(cmd);if(!end())fail("ClearColour submit");target.destroy(v.handle);
+        } else {
+            if(!begin())fail("ClearColour begin");
+            VkClearColorValue c{};std::memcpy(c.float32,rgba,16);
+            const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+            vkCmdClearColorImage(cmd,t->image,VK_IMAGE_LAYOUT_GENERAL,&c,1,&range);
+            if(!end())fail("ClearColour submit");
+        }
+        t->initialized=true;
+    }
+    void ClearDepth(Texture* t,bool depth,bool stencil,float z,uint8_t s) override {
+        if(!depth&&!stencil)return;
+        if(!t||t->desc.format!=FORMAT_DEPTH||!begin())fail("ClearDepth");
+        VkImageSubresourceRange range{(depth?VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT):0)|
+            (stencil?VkImageAspectFlags(VK_IMAGE_ASPECT_STENCIL_BIT):0),0,1,0,1};
+        VkClearDepthStencilValue c{z,s};vkCmdClearDepthStencilImage(cmd,t->image,VK_IMAGE_LAYOUT_GENERAL,&c,1,&range);
+        if(!end())fail("ClearDepth submit");
+        t->initialized=true;
+    }
+    void Copy(Texture* to,Texture* from) override {
+        if(!to||!from||to==from||to->format!=from->format||to->desc.width!=from->desc.width||
+           to->desc.height!=from->desc.height||to->desc.depth!=1||from->desc.depth!=1||
+           to->desc.kind!=KIND_2D||from->desc.kind!=KIND_2D||!from->initialized||!begin())fail("Copy");
+        VkImageCopy c{};c.srcSubresource={from->aspect,0,0,1};c.dstSubresource={to->aspect,0,0,1};
+        c.extent={from->desc.width,from->desc.height,1};
+        vkCmdCopyImage(cmd,from->image,VK_IMAGE_LAYOUT_GENERAL,to->image,VK_IMAGE_LAYOUT_GENERAL,1,&c);
+        if(!end())fail("Copy submit");
+        to->initialized=true;
+    }
+    bool Read(Texture* t,std::vector<uint8_t>& pixels,UINT& width,UINT& height) override {
+        width=height=0;pixels.clear();
+        if(!t||!t->initialized||t->desc.kind!=KIND_2D||
+           t->desc.format!=FORMAT_BGRA8)return false;
+        std::size_t area=0,bytes=0;
+        if(!checked_size(t->desc.width,t->desc.height,area)||!checked_size(area,4,bytes))return false;
+        Buffer dest{};if(!make_buffer(bytes,VK_BUFFER_USAGE_TRANSFER_DST_BIT,nullptr,dest))return false;
+        bool ok=begin();
+        if(ok) {
+            VkBufferImageCopy c{};c.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
+            c.imageExtent={t->desc.width,t->desc.height,1};
+            vkCmdCopyImageToBuffer(cmd,t->image,VK_IMAGE_LAYOUT_GENERAL,dest.handle,1,&c);ok=end();
+        }
+        void* p=nullptr;
+        if(ok)ok=vkMapMemory(v.handle,dest.memory,0,bytes,0,&p)==VK_SUCCESS;
+        if(ok) {
+            VkMappedMemoryRange r{};r.sType=VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;r.memory=dest.memory;r.size=VK_WHOLE_SIZE;
+            ok=vkInvalidateMappedMemoryRanges(v.handle,1,&r)==VK_SUCCESS;
+        }
+        if(ok) {
+            width=t->desc.width;height=t->desc.height;
+            auto* data=static_cast<std::uint8_t*>(p);pixels.assign(data,data+bytes);
+        }
+        if(p)vkUnmapMemory(v.handle,dest.memory);
+        dest.destroy(v.handle);return ok;
+    }
+    bool ShaderCached(Stage stage,const std::string& source) override {
+        return x::find_cached_shader(stage,source.data(),source.size())!=nullptr;
+    }
+    Shader* CreateShader(Stage stage,const std::string& source,uint16_t attributes) override {
+        auto* shader=new(std::nothrow) Shader;if(!shader)return nullptr;
+        shader->attributes=stage==STAGE_VERTEX?attributes:0;
+        while(shaderLock.test_and_set(std::memory_order_acquire)) {}
+        const auto status=x::create_cached_shader(v.handle,stage,source.data(),source.size(),shader->cached);
+        if(status==VK_SUCCESS)shaders.push_back(shader);
+        shaderLock.clear(std::memory_order_release);
+        if(status!=VK_SUCCESS){delete shader;return nullptr;}
+        return shader;
+    }
+    std::vector<Shader*> shaders;
+    Geometry* CreateGeometry(const float* vertices,UINT stride,UINT vertexCount,const uint32_t* indices,UINT count) override {
+        if(!count||!indices||!vertexCount||!stride||!vertices||stride%16)return nullptr;
+        auto* g=new(std::nothrow) Geometry;if(!g)return nullptr;
+        g->stride=stride;g->native.count=count;g->native.expanded=expanded;
+        std::size_t bytes=0;bool ok=false;
+        if(expanded) {
+            // Le shader baseline non leggono VertexIndex; il percorso
+            // metadata specifico sarà verificato prima del draw.
+            std::size_t src_bytes=0;x::ExpansionPlan plan{};
+            if(checked_size(vertexCount,stride,src_bytes)&&x::plan_expansion(src_bytes,vertexCount,stride,indices,count,0,count,0,false,SIZE_MAX,plan)) {
+                std::vector<float> dense(plan.bytes/4);
+                ok=x::expand_indexed_vertices(vertices,src_bytes,vertexCount,stride,indices,count,0,count,0,false,dense.data(),plan.bytes,plan)&&
+                   make_buffer(plan.bytes,VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,dense.data(),g->vertices);
+            }
+        } else if(checked_size(vertexCount,stride,bytes)&&make_buffer(bytes,VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,vertices,g->vertices)) {
+            x::IndexInfo index{};
+            if(x::index_info(indices,count,vertexCount,index)) {
+                g->native.index_type=index.type;
+                if(index.type==VK_INDEX_TYPE_UINT16) {
+                    std::vector<uint16_t> narrow(count);
+                    ok=x::narrow_indices(indices,count,vertexCount,narrow.data(),narrow.size())&&
+                       make_buffer(index.bytes,VK_BUFFER_USAGE_INDEX_BUFFER_BIT,narrow.data(),g->indices);
+                } else ok=make_buffer(index.bytes,VK_BUFFER_USAGE_INDEX_BUFFER_BIT,indices,g->indices);
+            }
+        }
+        if(!ok){Release(g);return nullptr;}
+        g->native.vertices=g->vertices.handle;g->native.indices=g->indices.handle;return g;
+    }
+    void Release(Geometry* g) override {
+        if(!g)return;
+        g->vertices.destroy(v.handle);g->indices.destroy(v.handle);delete g;
+    }
+    bool submit(const Draw& r) {
+        if(!r.colour||!r.vertexShader||!r.pixelShader||r.more[0]||r.more[1])return false;
+        x::DrawViewport view{};
+        if(!x::draw_viewport(r,r.colour->desc.width,r.colour->desc.height,view))return false;
+        if(!view.scissor.extent.width||!view.scissor.extent.height||(!r.geometry&&!r.indexCount))return true;
+        Geometry* temporary=nullptr;const Geometry* g=r.geometry;
+        if(!g) {temporary=CreateGeometry(r.vertices,r.stride,r.vertexCount,r.indices,r.indexCount);g=temporary;}
+        if(!g)return false;
+        if(g->native.expanded&&(!r.vertexShader->cached.entry||reads_vertex_index(*r.vertexShader->cached.entry))) {
+            Release(temporary);return false;
+        }
+        Targets target{};x::DrawPipeline pipe{};VkDescriptorPool dp=VK_NULL_HANDLE;VkDescriptorSet set=VK_NULL_HANDLE;
+        Buffer uniforms[2]{};VkSampler samplers[4]{};x::MaterialBindings material{};
+        bool ok=create_targets(r.colour,r.depth,r.whole,target)&&
+            x::create_draw_pipeline(v.handle,target.pass,VK_SAMPLE_COUNT_1_BIT,r.state,r.depth!=nullptr,false,r.stencilRef,
+                r.vertexShader->cached,r.pixelShader->cached,r.vertexShader->attributes,g->stride,
+                props.limits.maxVertexInputAttributes,pipe)==VK_SUCCESS;
+        if(ok) {
+            const void* constants[]{r.vertexConstants,r.pixelConstants};
+            const UINT sizes[]{r.vertexConstantBytes,r.pixelConstantBytes};
+            for(unsigned i=0;i<2&&ok;++i)if(pipe.material.stages[i]) {
+                ok=constants[i]&&sizes[i]&&make_buffer(sizes[i],VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,constants[i],uniforms[i]);
+                material.uniform[i]={uniforms[i].handle,0,sizes[i]};
+            }
+            for(unsigned i=0;i<4;++i)if(r.textures[i])lastSamplers[i]=r.samplers[i];
+            for(unsigned i=0;i<4&&ok;++i)if(pipe.material.stages[i+2]) {
+                const auto sampler=pipe.material.sampler_for_texture[i];auto* tex=r.textures[i]?r.textures[i]:blank;
+                if(sampler>=4||!tex||!tex->initialized||tex==r.colour||tex==r.depth){ok=false;break;}
+                material.views[i]=tex->view;material.layouts[i]=VK_IMAGE_LAYOUT_GENERAL;
+                if(!samplers[sampler]) {
+                    VkSamplerCreateInfo si{};
+                    ok=x::sampler_info(lastSamplers[sampler],af,si)&&
+                        vkCreateSampler(v.handle,&si,nullptr,&samplers[sampler])==VK_SUCCESS;
+                    material.samplers[sampler]=samplers[sampler];
+                }
+            }
+        }
+        if(ok) {
+            ok=x::material_pool(v.handle,pipe.material,1,dp)==VK_SUCCESS;
+            VkDescriptorSetAllocateInfo ai{};ai.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+            ai.descriptorPool=dp;ai.descriptorSetCount=1;ai.pSetLayouts=&pipe.descriptors;
+            if(ok)ok=vkAllocateDescriptorSets(v.handle,&ai,&set)==VK_SUCCESS&&x::update_material(v.handle,set,pipe.material,material);
+        }
+        if(ok)ok=begin();
+        if(ok) {
+            start_pass(target,r.colour);
+            ok=x::record_draw(cmd,r,pipe,set,g->native,r.colour->desc.width,r.colour->desc.height);
+            vkCmdEndRenderPass(cmd);
+            const bool submitted=end();ok=ok&&submitted;
+        }
+        if(ok){r.colour->initialized=true;if(r.depth)r.depth->initialized=true;}
+        if(dp)vkDestroyDescriptorPool(v.handle,dp,nullptr);
+        for(auto sampler:samplers)if(sampler)vkDestroySampler(v.handle,sampler,nullptr);
+        for(auto& uniform:uniforms)uniform.destroy(v.handle);
+        pipe.destroy(v.handle);target.destroy(v.handle);Release(temporary);
+        return ok;
+    }
+    void Submit(const Draw& r) override {if(!submit(r))fail("Submit unsupported or failed");}
+    UINT Samples(UINT) override {return 1;}
+    // Non finge un display. Il prossimo stadio collegherà swapchain Xenos.
+    void EndFrame(Texture*,UINT,UINT) override {fail("EndFrame: offscreen only");}
+    void Present() override {fail("Present: offscreen only");}
+    void SetVSync(bool on) override {if(on)fail("VSync: offscreen only");}
+    void Resize(UINT,UINT) override {fail("Resize: offscreen only");}
+};
+}
+Device* CreateXenosOffscreen(bool cpu_indices) {
+    auto* out=new(std::nothrow) XenosDevice(cpu_indices);
+    if(out&&!out->init()){delete out;out=nullptr;}
+    return out;
+}
+}

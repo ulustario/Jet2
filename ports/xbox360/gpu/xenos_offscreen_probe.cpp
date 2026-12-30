@@ -242,7 +242,12 @@ bool make_resources(Resources& s, VkPhysicalDevice physical) {
 #endif
 #ifdef JET2_XENOS_GEOMETRY_PROBE
     if(!ok("indexed depth/blend pipelines",create_scene(d,physical,s.pass,{side,side},s.scene)))return false;
+#ifdef JET2_XENOS_GEOMETRY_EXPANDED
+    xsdk_log_write("XENON_EXPANDED PASS: expanded native vertex stream and D24S8 opaque/transparent pipelines");
+    xsdk_log_write("XENON_EXPANDED stream: 16 unique vertices=512 bytes, 24 draw vertices=768 bytes");
+#else
     xsdk_log_write("XENON_GEOMETRY PASS: D24S8, indexed buffers, opaque and transparent pipelines");
+#endif
 #endif
     VkCommandPoolCreateInfo pool{};
     pool.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -474,7 +479,9 @@ bool verify(Resources& s) {
         }
     }
     // Esporta i pixel effettivamente letti dal render target (non un'immagine sintetica).
-#ifdef JET2_XENOS_INDEX_DIAG
+#ifdef JET2_XENOS_GEOMETRY_EXPANDED
+    FILE* ppm=std::fopen("game:\\jet2_expanded_readback.ppm","wb");
+#elif defined(JET2_XENOS_INDEX_DIAG)
     FILE* ppm=std::fopen("game:\\jet2_index_diag.ppm","wb");
 #elif defined(JET2_XENOS_GEOMETRY_DIAG)
     FILE* ppm=std::fopen("game:\\jet2_geometry_diag.ppm","wb");
@@ -504,7 +511,9 @@ bool verify(Resources& s) {
             if (std::fwrite(row,1,sizeof(row),ppm)!=sizeof(row)) written=false;
         }
         if (std::fclose(ppm)!=0) written=false;
-#ifdef JET2_XENOS_INDEX_DIAG
+#ifdef JET2_XENOS_GEOMETRY_EXPANDED
+        xsdk_log_write(written?"XENON_EXPANDED IMAGE: jet2_expanded_readback.ppm":"XENON_EXPANDED IMAGE FAIL: write");
+#elif defined(JET2_XENOS_INDEX_DIAG)
         xsdk_log_write(written?"XENON_INDEX DIAG IMAGE: jet2_index_diag.ppm":"XENON_INDEX DIAG IMAGE FAIL: write");
 #elif defined(JET2_XENOS_GEOMETRY_DIAG)
         xsdk_log_write(written?"XENON_GEOMETRY DIAG IMAGE: jet2_geometry_diag.ppm":"XENON_GEOMETRY DIAG IMAGE FAIL: write");
@@ -563,7 +572,9 @@ int run_xenos_offscreen_probe() {
     if (!ok("device+queue",create_device(vkGetInstanceProcAddr,r.instance,physical,VK_NULL_HANDLE,{},r.device))) return 1;
     xsdk_log_write("XENON_GPU PASS: Vulkan device + graphics queue (offscreen)");
     if (!make_resources(r,physical) || !render(r) || !verify(r)) return 1;
-#ifdef JET2_XENOS_GEOMETRY_PROBE
+#ifdef JET2_XENOS_GEOMETRY_EXPANDED
+    xsdk_log_write("XENON_EXPANDED PASS: indexed source expanded to nonindexed draw streams, depth rejection and alpha blend");
+#elif defined(JET2_XENOS_GEOMETRY_PROBE)
     xsdk_log_write("XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend");
 #elif defined(JET2_XENOS_TEXTURE_PROBE)
     xsdk_log_write("XENON_TEXTURE PASS: sampled BGRA8 BC1 BC2 BC3, color and alpha readback");

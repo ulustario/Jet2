@@ -24,8 +24,27 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
     text=data.replace(b"\r\n",b"\n") if crlf else data
     wide=_wide(str(Path(repo).resolve()))
     selected=[]
-    if rel in ("JSRF/Files/FileManager.cpp","JSRF/Files/PlayerFileLoaders.cpp","JSRF/Files/MapStageLoaders.cpp"):
-        selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b and ("Wide" in b or rel=="JSRF/Files/MapStageLoaders.cpp")]
+    if rel in ("JSRF/Files/FileManager.cpp","JSRF/Files/PlayerFileLoaders.cpp","JSRF/Files/MapStageLoaders.cpp",
+               "JSRF/Files/ProgressFileLoaders.cpp","JSRF/Files/FontGarageFiles.cpp","JSRF/Files/LogoFiles.cpp","JSRF/Files/IconAndSprNormLoaders.cpp",
+               "JSRF/Files/TitleFiles.cpp","JSRF/Files/CPlayDemo.cpp"):
+        selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b]
+    elif rel=="JSRF/Files/CacheCarEndingFiles.cpp":
+        selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b]
+        selected += [("\t\tSCacheTable * fbuf = this->cacheTableFileBuf;\n\t\tfbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);\n\t\tfor (UINT i = 0; i < this->cacheTableFileBuf->count; i++) {\n\t\t\tUINT * path = (UINT *)&this->cacheTableFileBuf->paths[i];\n\t\t\t*path = *path + (UINT)fbuf;\n\t\t}\n","\t\tif (!WideRelocateCacheTable(this->cacheTableFileBuf,this->fileSize)) {\n\t\t\tVirtualFree(this->cacheTableFileBuf,0,MEM_RELEASE); this->cacheTableFileBuf=NULL;\n\t\t\tthis->cacheTableReadState=2; return FALSE;\n\t\t}\n"),
+                     ("\t\tSCacheTable * fbuf = this->dmCacheTableBuffer;\n\t\tfbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);\n\t\tfor (UINT i = 0; i < this->dmCacheTableBuffer->count; i++) {\n\t\t\tUINT * path = (UINT *)&this->dmCacheTableBuffer->paths[i];\n\t\t\t*path = *path + (UINT)fbuf;\n\t\t}\n","\t\tif (!WideRelocateCacheTable(this->dmCacheTableBuffer,this->fileSize)) {\n\t\t\tVirtualFree(this->dmCacheTableBuffer,0,MEM_RELEASE); this->dmCacheTableBuffer=NULL;\n\t\t\tthis->dmCacheTableReadState=2; return FALSE;\n\t\t}\n")]
+    elif rel=="JSRF/Files/CCacheBuilder.cpp":
+        selected=[
+            ('UINT word = this->pathIndex / 32;\n\t\t\t\tUINT bit = this->pathIndex - word * 32;',
+             'UINT word = index / 32;\n\t\t\t\tUINT bit = index - word * 32;'),
+            ('((1 << bit) & this->done[this->currentTable * 8 + word])',
+             '((1u << bit) & this->done[this->currentTable * 8 + word])'),
+            ('void CCacheBuilder::SetDoneBit(UINT pathIndex, int value) {',
+             'void CCacheBuilder::SetDoneBit(UINT pathIndex, int value) {\n\tif (pathIndex>=256 || this->currentTable<0 || this->currentTable>=9) return;'),
+            ('~(1 << bit);','~(1u << bit);'),
+            ('|= value << bit;','|= (value ? 1u : 0u) << bit;'),
+            ('BOOL CCacheBuilder::IsTableDone() {\n\tUINT last = (this->pathCnt - 1) / 32;\n\tint bit = this->pathCnt - last * 32 - 1;\n\tif ((((1 << bit) * 2 - 2) | 1) != this->done[this->currentTable * 8 + last]) {\n\t\treturn FALSE;\n\t}\n\tint n = last - 1;\n\tif (n >= 0) {\n\t\tDWORD * word = &this->done[this->currentTable * 8 + n];\n\t\tdo {\n\t\t\tif (*word != 0xFFFFFFFF) {\n\t\t\t\treturn FALSE;\n\t\t\t}\n\t\t\tn++;\n\t\t\tword++;\n\t\t} while (n >= 0);\n\t}\n\treturn TRUE;\n}',
+             'BOOL CCacheBuilder::IsTableDone() {\n\tif (this->currentTable<0 || this->currentTable>=9 || this->pathCnt>256) return FALSE;\n\tfor (UINT i=0;i<this->pathCnt;++i)\n\t\tif (!(this->done[this->currentTable*8+i/32] & (1u<<(i%32)))) return FALSE;\n\treturn TRUE;\n}')
+        ]
     elif rel=="JSRF/Core/CTextureSlots.cpp":
         # Il layout TextureRecord raw PPC32 è ancora valido per le vecchie chiamate.
         selected=[(a,b) for a,b in wide[rel] if "bool CTextureSlots::ParseTextureSized" in b]

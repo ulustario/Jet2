@@ -19,6 +19,7 @@
 #include <sys/statvfs.h>
 #include <cerrno>
 #include <limits>
+#include <new>
 #endif
 extern "C" void HostNetCancel(void);   // host/online.cpp
 void HostFinishDrawing();               // host/device.cpp
@@ -89,6 +90,14 @@ static const std::wstring & SaveFolder() {
 }
 
 std::wstring HostSaveFolder() { return SaveFolder(); }
+#ifdef JET2_XBOX360_TARGET
+std::wstring HostMainSavePath(const char * name) {
+	using namespace jet2::xbox360;
+	const auto route=storage_route(name);
+	if(route.root!=StorageRoot::Save||!lower_equal(route.relative,"jsrfdata.sav"))return {};
+	return SaveFolder()+L"JSRFDATA.SAV";
+}
+#endif
 
 // The game's cache of disc files, rebuilt when missing. Moved here from save\Z (before 0.9.11).
 static const std::wstring & CacheFolder();
@@ -381,9 +390,20 @@ extern "C" int HostStreamFrames(const char * name) {
 	DWORD done = 0;
 	ReadFile(file, h, sizeof h, &done, nullptr);
 	CloseHandle(file);
+#ifdef JET2_XBOX360_TARGET
+	// Header ADX è big-endian indipendentemente dal CPU; niente shift signed o cast overflow.
+	auto readBE=[](const unsigned char* p) {
+		return uint32_t(p[0])<<24 | uint32_t(p[1])<<16 | uint32_t(p[2])<<8 | uint32_t(p[3]);
+	};
+	const auto rate=readBE(h+8),samples=readBE(h+12);
+	if(done!=sizeof h||h[0]!=0x80||!rate)return 0;
+	const uint64_t frames=uint64_t(samples)*60/rate+1;
+	return frames>static_cast<uint64_t>(std::numeric_limits<int>::max())?0:static_cast<int>(frames);
+#else
 	unsigned rate = h[8] << 24 | h[9] << 16 | h[10] << 8 | h[11], samples = (unsigned)h[12] << 24 | h[13] << 16 | h[14] << 8 | h[15];
 	if (done != sizeof h || h[0] != 0x80 || !rate) return 0;
 	return (int)((double)samples * 60 / rate) + 1;
+#endif
 }
 
 extern "C" {
@@ -469,6 +489,10 @@ BOOL __stdcall HostSetFileAttributes(const char * name, DWORD attributes) {
 
 BOOL __stdcall HostGetDiskFreeSpaceEx(const char * name, ULARGE_INTEGER * available, ULARGE_INTEGER * total, ULARGE_INTEGER * free) {
 #ifdef JET2_XBOX360_TARGET
+	// Alcuni call-site game leggono il campo anche su errore; zero evita garbage.
+	if(available)available->QuadPart=0;
+	if(total)total->QuadPart=0;
+	if(free)free->QuadPart=0;
 	const auto path=Translate(name);
 	if(path.empty()){SetLastError(ERROR_PATH_NOT_FOUND);return FALSE;}
 	struct statvfs volume{};
@@ -536,9 +560,58 @@ static void MoveOldSave(const std::wstring & old, const std::wstring & file) {
 	RemoveDirectoryW(drive.c_str());
 }
 
+#ifdef JET2_XBOX360_TARGET
+static bool LocalSaveTitle(const char * root, const char16_t * title, bool & mainSave,
+                           std::string & virtualName, std::wstring & localName) {
+	if(!root||!*root||!title||root[1]!=':'||(_strnicmp(root,"U:",2)&&_strnicmp(root,"T:",2)))return false;
+	size_t length=0;
+	while(length<64&&title[length])++length;
+	if(!length||length==64)return false;
+	const std::u16string name(title,length);
+	mainSave = name == u"JSRF Game Save Data";
+	virtualName = std::string(1,root[0])+":\\";
+	if(mainSave) {
+		localName=SaveFolder()+L"JSRFDATA.SAV";
+		return true;
+	}
+	// Nomi delle slot generati dal gioco, compatibili con FATX (42 caratteri).
+	if(length>42)return false;
+	virtualName+="$graffiti\\";
+	for(char16_t c:name)virtualName += c<128&&(isalnum((unsigned char)c)||c==' '||c=='-')?char(c):'_';
+	virtualName+="\\";
+	localName=Translate(virtualName.c_str());
+	if(localName.empty())return false;
+	localName+=L"\\";
+	return true;
+}
+#endif
+
 // Returns the folder for a save's title. The main save goes in the save folder, graffiti in mods\graffiti\TITLE\. A
 // missing folder tells the game there is no save.
 DWORD __stdcall XCreateSaveGame(const char * root, const char16_t * title, DWORD disposition, DWORD, char * path, UINT size) {
+#ifdef JET2_XBOX360_TARGET
+	if(!path||!size||!(disposition==OPEN_EXISTING||disposition==OPEN_ALWAYS||disposition==CREATE_NEW))return ERROR_INVALID_PARAMETER;
+	bool own=false;
+	std::string folder;
+	std::wstring where;
+	if(!LocalSaveTitle(root,title,own,folder,where))return ERROR_DEVICE_NOT_CONNECTED;
+	if(folder.size()>=size)return ERROR_INVALID_PARAMETER;
+	const DWORD attributes=GetFileAttributesW(where.c_str());
+	const bool exists=attributes!=INVALID_FILE_ATTRIBUTES&&(own?!(attributes&FILE_ATTRIBUTE_DIRECTORY):(attributes&FILE_ATTRIBUTE_DIRECTORY)!=0);
+	if(disposition==OPEN_EXISTING&&!exists)return ERROR_FILE_NOT_FOUND;
+	if(disposition==CREATE_NEW&&exists)return ERROR_ALREADY_EXISTS;
+	if(!own&&!exists) {
+		if(!CreateDirectoryW(where.c_str(),nullptr)){
+			const DWORD after=GetFileAttributesW(where.c_str());
+			if(after==INVALID_FILE_ATTRIBUTES||!(after&FILE_ATTRIBUTE_DIRECTORY))return ERROR_ACCESS_DENIED;
+		}
+	} else if(own) {
+		const DWORD parent=GetFileAttributesW(SaveFolder().c_str());
+		if(parent==INVALID_FILE_ATTRIBUTES||!(parent&FILE_ATTRIBUTE_DIRECTORY))return ERROR_ACCESS_DENIED;
+	}
+	memcpy(path,folder.c_str(),folder.size()+1);
+	return ERROR_SUCCESS;
+#else
 	static const char16_t game[] = u"JSRF Game Save Data";
 	bool own = std::char_traits<char16_t>::length(title) == 19 && !memcmp(title, game, sizeof game);
 	std::string folder = std::string(1, root[0]) + ":\\";
@@ -567,32 +640,79 @@ DWORD __stdcall XCreateSaveGame(const char * root, const char16_t * title, DWORD
 	if (!own) CreateDirectoryW(where.c_str(), nullptr);
 	snprintf(path, size, "%s", folder.c_str());
 	return ERROR_SUCCESS;
+#endif
 }
 
-DWORD __stdcall XDeleteSaveGame(const char *, const char16_t *) { return ERROR_SUCCESS; }
+DWORD __stdcall XDeleteSaveGame(const char * root, const char16_t * title) {
+#ifdef JET2_XBOX360_TARGET
+	bool own=false;
+	std::string virtualName;
+	std::wstring localName;
+	if(!LocalSaveTitle(root,title,own,virtualName,localName))return ERROR_DEVICE_NOT_CONNECTED;
+	if(own)return DeleteFileW(localName.c_str())?ERROR_SUCCESS:GetLastError();
+	// La slot graffiti contiene solo i due file previsti. Non eliminare ricorsivamente
+	// altri contenuti (es. dati estranei) e non rimuovere la radice dei salvataggi.
+	for(const wchar_t* file:{L"save.dat",L"SaveImage.xbx"}) {
+		const auto path=localName+file;
+		const DWORD attributes=GetFileAttributesW(path.c_str());
+		if(attributes==INVALID_FILE_ATTRIBUTES)continue;
+		if(attributes&FILE_ATTRIBUTE_DIRECTORY)return ERROR_ACCESS_DENIED;
+		if(!SetFileAttributesW(path.c_str(),FILE_ATTRIBUTE_NORMAL)||!DeleteFileW(path.c_str()))return GetLastError();
+	}
+	return RemoveDirectoryW(localName.c_str())?ERROR_SUCCESS:GetLastError();
+#else
+	(void)root; (void)title; return ERROR_SUCCESS;
+#endif
+}
 
 // We don't have the console's key, so saves get our own signature
-HANDLE __stdcall XCalculateSignatureBegin(DWORD) {
+HANDLE __stdcall XCalculateSignatureBegin(DWORD flags) {
+#ifdef JET2_XBOX360_TARGET
+	if(flags)return INVALID_HANDLE_VALUE; // supportato solo il modo Jet2 normale
+	unsigned * hash = new(std::nothrow) unsigned(2166136261u);
+	return hash ? hash : INVALID_HANDLE_VALUE;
+#else
+	(void)flags;
 	unsigned * hash = new unsigned(2166136261u);
 	return hash;
+#endif
 }
 
 DWORD __stdcall XCalculateSignatureUpdate(HANDLE handle, const BYTE * data, ULONG bytes) {
+#ifdef JET2_XBOX360_TARGET
+	if(!handle||handle==INVALID_HANDLE_VALUE)return ERROR_INVALID_HANDLE;
+	if(bytes&&!data)return ERROR_INVALID_PARAMETER;
+#endif
 	unsigned * hash = (unsigned *)handle;
 	for (ULONG i = 0; i < bytes; i++) *hash = (*hash ^ data[i]) * 16777619u;
 	return ERROR_SUCCESS;
 }
 
 DWORD __stdcall XCalculateSignatureEnd(HANDLE handle, unsigned * signature) {
+#ifdef JET2_XBOX360_TARGET
+	if(!handle||handle==INVALID_HANDLE_VALUE)return ERROR_INVALID_HANDLE;
+	unsigned * hash = (unsigned *)handle;
+	// Il formato firma Jet2 è cinque dword little-endian anche su PPC.
+	// Scrivere byte: il buffer passato dal gioco può non essere allineato.
+	if(signature)for(unsigned i=0;i<5;i++){
+		const uint32_t word=(*hash^i)*16777619u;
+		auto* bytes=reinterpret_cast<unsigned char*>(signature)+4*i;
+		for(unsigned j=0;j<4;j++)bytes[j]=static_cast<unsigned char>(word>>(j*8));
+	}
+	delete hash;
+	return ERROR_SUCCESS;
+#else
 	unsigned * hash = (unsigned *)handle;
 	for (int i = 0; i < 5; i++) signature[i] = (*hash ^ i) * 16777619u;
 	delete hash;
 	return ERROR_SUCCESS;
+#endif
 }
 
 // Replaces the game's signature memcmp (x64/edits.py HOOKS). Xbox and xemu saves are signed with the console's key,
 // which we can't check, so accept them. Our own signature's five dwords all come from one hash, so a mismatch there
 // still means a damaged save.
+#ifndef JET2_XBOX360_TARGET
 static bool HostSigned(const unsigned * s) {
 	unsigned hash = s[0] * 0x359C449Bu;   // inverse of the FNV prime
 	for (int i = 1; i < 5; i++)
@@ -600,7 +720,12 @@ static bool HostSigned(const unsigned * s) {
 	return true;
 }
 
+#endif
 int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes) {
+#ifdef JET2_XBOX360_TARGET
+	// Non possediamo la chiave Xbox originale: non accettare firme non verificabili.
+	return memcmp(a,b,bytes);
+#else
 	int r = memcmp(a, b, bytes);
 	if (r == 0 || bytes != 20) return r;
 	if (HostSigned((const unsigned *)a) && HostSigned((const unsigned *)b)) return r;
@@ -613,6 +738,7 @@ int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes) {
 		HostLog("loading a save signed by an Xbox or xemu");
 	}
 	return 0;
+#endif
 }
 
 // Fits an event's dialogue (FileManager::readEvent) to the game's five languages. European discs have a sixth,
@@ -768,7 +894,13 @@ DWORD __stdcall XLaunchNewImageA(const char * image, void *) {
 }
 
 DWORD __stdcall XMountMUA(DWORD, DWORD, char *) { return ERROR_DEVICE_NOT_CONNECTED; }
-DWORD __stdcall XUnmountMU(DWORD, DWORD) { return ERROR_SUCCESS; }
+DWORD __stdcall XUnmountMU(DWORD, DWORD) {
+#ifdef JET2_XBOX360_TARGET
+	return ERROR_DEVICE_NOT_CONNECTED; // nessun mount MU eseguito
+#else
+	return ERROR_SUCCESS;
+#endif
+}
 
 void __stdcall HostEnterCriticalSection(CRITICAL_SECTION * s) { EnterCriticalSection(s); }
 void __stdcall HostInitializeCriticalSection(CRITICAL_SECTION * s) { InitializeCriticalSection(s); }

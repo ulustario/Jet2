@@ -22,7 +22,9 @@ inline bool parse_vertex_declaration(const uint32_t* tokens,size_t words,Declara
         uint32_t t=tokens[cursor++];
         if(t==0xffffffff){ended=cursor==words;break;}
         switch(t>>29){
-        case 0: if(t!=0)return false; break; // NOP
+        case 0: // NOP
+            if(t!=0)return false;
+            break;
         case 1:
             if(t&0x0ffffff0)return false;
             offset=0;break;
@@ -36,7 +38,8 @@ inline bool parse_vertex_declaration(const uint32_t* tokens,size_t words,Declara
                 if((t&0x0f00ffe0)||reg>=16||!valid_type(type))return false;
                 offset+=desktop::TypeSize(type);
             }
-            if(offset>0xffff)return false;break;
+            if(offset>0xffff)return false;
+            break;
         case 4:{
             if(t&0x01ffff00)return false;
             unsigned n=(t>>25)&15,address=t&255;

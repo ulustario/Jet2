@@ -314,3 +314,109 @@ per-file prima dei fixup math/core, con SHA sorgente/preparato registrati.
 Se il modulo manca il comando fallisce esplicitamente. Il helper BE
 è stato verificato dall'agente endian su dieci file, la combinazione con
 questo target deve ancora essere provata dopo merge.
+
+## Gate integrato sul checkpoint a3e208c3
+
+Verificato staging `--native-endian` e inventario deterministico sullo
+snapshot effettivo integrato a3e208c3, con submodule c4180434. Compilati
+tutti i 47 originali core e le cinque unità math reali (52/52) più GUID,
+link ed esecuzione host: tutti cinque marker PASS, incluso
+JET2_REAL_GAME_MATH PASS. Il target game link richiede ora
+native_endian=true e real math, con backend reali espliciti.
+
+Con `--native-endian` il preparatore seleziona un archivio separato
+`jet2_game_native_data` per sette TU: FileManager, FileTypeReaders,
+CTextureSlots, WideFiles, MapStageLoaders, PlayerFileLoaders, StageBin.
+È un gate esplicito PPC32 (EXCLUDE_FROM_ALL) da compilare separatamente:
+```sh
+cmake --build build/xbox360-game-ppc --target jet2_game_native_data
+```
+Il corretto comportamento dei raw buffer va verificato su PPC32;
+non usare cast troncanti per far compilare artificialmente l'host.
+Audit host attuale: FileManager e WideFiles compilano; cinque bloccati
+dai cast puntatore→DWORD/UINT LP64, da riesaminare sul target. Il
+contratto XCreateSaveGame/signature/MU è dichiarato, e InterlockedExchange
+usa un'operazione atomica GCC nativa. Il salto goto fail di FileManager
+è sostituito dalle stesse istruzioni di cleanup nel suo scope originale.
+Il report è native_data_host_report.json.
+
+Il flag `--native-renderer` genera NativeRendererAliases.cpp tramite
+l'helper verificato dell'agente SIMD (provenienza aliases.asm, nessuna
+definizione fittizia). Testato inventario SHA e staging BE+renderer
+sul checkpoint a3e208c3 con helper 92ea10cc. Il modulo renderer statico
+separato dovrà includere questa unità generata, evitando doppioni math.
+
+## Gate renderer e bootstrap controllato
+
+Lo staging --native-renderer usa il generatore degli alias dal binario
+originale; CMake include renderer_runtime.cmake dell'agente SIMD e aggiunge
+solo le unità mancanti rispetto a core/bootstrap, senza duplicare math.
+Il target `jet2_game_renderer_inventory` rileva simboli duplicati e
+produce elenco import. Il link completo richiede tre gate:
+--native-endian, --native-renderer e JET2_USE_REAL_MATH, su PPC32.
+Il vero backend audio/input SDL-xenon si integra tramite
+audio_runtime.cmake nel target gioco; SDL3::SDL3-static deve essere
+disponibile. Gli altri backend CPU/storage/GPU restano librerie esplicite
+JET2_BOOTSTRAP_LIBRARIES. Le calling convention MSVC sono adattate per
+i sorgenti host target senza includere i tipi XTL nei file xsdk.
+
+Inizializzazione nativa: CMusashi mantiene ordine e valori originali
+ma verifica ogni risultato e puntatore prima di dereferire, con log
+dello stadio che fallisce (math, matrice, grafica, input, font, batch,
+gamma, audio, ADX e vertex buffer). CActMan non prosegue dopo un
+errore d'inizializzazione, e il distruttore evita ReleaseTexture quando
+il setup non è avvenuto. Il five-unit bootstrap è stato ricompilato
+su staging BE+renderer (host 5/5 oggetti); esecuzione reale da verificare.
+Il test_inventory ora usa argparse: i flag sono validi anche senza
+argomento repo esplicito, correzione del fallimento CLI del run 52766365531.
+
+Verifica ulteriore sul checkpoint e8dd9d64 integrato: test_inventory con
+solo --native-endian --native-renderer (senza positional repo) PASS, 5/5
+bootstrap, 21/30 closure, nessuna unità core ammessa fallita. Core 51
+originali: Rumble originale, dati talk/save globali e LightStack. CSysTagManager
+originale resta in gate PPC32 native-data, non nel core host: altri
+texture handle sono puntatori rappresentati in UINT nativi (LP64 rifiuta).
+
+## Gate dati di avvio e salvataggio
+
+Il gate `jet2_game_native_data` ora contiene quindici TU: alle otto
+precedenti aggiunge TitleFiles, CPlayDemo, CacheCarEndingFiles,
+CCacheBuilder, FontGarageFiles, IconAndSprNormLoaders e CModel.
+CPlayDemo usa l'originale su PPC32 (SetGlobal DWORD), non l'overlay
+SetGlobalPointer PC. CModel inizializza il nome di salvataggio UTF16
+con gli stessi code unit originali, indipendente dalla dimensione
+wchar_t GCC. Su snapshot e8dd9d64, inventario BE+renderer passa,
+5/15 oggetti host compilano (FileManager, WideFiles, FontGarageFiles,
+IconAndSprNormLoaders, CModel), gli altri dieci bloccati per cast
+puntatore→DWORD/UINT/int su host LP64; documentato nel report.
+
+Quando il modulo CPU native32_save.py è presente e --native-endian è
+attivo, lo staging richiama apply_native32_save per-file dopo endian,
+prima degli altri fixup. Il campo manifest native_save espone la presenza
+e il link gioco lo richiede (niente salvataggio non convertito).
+Il gate non altera sdData per finalità di nuove opzioni: è solo
+la migrazione della rappresentazione originale. Il modulo save
+va verificato insieme al checkpoint merge prima dell'avvio.
+
+## Batch menu e missione
+
+Audit 80 TU aggiuntive mai incluse nei batch precedenti,
+esclusi fold_/unwind_ x86: 66 oggetti compilati, 14 bloccati
+(principalmente cast puntatori LP64 e alcuni tipi/API host).
+38 originali ammesse (menu missione, system/save, tutorial/versus,
+HUD scene, batch/cloth e mission geometry/modelli); gli overlay PC del
+menu avanzato/online restano fuori. Questo non abilita nuove opzioni:
+la selezione mira soltanto al gioco originale.
+
+Il core ora contiene 89 unità originali, più le 5 vere MUSASHI math.
+Sul checkpoint e8dd9d64 preparato con BE+renderer, 94/94 oggetti G++
+compilati, archivio con GUID, link ed esecuzione host dei cinque marker
+PASS. La lista positiva evita unità filler. Audit ripetibile
+`--menu-batch` e report menu80_host_report.json.
+
+Il modulo save CPU 5105c260 è stato provato sullo stesso snapshot
+integrato: hook native32_save + SaveData overlay/codec applicati,
+manifest native_save=true e test_inventory BE+renderer PASS.
+CModel.cpp e SaveData.cpp staged hanno prodotto oggetti host.
+La guardia target PPC del codec e il vero servizio storage restano
+da verificare sul runner, nessun asset/ISO richiesto.

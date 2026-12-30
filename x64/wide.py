@@ -3,6 +3,10 @@ x64/edits.py and x64/ptr32_fixes.py. Files in src/ are changed directly.
 """
 
 WIDE = {
+    'JSRF/Files/CPlayDemo.cpp': [
+        ("g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, this->file->bytes[1]);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\tg_lpActMan->SetGlobal(eGLOBAL_CHAPTER, (this->file->missionCode >> 8) & 0xFF);\n#else\n\tg_lpActMan->SetGlobal(eGLOBAL_CHAPTER, this->file->bytes[1]);\n#endif"),
+    ],
     # moved four bytes per slot
     'JSRF/Sound/TrtSoundXbox.cpp': [
         ('(this->wavInfoArrCount - i) * 4 - 4);', '(this->wavInfoArrCount - i - 1) * sizeof(*slot));'),
@@ -147,6 +151,8 @@ WIDE = {
          '\t\t\t\t\tg_XboxSaveManager.Nop3Arg(header, (int)(size_t)this->headers[header].saveName, name);'),
     ],
     'JSRF/Files/LogoFiles.cpp': [
+        ("this->MakeLogoTextures(this->logoFile);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\t\tif (!WideLoadLogoTextures(this->logoFile,this->fileSize,this->logoTextures)) return FALSE;\n\t\t\tthis->logoTexCount = 2;\n#else\n\t\t\tthis->MakeLogoTextures(this->logoFile);\n#endif"),
         ('\t\treturn (void *)this->logoTextures[id];',
          '\t\treturn (void *)(size_t)this->logoTextures[id];'),
     ],
@@ -550,6 +556,10 @@ WIDE = {
          '\t\tcase 1: return (void *)(size_t)file->textures2[z];'),
     ],
     'JSRF/Files/CacheCarEndingFiles.cpp': [
+        ("this->MakeEndingTextures(this->ending.texFile);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideLoadEndingTextures(this->ending.texFile,this->fileSize,this->ending.textures)) return FALSE;\n#else\n\t\tthis->MakeEndingTextures(this->ending.texFile);\n#endif"),
+        ("this->KeepEndingPlayDemo(this->endingDemo.file);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideLoadDemoSized(&this->endingDemo,this->endingDemo.file,this->fileSize)) return FALSE;\n#else\n\t\tthis->KeepEndingPlayDemo(this->endingDemo.file);\n#endif"),
         ('BOOL FileManager::readCacheTable() {\n\tchar pathBuf[260];\n',
          '#include "WideFiles.hpp"   // CacheTableDisc\n'
          '// Built from the file, which stays loaded since the paths point into it\n'
@@ -878,6 +888,10 @@ WIDE = {
          '\t\t\treturn (void *)(size_t)this->ending.textures[z];'),
     ],
     'JSRF/Files/FontGarageFiles.cpp': [
+        ("void FileManager::freeFont(UINT id) {",
+         "void FileManager::freeFont(UINT id) {\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\tif (!this->fonts.loaded && this->fonts.state >= 3) {\n\t\tfor (auto &key : this->fonts.textures) if (key) { g_textureSlots.ReleaseTexture(key); key=0; }\n\t}\n#endif"),
+        ("if (*texture != 0) g_textureSlots.ReleaseTexture(*texture);\n\t\t\ttexture++;",
+         "if (*texture != 0) g_textureSlots.ReleaseTexture(*texture);\n#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\t\t*texture=0;\n#endif\n\t\t\ttexture++;"),
         ('reader.cur->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);',
          'reader.cur->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures));'),
         ('reader.cur->animations = (Motion * __ptr32 *)operator new(section->count * 4);',
@@ -893,14 +907,17 @@ WIDE = {
          '\t\t\tfor (int n = 6; n != 0; n--) {\n'
          '\t\t\t\t*out = g_textureSlots.ParseTexture((void *)entry->offset);\n'
          '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\tout++;',
+         '\t\t\t\tout++;\n\t\t\t}',
          '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideLoadFontTextures(this->fonts.file,this->fileSize,this->fonts.textures)) return FALSE;\n'
+          '#else\n'
           '\t\t\tFileSectionEntry * entry = &((FileSection *)this->fonts.file)->first;\n'
           '\t\t\tDWORD * out = this->fonts.textures;\n'
           '\t\t\tfor (int n = 6; n != 0; n--) {\n'
           '\t\t\t\t*out = g_textureSlots.ParseTexture((void *)SectionData((FileSection *)this->fonts.file, entry));\n'
           '\t\t\t\tentry = SectionNext((FileSection *)this->fonts.file, entry);\n'
-          '\t\t\t\tout++;'),
+          '\t\t\t\tout++;\n\t\t\t}\n#endif'),
         ('\tcase 2:\n'
          '\t\tif (this->FinishRead()) {\n'
          '\t\t\tRelocateSection((FileSection *)reader.file);\n'
@@ -908,8 +925,12 @@ WIDE = {
          '\t\t\treader.state = 4;',
          '\tcase 2:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideParseGarageBin(reader.cur,reader.file,this->fileSize)) return FALSE;\n'
+          '\t\t\treader.cur->file = reader.file; reader.file=NULL; reader.state=0xD;\n'
+          '#else\n'
           '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-          '\t\t\treader.state = 4;'),
+          '\t\t\treader.state = 4;\n#endif'),
         ('\tcase 5:\n'
          '\t\treader.section = (FileSection *)reader.entry->offset;\n'
          '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
@@ -980,8 +1001,12 @@ WIDE = {
          '\t\t\treader.state = 0x10;',
          '\tcase 0xE:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideParseGarageDat(reader.cur,reader.file,this->fileSize)) return FALSE;\n'
+          '\t\t\treader.state=0x1E;\n'
+          '#else\n'
           '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-          '\t\t\treader.state = 0x10;'),
+          '\t\t\treader.state = 0x10;\n#endif'),
         ('\tcase 17:\n'
          '\t\treader.section = (FileSection *)reader.entry->offset;\n'
          '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
@@ -1052,10 +1077,8 @@ WIDE = {
          '\t\t\t\t\tModelNodes built(SectionData(reader.section, entry), data);\n'
          '\t\t\t\t\tdata = built.nodes;\n'
          '\t\t\t\t\treader.cur->models[i] = new CModel;'),
-        ('\t\t\tcase 0: return (void *)obj->textures1[z];',
-         '\t\t\tcase 0: return (void *)(size_t)obj->textures1[z];'),
-        ('\t\t\tcase 1: return (void *)obj->textures2[z];',
-         '\t\t\tcase 1: return (void *)(size_t)obj->textures2[z];'),
+        ("\t\t\tcase 0: return (void *)obj->textures1[z];\n\t\t\tcase 1: return (void *)obj->textures2[z];\n\t\t\tcase 2: return obj->models[z];\n\t\t\tcase 3: return obj->animations[z];\n\t\t\tcase 4: return obj->tables[z];",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\t\tcase 0: return obj->textures1 && z<obj->textures1Count ? (void *)(size_t)obj->textures1[z] : NULL;\n\t\t\tcase 1: return obj->textures2 && z<obj->textures2Count ? (void *)(size_t)obj->textures2[z] : NULL;\n\t\t\tcase 2: return obj->models && z<obj->modelCount ? obj->models[z] : NULL;\n\t\t\tcase 3: return obj->animations && z<obj->animationCount ? obj->animations[z] : NULL;\n\t\t\tcase 4: return obj->tables && z<obj->tableCount ? obj->tables[z] : NULL;\n#else\n\t\t\tcase 0: return (void *)(size_t)obj->textures1[z];\n\t\t\tcase 1: return (void *)(size_t)obj->textures2[z];\n\t\t\tcase 2: return obj->models[z];\n\t\t\tcase 3: return obj->animations[z];\n\t\t\tcase 4: return obj->tables[z];\n#endif"),
     ],
     'JSRF/Files/IconAndSprNormLoaders.cpp': [
         ('this->sprNormPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);',
@@ -1228,8 +1251,12 @@ WIDE = {
          '\t\t\tthis->iconReadState = 0;',
          '\tcase 0xB:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideBuildCharIcon(this->pendingIcon,this->iconFileBuf,this->fileSize)) return FALSE;\n'
+          '\t\t\tthis->iconReadState = 9;\n'
+          '#else\n'
           '\t\t\tthis->iconNextSection = &(this->iconFileBuf)->first;\n'
-          '\t\t\tthis->iconReadState = 0;'),
+          '\t\t\tthis->iconReadState = 0;\n#endif'),
         ('BOOL FileManager::readCurrentCharIcon() {\n'
          '\tchar path[256];\n'
          '\tFileSection * section;\n'
@@ -1394,8 +1421,12 @@ WIDE = {
          '\t\t\tthis->iconReadState = 0;',
          '\tcase 0xC:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideBuildCharIcon(this->pendingIcon,this->iconFileBuf,this->fileSize)) return FALSE;\n'
+          '\t\t\tthis->iconReadState = 9;\n'
+          '#else\n'
           '\t\t\tthis->iconNextSection = &(this->iconFileBuf)->first;\n'
-          '\t\t\tthis->iconReadState = 0;'),
+          '\t\t\tthis->iconReadState = 0;\n#endif'),
         ('\tcase 2:\n'
          '\t\tif (this->FinishRead()) {\n'
          '\t\t\tRelocateSection(this->sprNormFileBuf);\n'
@@ -1403,8 +1434,13 @@ WIDE = {
          '\t\t\tthis->sprNormReadState = 4;',
          '\tcase 2:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideParseSprNormBin(this->sprNormPending,this->sprNormFileBuf,this->fileSize)) return FALSE;\n'
+          '\t\t\tthis->sprNormPending->file = this->sprNormFileBuf; this->sprNormFileBuf = NULL; this->sprNormReadState = 10;\n'
+          '#else\n'
           '\t\t\tthis->sprNormNextSection = &(this->sprNormFileBuf)->first;\n'
-          '\t\t\tthis->sprNormReadState = 4;'),
+          '\t\t\tthis->sprNormReadState = 4;\n'
+          '#endif'),
         ('\tcase 5:\n'
          '\t\tthis->sprNormSection = (FileSection *)this->sprNormNextSection->offset;\n'
          '\t\tthis->sprNormNextSection = (FileSectionEntry *)this->sprNormNextSection->next;\n'
@@ -1454,8 +1490,13 @@ WIDE = {
          '\t\t\tthis->sprNormReadState = 0xD;',
          '\tcase 0xB:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideParseSprNormDat(this->sprNormPending,this->sprNormFileBuf,this->fileSize)) return FALSE;\n'
+          '\t\t\tthis->sprNormReadState = 0x13;\n'
+          '#else\n'
           '\t\t\tthis->sprNormNextSection = &(this->sprNormFileBuf)->first;\n'
-          '\t\t\tthis->sprNormReadState = 0xD;'),
+          '\t\t\tthis->sprNormReadState = 0xD;\n'
+          '#endif'),
         ('\tcase 0xE:\n'
          '\t\tthis->sprNormSection = (FileSection *)this->sprNormNextSection->offset;\n'
          '\t\tthis->sprNormNextSection = (FileSectionEntry *)this->sprNormNextSection->next;\n'
@@ -1602,7 +1643,11 @@ WIDE = {
          '\t\t\t\tnodes = built.nodes;\n'
          '\t\t\t\tthis->sprNormPending->models[i] = new CModel;'),
         ('\t\t\treturn (void *)files->textures[z];',
-         '\t\t\treturn (void *)(size_t)files->textures[z];'),
+         '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\t\treturn files->textures && z<files->textureCount ? (void *)(size_t)files->textures[z] : NULL;\n#else\n\t\t\treturn (void *)(size_t)files->textures[z];\n#endif'),
+        ("\t\t\treturn files->models[z];",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\t\treturn files->models && z<files->modelCount ? files->models[z] : NULL;\n#else\n\t\t\treturn files->models[z];\n#endif"),
+        ("\t\t\treturn files->motions[z];",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\t\treturn files->motions && z<files->motionCount ? files->motions[z] : NULL;\n#else\n\t\t\treturn files->motions[z];\n#endif"),
     ],
     'JSRF/Files/MapStageLoaders.cpp': [
         ("this->stagePending->stageBin->KeepBackdropMotions((FileSection *)this->stageFileBuf);",
@@ -1777,6 +1822,12 @@ WIDE = {
          "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tcase 3: return p->tables && z<p->tableCount ? p->tables[z] : NULL;\n#else\n\t\tcase 3: return p->tables[z];\n#endif"),
     ],
     'JSRF/Files/TitleFiles.cpp': [
+        ("this->MakeTitleDatTables(this->titleDat);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideParseTitleDat(&this->title,this->titleDat,this->fileSize)) return FALSE;\n#else\n\t\tthis->MakeTitleDatTables(this->titleDat);\n#endif"),
+        ("this->MakeTitleBinTables(this->title.bin);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideParseTitleBin(&this->title,this->title.bin,this->fileSize)) return FALSE;\n#else\n\t\tthis->MakeTitleBinTables(this->title.bin);\n#endif"),
+        ("this->KeepTitlePlayDemo(this->playdemo.file);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideLoadDemoSized(&this->playdemo,this->playdemo.file,this->fileSize)) return FALSE;\n#else\n\t\tthis->KeepTitlePlayDemo(this->playdemo.file);\n#endif"),
         ('this->title.motions = (Motion **)operator new(this->title.motionCount * 4);',
          'this->title.motions = (Motion **)operator new(this->title.motionCount * sizeof(*this->title.motions));'),
         ('this->title.partTextures = (UINT **)operator new(this->title.partTexturesCount * 4);',
@@ -2053,6 +2104,8 @@ WIDE = {
          '\t\treturn (void *)(size_t)ch->pvFileId;'),
     ],
     'JSRF/Files/ProgressFileLoaders.cpp': [
+        ("this->BuildProgressModels(this->progressBuf);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideBuildProgress(&this->progress,this->progressBuf,this->fileSize)) return FALSE;\n#else\n\t\tthis->BuildProgressModels(this->progressBuf);\n#endif"),
         ('\t\t\t\tRelocateModel((FileSection *)((BYTE *)file + entry->offset), data);\n'
          '\t\t\t\tthis->progress.models[i] = new CModel;',
          '\t\t\t\tModelNodes built((BYTE *)file + entry->offset, data);\n'

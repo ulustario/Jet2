@@ -91,3 +91,40 @@ target_compile_options(jet2_xenos_index_diag PRIVATE -Wall -Wextra -Werror)
 target_include_directories(jet2_xenos_index_diag PRIVATE "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
 target_link_libraries(jet2_xenos_index_diag PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
 xsdk_add_xex(jet2_xenos_index_diag NAME "Jet2 index diagnostics")
+
+add_executable(jet2_xenos_geometry_expanded xenos_offscreen_probe.cpp "${TRIANGLE_BUNDLE}")
+set_target_properties(jet2_xenos_geometry_expanded PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_definitions(jet2_xenos_geometry_expanded PRIVATE JET2_XENOS_GEOMETRY_PROBE JET2_XENOS_GEOMETRY_EXPANDED)
+target_compile_options(jet2_xenos_geometry_expanded PRIVATE -Wall -Wextra -Werror)
+target_include_directories(jet2_xenos_geometry_expanded PRIVATE "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
+target_link_libraries(jet2_xenos_geometry_expanded PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
+xsdk_add_xex(jet2_xenos_geometry_expanded NAME "Jet2 expanded geometry")
+
+# Pacchetto reale generato offline; non si aggiunge agli executable fixture.
+set(XENOS_SHADER_PACK_DIR "" CACHE PATH "Directory output pack_shader_catalog.py")
+if(XENOS_SHADER_PACK_DIR)
+    add_executable(jet2_xenos_shader_pack xenos_shader_pack_probe.cpp
+        "${XENOS_SHADER_PACK_DIR}/jet2_shader_bundle.c"
+        "${XENOS_SHADER_PACK_DIR}/jet2_shader_lookup.c")
+    set_target_properties(jet2_xenos_shader_pack PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+    target_compile_options(jet2_xenos_shader_pack PRIVATE -Wall -Wextra -Werror)
+    target_include_directories(jet2_xenos_shader_pack PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${XENOS_SHADER_PACK_DIR}"
+        "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
+    target_link_libraries(jet2_xenos_shader_pack PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
+    xsdk_add_xex(jet2_xenos_shader_pack NAME "Jet2 native shader pack")
+endif()
+
+# Il win32 ABI include è il vero overlay Xbox 360 del progetto.
+set(XENOS_GPU_DEVICE_WIN32_INCLUDE "" CACHE PATH "Target Win32 ABI header directory")
+if(XENOS_SHADER_PACK_DIR AND XENOS_GPU_DEVICE_WIN32_INCLUDE)
+    add_executable(jet2_xenos_gpu_device xenos_gpu_device_probe.cpp
+        "../../../host/xbox360/gpu_xenos.cpp"
+        "${XENOS_SHADER_PACK_DIR}/jet2_shader_bundle.c"
+        "${XENOS_SHADER_PACK_DIR}/jet2_shader_lookup.c")
+    set_target_properties(jet2_xenos_gpu_device PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+    target_compile_options(jet2_xenos_gpu_device PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    target_include_directories(jet2_xenos_gpu_device PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${XENOS_SHADER_PACK_DIR}"
+        "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
+    target_link_libraries(jet2_xenos_gpu_device PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
+    xsdk_add_xex(jet2_xenos_gpu_device NAME "Jet2 Xenos Device resource gate")
+endif()

@@ -206,3 +206,40 @@ python3 -B ports/xbox360/game_build/audit_batch.py --prepared build/xbox360-game
 ```
 Ripetere con offset successivo, oppure --all per tutte le TU.
 Il report raggruppa automaticamente la prima causa d'errore.
+
+## Primo bootstrap originale
+
+ActMan.cpp, Action.cpp e CTitleScreen.cpp usano esplicitamente le versioni
+Jet2Decomp nella source tree nativa, senza interferire con gli overlay desktop.
+La scelta è motivata dal confronto compilato: ActMan overlay richiede HWND e
+m_GlobalPointers (ABI PC), il TitleScreen overlay introduce Host/NetLobby.
+Il TitleScreen originale riduce il set di riferimenti indefiniti.
+Il manifest registra reverted_overlay e mantiene hash origine/preparato.
+JSRF/Jet2.cpp mantiene il flusso originale CActMan -> Init -> RunMainLoop,
+con main int, restituzione esplicita e reset del puntatore globale.
+Musashi evita la troncatura di un puntatore istanza host LP64; su PPC32
+l'effetto resta quello originale. Sleep è un simbolo operativo esterno.
+
+Cinque TU del nucleo di avvio (main, Musashi, Action, ActMan, TitleScreen)
+compilate come veri oggetti G++ host e archiviate in jet2_game_bootstrap;
+nessun link fittizio di servizi. Opzione JET2_LINK_BOOTSTRAP=ON per il
+link reale, obbliga a specificare JET2_BOOTSTRAP_LIBRARIES. Non va eseguito
+finché tutte le dipendenze operative e i percorsi errore di CMusashi::Init
+e CActMan sono verificati. Il main esiste ma non è ancora gioco avviabile.
+
+```sh
+python3 -B ports/xbox360/game_build/audit_batch.py --prepared build/xbox360-game --bootstrap
+python3 ports/xbox360/game_build/link_inventory.py build-ppc/libjet2_game_bootstrap.a build-ppc/libjet2_game_core.a
+```
+
+Per l'analisi dei simboli PPC usare --nm e --cxxfilt della toolchain.
+Il report sottrae i simboli definiti nelle librerie incluse dall'unione
+degli indefiniti: è un limite superiore (GC e selezione membri dell'archivio
+possono ridurlo), non l'effettivo elenco degli errori del linker.
+Nel primo audit di 80 altre unità JSRF, 79 hanno prodotto oggetti: 20 fold/filler
+x86 non sono promozioni di logica. L'unico errore è il tipo eccezioni
+PopMatrix noexcept in unità attore. Il report è batch_80_actor_host_report.json.
+
+Inventario verificato sui cinque oggetti bootstrap: 123 simboli esterni
+al gruppo (103 game/other, 7 matematica, 5 runtime C++, 4 sistema, 2 grafica,
+2 audio); il report contiene ciascun simbolo, non stima percentuali di gioco.

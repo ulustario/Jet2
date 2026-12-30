@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 
 UNITS = ("JSRF/", "MUSASHI/", "CRI/", "XDK/Uuid/")
+NATIVE_REVERT = frozenset(("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp"))
+BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", *sorted(NATIVE_REVERT))
 LEGACY_DECLARATIONS = ("xtl_d3d8.h", "xtl_dsound.h", "xgraphics.h")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
@@ -119,6 +121,8 @@ def inventory(repo):
             if path.is_symlink() or not path.is_file() or path.suffix not in SUFFIXES:
                 continue
             rel = path.relative_to(base).as_posix()
+            if origin == "overlay" and rel in NATIVE_REVERT:
+                continue
             raw = path.read_bytes()
             data = apply_header_fixups(rel, raw)
             data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
@@ -127,18 +131,18 @@ def inventory(repo):
             tags = sorted(key for key, pattern in PATTERNS.items()
                           if re.search(pattern, data.decode("latin1")))
             unit = path.suffix in (".c", ".cpp") and rel.startswith(UNITS)
-            role = "core" if rel in CORE else "batch-audit" if rel in BATCH else "audit-unit" if unit else "support"
+            role = "bootstrap" if rel in BOOTSTRAP else "core" if rel in CORE else "batch-audit" if rel in BATCH else "audit-unit" if unit else "support"
             if origin == "overlay":
                 tags.append("desktop-overlay")
             records[rel] = dict(path=rel, role=role, origin=origin, tags=tags,
                                 sha256=hashlib.sha256(data).hexdigest(),
                                 input_sha256=hashlib.sha256(raw).hexdigest(), patched=(data != raw),
-                                replaces_original=rel in records)
+                                replaces_original=rel in records, reverted_overlay=(rel in NATIVE_REVERT and (overlay/rel).is_file()))
             sources[rel] = data
-    for rel in set(CORE + BATCH):
+    for rel in set(CORE + BATCH + BOOTSTRAP):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 4, "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 5, "bootstrap": list(BOOTSTRAP), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources
@@ -180,6 +184,9 @@ def main():
     core = [r["path"] for r in manifest["files"] if r["role"] == "core"]
     (dst / "core_sources.cmake").write_text(
         "set(JET2_CORE_SOURCES\n" + "".join('  "${SOURCE}/' + p + '"\n' for p in core) + ")\n", encoding="utf-8")
+    bootstrap = [r["path"] for r in manifest["files"] if r["role"] == "bootstrap"]
+    (dst / "bootstrap_sources.cmake").write_text(
+        "set(JET2_BOOTSTRAP_SOURCES\n" + "".join('  "${SOURCE}/' + p + '"\n' for p in bootstrap) + ")\n", encoding="utf-8")
     print(manifest["counts"])
 
 if __name__ == "__main__":

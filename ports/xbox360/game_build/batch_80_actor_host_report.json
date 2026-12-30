@@ -1,0 +1,494 @@
+{
+  "blocked": 1,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "first_causes": {
+    "declaration of ‘void PopMatrix() noexcept’ has a different exception specifier": 1
+  },
+  "flags": [],
+  "passed": 79,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/ArmKaijinStates.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/Ball.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/BenzAnimation.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/BenzSlots.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CAkumu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CArmKaijin.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CArmed.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CBenz.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CBouncingStageObjects.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CCarGroup.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CExpandingBlast.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CFireKaijin.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CFlameJet.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CHarrier.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CHayashi.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CHeli.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CHomingTrail.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CKeikan.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CKeikan2.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CKigurumi.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CKnockableObject.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CMissionObject.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CPatcar.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CPeople.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CPeopleBird.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CPlacedEnemy.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CPlacedKigurumi.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CPointWalker.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CProjectile.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CRibbon.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CRouteWalker.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CSearchLight.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CSpreadingFire.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CSquadEnemy.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CStageCarObject.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CSwingDoors.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CSysPortalManager.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CSysTeleporterManager.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CTank.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CTrackCar.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CTrain.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CTrainMachine.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/CZako.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/FireKaijinAnimation.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/FlameJetExec.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/HarrierSlots.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/HayashiAnimations.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/HeliAnimation.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/HeliStates.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/LightBeams.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/Missile.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/PatcarBlend.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/PatcarSlots.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/PlacedEnemyAnimations.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/Shot.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/SpreadingFireExec.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/SquadEnemyMotion.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/TankPose.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Actor/ThrownPickup.cpp:8:17: error: declaration of ‘void PopMatrix() noexcept’ has a different exception specifier"
+      ],
+      "path": "JSRF/Actor/ThrownPickup.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/TrackCarGroup.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_ArmKaijinStates.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_Ball.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_BenzAnimation.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CAkumu.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CArmKaijin.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CArmed.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CCarGroup.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CHeli.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CHomingTrail.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CKeikan.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CMissionObject.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CPeople.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CPeopleList.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CPointWalker.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CRibbon.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CRouteWalker.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CStageCarObject.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CTrackCar.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_CTrain.cpp",
+      "role": "audit-unit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Actor/fold_ChainAttack.cpp",
+      "role": "audit-unit"
+    }
+  ],
+  "baseline": "Host audit 80 nuove TU ruolo audit-unit prefix JSRF/ prima di ripristino bootstrap; 20 fold/filler non ammesse"
+}

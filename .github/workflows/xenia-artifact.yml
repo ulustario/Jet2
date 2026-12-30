@@ -1,0 +1,33 @@
+name: Xbox 360 - pacchetto Xenia Canary
+on:
+  push:
+    branches: [xbox360-port]
+    paths: ['.github/workflows/xenia-artifact.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Scarica archivio ufficiale e verifica SHA256
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = 'xenia_canary_windows.7z'
+          Invoke-WebRequest 'https://github.com/xenia-canary/xenia-canary/releases/download/1abdb0b/xenia_canary_windows.7z' -OutFile $archive
+          $expected = '43204eb2fcf12c8e0ffaca3c2fa9f399f4f00bc8ef689b8c30f1d4d5ab18c3b3'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expected) { throw 'SHA256 non corrispondente' }
+          "$expected  $archive" | Set-Content SHA256.txt
+          & 'C:\Program Files\7-Zip\7z.exe' t $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Archivio non valido' }
+      - name: Pubblica pacchetto Xenia ufficiale
+        uses: actions/upload-artifact@v4
+        with:
+          name: Xenia-Canary-Windows-1abdb0b
+          path: |
+            xenia_canary_windows.7z
+            SHA256.txt
+          retention-days: 7
+          if-no-files-found: error

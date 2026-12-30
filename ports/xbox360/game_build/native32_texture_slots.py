@@ -141,3 +141,32 @@ static UINT NativeCreateDynamicTexture(CTextureSlots* slots,UINT size,DWORD flag
         return false;
     }""")
     return text
+
+def apply_texture_consumer_fixups(rel,text):
+    """I consumer legacy void non hanno un risultato da propagare.
+    Arrestare con diagnostica reale invece di dereferenziare una risorsa nulla.
+    CActMan è separato: il bootstrap gestisce il fallimento e cleanup.
+    """
+    import re
+    counts={
+        "JSRF/Stage/CWaterStageObject.cpp":(1,0),
+        "JSRF/Graffiti/GraffitiMenuEditor.cpp":(3,3),
+        "JSRF/Graffiti/GraffitiMenuPictures.cpp":(2,2),
+        "JSRF/Graffiti/ColourPicker.cpp":(1,1),
+        "JSRF/Menu/VersusTagDraw.cpp":(1,1),
+    }
+    if rel not in counts:return text
+    text=text.replace("\r\n","\n")
+    key_pattern=r"(?m)^(?P<i>[ \t]*)(?P<key>this->\w+|g_tagTextureKeys\[player \* 5 \+ size\]) = g_textureSlots\.Create(?:RenderTarget|BlankTexture)Key\([^\n]*\);$"
+    def key_guard(m):
+        key=m.group("key");i=m.group("i")
+        return m.group(0)+"\n"+i+f'if({key}==0xffffffffu)HostFatal("Xenos texture slot allocation failed: {rel}");'
+    text,n=re.subn(key_pattern,key_guard,text)
+    surface_pattern=r"(?m)^(?P<i>[ \t]*)(?P<call>g_pMGameGLInterface->CreateSurface\(0, 0, g_textureSlots\.getTexIndex\((?P<key>[^\n]+?)\), 2, \(CSurface \*\*\)&(?P<surface>[^\n]+?)\));$"
+    def surface_guard(m):
+        i=m.group("i");key=m.group("key");surface=m.group("surface")
+        return i+f'if({m.group("call")}<0||!({surface})){{\n'+i+f'    g_textureSlots.ReleaseTexture({key});{key}=0xffffffffu;\n'+i+f'    HostFatal("Xenos texture surface creation failed: {rel}");\n'+i+"}"
+    text,m=re.subn(surface_pattern,surface_guard,text)
+    if (n,m)!=counts[rel]:
+        raise RuntimeError(f"Texture consumer {rel}: expected {counts[rel]}, got {(n,m)}")
+    return "extern void HostFatal(const char*,...);\n"+text

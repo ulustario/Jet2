@@ -9,6 +9,7 @@ int run_page_probe();
 int run_virtual_memory_probe();
 int run_curve_regression();
 int run_section_motion_test();
+int run_camera_endian_test();
 int run_dsp_endian_test();
 static int platform_probe();
 static_assert(sizeof(void*) == 4, "Il target deve usare puntatori a 32 bit");
@@ -89,6 +90,7 @@ static int platform_probe() {
     if (run_virtual_memory_probe()!=0) return 1;
     if (run_curve_regression()!=0) return 1;
     if (run_section_motion_test()!=0) return 1;
+    if (run_camera_endian_test()!=0) return 1;
     if (run_dsp_endian_test()!=0) return 1;
     xsdk_log_write("JET2_EXTENDED_PROBE PASS: virtual memory ABI, curve, motion, DSP endian");
     using namespace jet2::xbox360::io;

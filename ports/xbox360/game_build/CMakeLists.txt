@@ -11,14 +11,18 @@ endif()
 set(SOURCE "${JET2_PREPARED}/src")
 add_library(jet2_game_core STATIC
   "${SOURCE}/JSRF/Core/FRNG.cpp"
-  "${SOURCE}/JSRF/Mission/KeyNames.cpp")
+  "${SOURCE}/JSRF/Mission/KeyNames.cpp"
+  "${SOURCE}/JSRF/Hud/HudLayout.cpp"
+  "${SOURCE}/JSRF/Sound/CharacterSoundTables.cpp"
+  "${SOURCE}/JSRF/Stage/GraphSearch.cpp")
 target_include_directories(jet2_game_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/include"
-  "${SOURCE}/JSRF/Core" "${SOURCE}/JSRF/Mission")
+  "${SOURCE}/JSRF/Core" "${SOURCE}/JSRF/Mission"
+  "${SOURCE}/JSRF/Hud" "${SOURCE}/JSRF/Sound" "${SOURCE}/JSRF/Stage")
 set_target_properties(jet2_game_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
 # Il costruttore inline originale viene chiamato da altre unità: deve essere emesso.
-target_compile_options(jet2_game_core PRIVATE -fkeep-inline-functions -Wno-write-strings)
-add_executable(jet2_360_game_core_test test_game_core.cpp)
+target_compile_options(jet2_game_core PRIVATE -fkeep-inline-functions -Wno-write-strings -ffp-contract=off -fno-strict-aliasing)
+add_executable(jet2_360_game_core_test test_game_core.cpp test_graph.cpp)
 target_link_libraries(jet2_360_game_core_test PRIVATE jet2_game_core)
 set_target_properties(jet2_360_game_core_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
 if(JET2_CORE_HOST)

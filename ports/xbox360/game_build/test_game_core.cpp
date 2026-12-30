@@ -1,5 +1,8 @@
 #include "FRNG.hpp"
 #include "KeyNames.hpp"
+#include "HudLayout.hpp"
+#include "CharacterSoundTables.hpp"
+int test_graph();
 #include <cstdio>
 #include <cstring>
 #ifndef JET2_CORE_HOST
@@ -22,6 +25,17 @@ int main() {
     rng.seed(0xffffffff);
     if (rng.state != 32767 || StepRng(&rng) != 830) return 4;
     if (std::strcmp(keyStrings[0], "Non") || std::strcmp(keyStrings[25], "Garage")) return 5;
+    if (g_hudDigitGlyphs[9].u1 != 0.625f || g_hudGlyphPositions[eHUDGLYPH_SCORE][0] != 163.0f ||
+        g_spriteOrigins[4][3].z != 1300.0f) return 6;
+    if (CharacterSoundFile(16) != 0x1c || CharacterSoundFile(24) != 0xb ||
+        CharacterNameSoundIndex(23) != 0x18 || CharacterEndNameSoundIndex(24) != 0x19 ||
+        FlagsLeftLine(7) != 5 || FlagsLeftLine(8) != 0xb) return 7;
+    if (int status = test_graph()) return 20 + status;
+#ifdef JET2_CORE_HOST
+    std::puts("JET2_GAME_LOGIC PASS: HUD, sound indices, GraphSearch");
+#else
+    xsdk_log_write("JET2_GAME_LOGIC PASS: HUD, sound indices, GraphSearch");
+#endif
 #ifdef JET2_CORE_HOST
     std::puts("JET2_GAME_CORE PASS: FRNG, KeyNames");
 #else

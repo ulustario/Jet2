@@ -27,4 +27,8 @@ for rel,origin,expected,rejected in (
     assert expected in result and rejected not in result,rel
     if rel.endswith("CTrtADXStreamManagerXbox.cpp"):
         assert "#include <intrin.h>" not in result
+# prepare_game visita prima anche la TU originale che non ha lo shuffle.
+rel="JSRF/Sound/CTrtADXStreamManagerXbox.cpp"
+raw=(repo/"Jet2Decomp/src"/rel).read_bytes()
+assert b"ShuffleRandom(" not in raw and apply_audio_fixups(rel,raw)==raw
 print("JET2_NATIVE32_AUDIO_STAGING_PASS")

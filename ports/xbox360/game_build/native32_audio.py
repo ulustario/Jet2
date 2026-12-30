@@ -30,6 +30,12 @@ def apply_audio_fixups(rel,data):
         # Non importare intrin.h XSDK (macro Interlocked incompatibili con
         # XTL del gioco). Il solo uso era il seed dello shuffle. Il clock
         # nativo e' fornito dal servizio QueryPerformanceCounter reale.
+        # prepare_game visita anche l'originale prima di applicare overlay.
+        # L'originale non possiede affatto il generatore shuffle del port;
+        # nessuna correzione in quel caso, ma rifiuta una variante parziale.
+        if ("#include <intrin.h>" not in text and "__rdtsc()" not in text
+                and "ShuffleRandom(" not in text):
+            return data
         text=one(text,"#include <intrin.h>\n","")
         text=one(text,"if (!state) state = __rdtsc() | 1;",
                  """if (!state) {

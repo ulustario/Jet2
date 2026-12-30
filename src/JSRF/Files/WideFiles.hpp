@@ -90,6 +90,9 @@ CameraAnim * WideLoadCamera(const CameraDisc * disc);
 // Records that `built` (from operator new) is deleted when the file block containing inFile is freed. Call it for
 // each allocation.
 void WideOwn(const void * inFile, void * built);
+// Come WideOwn, con size esatta del derivato se esso contiene sorgenti di altri WideOwn.
+// Sul target, non dipende dal wrapper CRT per liberare i figli del derivato.
+void WideOwnSized(const void * inFile, void * built, size_t builtBytes);
 // Deletes what was recorded for addresses in [block, block + size). The host calls this on every free. Most calls
 // return without a lock or a search.
 void WideBlockFreed(void * block, size_t size);

@@ -17,19 +17,31 @@ unsigned __stdcall HostInputGetCapabilities(void *, void *);
 unsigned __stdcall HostInputSetState(void *, void *);
 void * __stdcall HostVirtualAlloc(void *, size_t, unsigned, unsigned);
 int __stdcall HostVirtualFree(void *, size_t, unsigned);
+#ifdef JET2_XBOX360_TARGET
+void * __stdcall HostHeapAlloc(void *, unsigned, size_t);
+#else
 void * __stdcall HostHeapAlloc(void *, unsigned, unsigned);
+#endif
 int __stdcall HostHeapFree(void *, unsigned, void *);
 
 void * __stdcall VirtualAlloc(void * address, size_t bytes, unsigned type, unsigned protect) {
 	return HostVirtualAlloc(address, bytes, type, protect);
 }
 int __stdcall VirtualFree(void * address, size_t bytes, unsigned type) { return HostVirtualFree(address, bytes, type); }
+#ifdef JET2_XBOX360_TARGET
+// SIZE_T nativo PPC32: unsigned long long spostava gli argomenti negli slot ABI sbagliati.
+void * __stdcall HeapAlloc(void * heap, unsigned flags, size_t bytes) { return HostHeapAlloc(heap, flags, bytes); }
+void * __stdcall GlobalAlloc(unsigned flags, size_t bytes) { return HostHeapAlloc(nullptr, flags, bytes); }
+void * __stdcall LocalFree(void * p) { return HostHeapFree(nullptr, 0, p) ? nullptr : p; }
+void * __stdcall RtlAllocateHeap(void * heap, unsigned flags, size_t bytes) { return HostHeapAlloc(heap, flags, bytes); }
+#else
 void * __stdcall HeapAlloc(void * heap, unsigned flags, unsigned bytes) { return HostHeapAlloc(heap, flags, bytes); }
-int __stdcall HeapFree(void * heap, unsigned flags, void * p) { return HostHeapFree(heap, flags, p); }
 // The game's other heap calls
 void * __stdcall GlobalAlloc(unsigned flags, unsigned long long bytes) { return HostHeapAlloc(nullptr, 0, (unsigned)bytes); }
 void * __stdcall LocalFree(void * p) { HostHeapFree(nullptr, 0, p); return nullptr; }
 void * __stdcall RtlAllocateHeap(void * heap, unsigned flags, unsigned long long bytes) { return HostHeapAlloc(heap, flags, (unsigned)bytes); }
+#endif
+int __stdcall HeapFree(void * heap, unsigned flags, void * p) { return HostHeapFree(heap, flags, p); }
 unsigned char __stdcall RtlFreeHeap(void * heap, unsigned flags, void * p) { return (unsigned char)HostHeapFree(heap, flags, p); }
 
 void * __stdcall CreateThread(void * security, unsigned stack, void * routine, void * parameter, unsigned flags,

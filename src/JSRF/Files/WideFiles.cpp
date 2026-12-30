@@ -5,6 +5,7 @@
 #include "WideFiles.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
+#ifndef JET2_XBOX360_TARGET
 // Structures built from a file's bytes. WideOwn records them, and WideBlockFreed, called on every free by the host,
 // deletes them with the file's block. The list is sorted by address in the file, so a block's entries are one run.
 // s_low and s_high let most frees return without taking the lock.
@@ -106,6 +107,12 @@ void WideBlockFreed(void * block, size_t size) {
 	}
 }
 
+
+// Sul desktop il wrapper CRT chiama WideBlockFreed anche per operator delete.
+void WideOwnSized(const void * inFile, void * built, size_t) {
+	WideOwn(inFile, built);
+}
+#endif // JET2_XBOX360_TARGET: host/xbox360/wide_ownership.cpp
 
 // A model can have more meshes than its motion has bones (the people in 31,20 that scatter: 11 meshes, 3 bones).
 // DrawMeshTreeAtKeys reads a record per mesh, so add empty ones that leave the extra meshes in place. Without them it

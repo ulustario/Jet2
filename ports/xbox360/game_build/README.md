@@ -424,3 +424,7 @@ da verificare sul runner, nessun asset/ISO richiesto.
 ### Lotto attori originali
 
 58/60 TU originali di Actor compilate in audit host; 56 promosse (due già selezionate), core 145 + 5 math = 150 oggetti. La baseline riprende la logica Xbox a 60 Hz anziché le varianti desktop TickRate. Ball.cpp resta fuori per cast ptr→UINT LP64; ThrownPickup.cpp resta fuori per firma PopMatrix. Inventario, compilazione, archivio, linker e cinque marker host verificati. Non equivale a completare il link del gioco. Il gate PPC `JET2_BUILD_GAME_AUDIO=ON` seleziona il middleware CRI e le unità audio/input originali senza duplicati; richiede il modulo audio della stessa revisione integrata.
+
+### Gameplay, HUD e stage
+
+85/102 TU originali compilano su LP64 host; 84 promosse al core (229 + 5 math), 12 HUD e Ball rimangono nel gruppo PPC32 esplicito perché il cast puntatore→UINT è intenzionalmente a 32 bit. StageObjectHelpers e loader modernizzati endian restano nel gruppo dati nativo, non nella baseline raw del core. Archivio aggregato senza duplicati (`ld -r`), staging verificato byte per byte. Cinque TU bootstrap reali ricompilate con i flag del gate. Restano 41 riferimenti diretti esterni al core (inclusi runtime, backend audio/render/system e loader); non sono 41 errori del link finale. Il link completo richiede i provider reali, il display Xenos e la disponibilità locale dei file del disco originale.

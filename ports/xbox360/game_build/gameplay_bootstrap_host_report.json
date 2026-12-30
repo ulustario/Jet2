@@ -1,0 +1,70 @@
+{
+  "bootstrap_direct_remaining": 41,
+  "symbols": [
+    "CloseHandle",
+    "CreateFileA",
+    "QueryPerformanceCounter",
+    "Sleep",
+    "XDEVICE_TYPE_GAMEPAD_TABLE",
+    "XGetDevices",
+    "_Unwind_Resume",
+    "ShutdownAdx()",
+    "FadeOutMusic(unsigned int)",
+    "MGameGLCreate(CMGameGL**)",
+    "StopAllSounds()",
+    "getVblankCount()",
+    "DrawDebugExtras()",
+    "initFileManager(CActRoot*)",
+    "CreateDrawFactory(CMGameGL*, CDrawFactory**)",
+    "CreateSoundSystem(unsigned int, IUnknown**, IUnknown*)",
+    "setVBlankCallback(void (*)(_D3DVBLANKDATA*))",
+    "CreateInputManager(unsigned int, unsigned int, unsigned int, IInputManager**, IUnknown*)",
+    "rdtsc()",
+    "FileGet(eFILETYPE, unsigned int, unsigned int, unsigned int)",
+    "StartADX()",
+    "setMusic(int, unsigned int)",
+    "playSound(unsigned int, unsigned int, _D3DVECTOR*)",
+    "CTextureSlots::ReleaseTexture(unsigned int)",
+    "CTextureSlots::CreateRenderTargetKey(unsigned int)",
+    "CTrtSoundXbox::CTrtSoundXbox(CActBase*, eACTID, eACTFLAG)",
+    "CSysTagManager::RunQueries()",
+    "CSysTagManager::ClearQueries()",
+    "CXboxSaveManager::SaveDataExists(SXboxSaveInfoHeader*)",
+    "CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase*, eACTID, eACTFLAG)",
+    "CModel::SetPartColour(unsigned int)",
+    "vtable for __cxxabiv1::__class_type_info",
+    "vtable for __cxxabiv1::__si_class_type_info",
+    "operator delete(void*, unsigned long)",
+    "operator new(unsigned long)",
+    "__gxx_personality_v0",
+    "g_lpTagManager",
+    "g_soundSystem",
+    "g_textureSlots",
+    "jet2_core_log",
+    "memset"
+  ],
+  "provided_by_core": 83,
+  "whole_archive": {
+    "archives": [
+      {
+        "archive": "boot.a",
+        "defined": 170,
+        "undefined": 184
+      },
+      {
+        "archive": "core.a",
+        "defined": 6418,
+        "undefined": 1718
+      }
+    ],
+    "defined": 6578,
+    "external_upper_bound": 717,
+    "groups": {
+      "system": 10,
+      "graphics": 8,
+      "audio": 34,
+      "game-or-other": 640,
+      "runtime-cxx": 25
+    }
+  }
+}

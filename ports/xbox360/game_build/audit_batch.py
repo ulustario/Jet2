@@ -22,6 +22,7 @@ def main():
     selection.add_argument("--closure", action="store_true", help="Unità da collegare al bootstrap")
     selection.add_argument("--native-data", action="store_true", help="Audit loader del profilo BE nativo")
     selection.add_argument("--menu-batch", action="store_true", help="Audit gruppo menu/missione originale")
+    selection.add_argument("--play-batch", action="store_true", help="Audit gioco HUD/Player/Stage/Graffiti")
     selection.add_argument("--actor-batch", action="store_true", help="Audit gruppo attori originali")
     selection.add_argument("--unreviewed-prefix", action="append", default=[], help="Solo TU ancora fuori dal batch; ripetibile")
     parser.add_argument("--exclude-fold", action="store_true", help="Esclude filler fold_/unwind_ x86")
@@ -52,6 +53,8 @@ def main():
         if not units: parser.error("Preparare prima --native-endian")
     elif args.menu_batch:
         units=manifest["menu_batch"]
+    elif args.play_batch:
+        units=manifest["play_batch"]
     elif args.actor_batch:
         units=manifest["actor_batch"]
     elif args.unreviewed_prefix:

@@ -94,6 +94,8 @@ struct MaterialBindings {
     VkDescriptorBufferInfo uniform[2]{};
     VkImageView views[4]{};
     VkSampler samplers[4]{};
+    VkImageLayout layouts[4]{VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
 };
 inline bool update_material(VkDevice d,VkDescriptorSet set,const MaterialPlan& plan,const MaterialBindings& input) {
     if(!set)return false;
@@ -110,7 +112,7 @@ inline bool update_material(VkDevice d,VkDescriptorSet set,const MaterialPlan& p
         } else {
             const unsigned sampler=plan.sampler_for_texture[i-2];
             if(sampler>=4||!input.samplers[sampler]||!input.views[i-2])return false;
-            images[i-2]={input.samplers[sampler],input.views[i-2],VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            images[i-2]={input.samplers[sampler],input.views[i-2],input.layouts[i-2]};
             w.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;w.pImageInfo=&images[i-2];
         }
     }

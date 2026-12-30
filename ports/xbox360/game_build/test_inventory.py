@@ -6,8 +6,9 @@ import sys
 from prepare_game import CORE, inventory, serialize
 
 repo = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[3]
-manifest, sources = inventory(repo)
-second, _ = inventory(repo)
+native_endian = "--native-endian" in sys.argv[2:]
+manifest, sources = inventory(repo, native_endian)
+second, _ = inventory(repo, native_endian)
 assert serialize(manifest) == serialize(second)
 assert manifest["counts"]["core"] == len(CORE)
 assert len(manifest["files"]) == len(sources)

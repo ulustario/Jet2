@@ -15,6 +15,10 @@
 #include "net.h"
 #ifdef JET2_XBOX360_TARGET
 #include "xbox360/whole_file.hpp"
+#include "xbox360/storage_route.hpp"
+#include <sys/statvfs.h>
+#include <cerrno>
+#include <limits>
 #endif
 extern "C" void HostNetCancel(void);   // host/online.cpp
 void HostFinishDrawing();               // host/device.cpp
@@ -36,7 +40,12 @@ static std::wstring ExecutableFolder() {
 static const std::wstring & DataFolder() {
 	static std::wstring folder = [] {
 		wchar_t value[MAX_PATH];
+#ifdef JET2_XBOX360_TARGET
+		const DWORD length = GetEnvironmentVariableW(L"JSRF_DATA", value, MAX_PATH);
+		if (length && length < MAX_PATH) return std::wstring(value) + L"\\";
+#else
 		if (GetEnvironmentVariableW(L"JSRF_DATA", value, MAX_PATH)) return std::wstring(value) + L"\\";
+#endif
 		std::wstring game = ExecutableFolder() + L"game\\";
 		if (GetFileAttributesW((game + L"Media").c_str()) != INVALID_FILE_ATTRIBUTES) return game;
 		return ExecutableFolder();
@@ -124,6 +133,24 @@ std::wstring HostGraffitiFolder() { return GraffitiFolder(); }
 
 static const std::map<std::wstring, std::wstring> & ModFiles();
 static std::wstring Translate(const char * name) {
+#ifdef JET2_XBOX360_TARGET
+	using jet2::xbox360::StorageRoot;
+	const auto route=jet2::xbox360::storage_route(name);
+	const auto rest=Widen(route.relative.c_str());
+	switch(route.root) {
+	case StorageRoot::Data: return DataFolder()+rest;
+	case StorageRoot::Save: return SaveFolder()+rest;
+	case StorageRoot::Cache: return CacheFolder()+rest;
+	case StorageRoot::Graffiti: return GraffitiFolder()+rest;
+	case StorageRoot::Native: return rest;
+	case StorageRoot::OriginalDisc: {
+		const auto file=DataFolder()+rest, cached=CacheFolder()+rest;
+		auto there=[](const std::wstring& path){return GetFileAttributesW(path.c_str())!=INVALID_FILE_ATTRIBUTES;};
+		return !there(file)&&there(cached)&&!there(cached+L"~")?cached:file;
+	}
+	default: return {};
+	}
+#else
 	static bool ready = (ModFiles(), true);   // clear modded files from the cache before anything is read
 	(void)ready;
 	if (!_strnicmp(name, "U:\\$graffiti\\", 13)) return GraffitiFolder() + Widen(name + 13);
@@ -164,6 +191,7 @@ static std::wstring Translate(const char * name) {
 		return base + Widen(ItalianFile(rest).c_str());
 	}
 	return Widen(name);
+#endif
 }
 
 // Mods. Any file under mods (except music, graffiti, skins, textures) replaces the disc file with the same name, e.g.
@@ -291,13 +319,21 @@ static const std::wstring * ModFile(const char * name) {
 }
 
 static std::wstring TranslateRead(const char * name) {
+#ifndef JET2_XBOX360_TARGET
 	if (_strnicmp(name, "D:\\$net\\", 8))
 		if (const std::wstring * mod = ModFile(name)) return *mod;
+#endif
 	return Translate(name);
 }
 
 // Whether a mod replaces this disc file (host/skins.cpp)
-extern "C" int HostDiscFileModded(const char * name) { return ModFile(name) != nullptr; }
+extern "C" int HostDiscFileModded(const char * name) {
+#ifdef JET2_XBOX360_TARGET
+	(void)name; return 0; // bootstrap offline: le mod non sono ancora supportate.
+#else
+	return ModFile(name) != nullptr;
+#endif
+}
 
 // Lets tests skip missions this disc does not have (host/start.cpp, JSRF_BLOCKING)
 extern "C" int HostDiscFileExists(const char * name) {
@@ -308,7 +344,12 @@ static void * ReadWhole(const std::wstring & path, unsigned * size) {
 	HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
 	if (file == INVALID_HANDLE_VALUE) return nullptr;
 #ifdef JET2_XBOX360_TARGET
-	DWORD bytes = GetFileSize(file, nullptr);
+	LARGE_INTEGER length{};
+	if(!GetFileSizeEx(file,&length)||length.QuadPart<=0||uint64_t(length.QuadPart)>=INVALID_FILE_SIZE) {
+		CloseHandle(file);
+		return nullptr;
+	}
+	DWORD bytes = static_cast<DWORD>(length.QuadPart);
 	void * block = jet2::xbox360::ReadWholeOwned(file, bytes);
 #else
 	DWORD bytes = GetFileSize(file, nullptr), done = 0;
@@ -352,6 +393,11 @@ HANDLE __stdcall HostCreateFile(const char * name, DWORD access, DWORD share, SE
 	// unbuffered reads assume the sector sizes of the Xbox's drives
 	flags &= ~FILE_FLAG_NO_BUFFERING;
 	bool reading = !(access & GENERIC_WRITE) && disposition == OPEN_EXISTING;
+#ifdef JET2_XBOX360_TARGET
+	const auto path=reading?TranslateRead(name):Translate(name);
+	if(path.empty()){SetLastError(ERROR_PATH_NOT_FOUND);return INVALID_HANDLE_VALUE;}
+	return CreateFileW(path.c_str(),access,share|FILE_SHARE_READ,security,disposition,flags,model);
+#else
 	HANDLE file = CreateFileW((reading ? TranslateRead(name) : Translate(name)).c_str(), access, share | FILE_SHARE_READ, security, disposition, flags, model);
 	if (getenv("JSRF_FILES")) HostLog("open %s%s", name, file == INVALID_HANDLE_VALUE ? " (missing)" : "");
 	HostEvent("open %s%s", name, file == INVALID_HANDLE_VALUE ? " (missing)" : "");
@@ -362,6 +408,7 @@ HANDLE __stdcall HostCreateFile(const char * name, DWORD access, DWORD share, SE
 		if (misses++ < 40) HostLog("missing file: %s (%lu)", name, GetLastError());
 	}
 	return file;
+#endif
 }
 
 HANDLE __stdcall HostFindFirstFile(const char * name, WIN32_FIND_DATAA * out) {
@@ -384,21 +431,25 @@ HANDLE __stdcall HostFindFirstFile(const char * name, WIN32_FIND_DATAA * out) {
 // on every machine. Sound streams stay async.
 BOOL __stdcall HostReadFile(HANDLE file, void * buffer, DWORD bytes, DWORD * done, OVERLAPPED * overlapped) {
 	BOOL ok = ReadFile(file, buffer, bytes, done, overlapped);
+#ifndef JET2_XBOX360_TARGET
 	if (!ok && overlapped && GetLastError() == ERROR_IO_PENDING && net::Session() && net::MainThread()) {
 		DWORD count;
 		GetOverlappedResult(file, overlapped, &count, TRUE);
 		SetLastError(ERROR_IO_PENDING);
 	}
+#endif
 	return ok;
 }
 
 BOOL __stdcall HostWriteFile(HANDLE file, const void * buffer, DWORD bytes, DWORD * done, OVERLAPPED * overlapped) {
 	BOOL ok = WriteFile(file, buffer, bytes, done, overlapped);
+#ifndef JET2_XBOX360_TARGET
 	if (!ok && overlapped && GetLastError() == ERROR_IO_PENDING && net::Session() && net::MainThread()) {
 		DWORD count;
 		GetOverlappedResult(file, overlapped, &count, TRUE);
 		SetLastError(ERROR_IO_PENDING);
 	}
+#endif
 	return ok;
 }
 
@@ -416,13 +467,33 @@ BOOL __stdcall HostSetFileAttributes(const char * name, DWORD attributes) {
 	return SetFileAttributesW(Translate(name).c_str(), attributes);
 }
 
-BOOL __stdcall HostGetDiskFreeSpaceEx(const char *, ULARGE_INTEGER * available, ULARGE_INTEGER * total, ULARGE_INTEGER * free) {
+BOOL __stdcall HostGetDiskFreeSpaceEx(const char * name, ULARGE_INTEGER * available, ULARGE_INTEGER * total, ULARGE_INTEGER * free) {
+#ifdef JET2_XBOX360_TARGET
+	const auto path=Translate(name);
+	if(path.empty()){SetLastError(ERROR_PATH_NOT_FOUND);return FALSE;}
+	struct statvfs volume{};
+	if(statvfs(HostNativePath(path.c_str()).c_str(),&volume)!=0){
+		SetLastError(errno==ENOENT?ERROR_PATH_NOT_FOUND:errno==EACCES?ERROR_ACCESS_DENIED:ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	const uint64_t unit=volume.f_frsize?volume.f_frsize:volume.f_bsize;
+	const auto fits=[&](uint64_t blocks){return unit&&blocks<=UINT64_MAX/unit;};
+	if(!fits(volume.f_bavail)||!fits(volume.f_blocks)||!fits(volume.f_bfree)){
+		SetLastError(ERROR_INVALID_PARAMETER);return FALSE;
+	}
+	if(available)available->QuadPart=unit*volume.f_bavail;
+	if(total)total->QuadPart=unit*volume.f_blocks;
+	if(free)free->QuadPart=unit*volume.f_bfree;
+	return TRUE;
+#else
+	(void)name;
 	ULARGE_INTEGER value;
 	value.QuadPart = 1ull << 31;
 	if (available) *available = value;
 	if (total) *total = value;
 	if (free) *free = value;
 	return TRUE;
+#endif
 }
 
 DWORD __stdcall XGetDiskSectorSizeA(const char *) { return 2048; }
@@ -682,11 +753,18 @@ DWORD __stdcall XGetAVPack() { return 0; }
 DWORD __stdcall XGetAudioFlags() { return 0; }
 
 DWORD __stdcall XLaunchNewImageA(const char * image, void *) {
+#ifdef JET2_XBOX360_TARGET
+	// Il bootstrap non offre il lancio di un altro titolo. NULL = uscita.
+	if (image && *image) return 50; // ERROR_NOT_SUPPORTED
+	ExitProcess(0);
+	return ERROR_SUCCESS; // ExitProcess non ritorna
+#else
 	HostLog("XLaunchNewImage(%s): leaving", image ? image : "dashboard");
 	HostNetCancel();
 	HostFinishDrawing();
 	HostLogEnded("the game left (XLaunchNewImage)");
 	ExitProcess(0);
+#endif
 }
 
 DWORD __stdcall XMountMUA(DWORD, DWORD, char *) { return ERROR_DEVICE_NOT_CONNECTED; }

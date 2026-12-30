@@ -1168,6 +1168,9 @@ BOOL GetFileAttributesExW(const wchar_t * name, GET_FILEEX_INFO_LEVELS, void * o
 	}
 	WIN32_FILE_ATTRIBUTE_DATA * data = (WIN32_FILE_ATTRIBUTE_DATA *)out;
 	data->dwFileAttributes = S_ISDIR(status.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_ARCHIVE;
+#ifdef JET2_XBOX360_TARGET
+	if (!(status.st_mode & S_IWUSR)) data->dwFileAttributes |= FILE_ATTRIBUTE_READONLY;
+#endif
 	data->ftCreationTime = data->ftLastAccessTime = data->ftLastWriteTime = FileTime(status.st_mtime, 0);
 	data->nFileSizeHigh = (DWORD)((uint64_t)status.st_size >> 32);
 	data->nFileSizeLow = (DWORD)status.st_size;
@@ -1179,7 +1182,22 @@ DWORD GetFileAttributesW(const wchar_t * name) {
 	return GetFileAttributesExW(name, GetFileExInfoStandard, &data) ? data.dwFileAttributes : INVALID_FILE_ATTRIBUTES;
 }
 
-BOOL SetFileAttributesW(const wchar_t *, DWORD) { return TRUE; }
+BOOL SetFileAttributesW(const wchar_t * name, DWORD attributes) {
+#ifdef JET2_XBOX360_TARGET
+	// xsdk chmod modifica solo il bit read-only FATX e ne verifica la lettura.
+	if (!name || !*name || attributes & ~(FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_NORMAL|FILE_ATTRIBUTE_ARCHIVE)) {
+		SetLastError(ERROR_INVALID_PARAMETER); return FALSE;
+	}
+	const auto path=Native(name);
+	struct stat status{};
+	if (stat(path.c_str(),&status)) { SetLastError(ErrorOf(errno)); return FALSE; }
+	const mode_t mode=attributes&FILE_ATTRIBUTE_READONLY ? status.st_mode & ~S_IWUSR : status.st_mode | S_IWUSR;
+	if (chmod(path.c_str(),mode)) { SetLastError(ErrorOf(errno)); return FALSE; }
+	return TRUE;
+#else
+	(void)name; (void)attributes; return TRUE;
+#endif
+}
 
 BOOL CreateDirectoryW(const wchar_t * name, SECURITY_ATTRIBUTES *) {
 	std::string path = Native(name);

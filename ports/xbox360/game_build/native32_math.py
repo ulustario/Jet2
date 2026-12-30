@@ -5,7 +5,10 @@ from native32_mesh import apply_mesh_fixups
 MATH_UNITS = frozenset(
     "MUSASHI/" + name + ".cpp"
     for name in ("MMath", "MMatrix", "CollisionPlane", "SseHelpers",
-                 "MeshLists", "Tangents", "LinearCurve")
+                 "MeshLists", "Tangents", "LinearCurve",
+                 "DrawObjects", "QuadDrawing", "ShadowVolumes",
+                 "GraphicsInitialize", "DeviceSetup", "MGameGL",
+                 "DeviceCaps", "DeviceLights", "CurveFactory", "Curves", "MatrixAngles")
 )
 
 def one(text, old, new):
@@ -51,6 +54,22 @@ def apply_unit_fixups(rel, data, replace_asm_functions, functions):
         # CopyRows pubblico distinto che altrimenti produce doppio simbolo.
         src = one(src, "void __cdecl CopyRows(", "static void __cdecl CopyRows(")
         src = apply_mesh_fixups(src, functions)
+    if rel == "MUSASHI/MGameGL.cpp":
+        # Il guest x86 costruiva va_list dall\'indirizzo sullo stack;
+        # su PPC gli argomenti variadici possono essere nei registri.
+        src = "#include <stdarg.h>\n" + one(src,
+            "wvsprintfA(g_buf, fmt, (char *)((&fmt) + 1));",
+            "va_list args; va_start(args, fmt);\n    wvsprintfA(g_buf, fmt, args);\n    va_end(args);")
+    if rel == "MUSASHI/DeviceSetup.cpp":
+        # Conteggio set texture di GetVertexSize usa cascata intenzionale.
+        for name,a,b in functions(src):
+            if name != "VertexFormat::GetVertexSize": continue
+            body=src[a:b]
+            for k in ("0x400", "0x300", "0x200"):
+                body=one(body, "case "+k+": sets++;", "case "+k+": sets++; [[fallthrough]];")
+            src=src[:a]+body+src[b:]
+            break
+        else: raise RuntimeError("GetVertexSize non trovato")
     # I fold sono solo filler per layout binario x86.
     src = re.sub(r'^#include "fold_[^"]+"\s*$', '// fold x86 escluso per PPC', src, flags=re.M)
     src = re.sub(r"__declspec\(align\((\d+)\)\)", r"__attribute__((aligned(\1)))", src)

@@ -150,7 +150,7 @@ PATTERNS = {
     "desktop-pointer-shim": r"\b(?:P32P|PPCAST|OUTP|P32_SIZE|INLINE_EMITTED)\b",
 }
 
-def inventory(repo):
+def inventory(repo, native_endian=False):
     original = repo / "Jet2Decomp" / "src"
     overlay = repo / "src"
     if not (original / "JSRF" / "Core" / "FRNG.cpp").is_file() or not overlay.is_dir():
@@ -159,6 +159,14 @@ def inventory(repo):
     spec = importlib.util.spec_from_file_location("jet2_desktop_build", repo / "build.py")
     desktop = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(desktop)
+    endian = None
+    if native_endian:
+        endian_path = repo / "ports/xbox360/native32_endian.py"
+        if not endian_path.is_file():
+            raise ValueError("Integrare prima il modulo native32_endian del port")
+        endian_spec = importlib.util.spec_from_file_location("jet2_native_endian", endian_path)
+        endian = importlib.util.module_from_spec(endian_spec)
+        endian_spec.loader.exec_module(endian)
     records, sources = {}, {}
     for origin, base in (("submodule", original), ("overlay", overlay)):
         for path in sorted(base.rglob("*")):
@@ -168,7 +176,8 @@ def inventory(repo):
             if origin == "overlay" and rel in NATIVE_REVERT:
                 continue
             raw = path.read_bytes()
-            data = apply_header_fixups(rel, raw)
+            data = endian.apply_native32_endian(rel, raw, repo) if endian else raw
+            data = apply_header_fixups(rel, data)
             data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
             data = apply_core_fixups(rel, data)
             # L'overlay moderno ha precedenza come nel build desktop; nessun widening x64.
@@ -186,7 +195,7 @@ def inventory(repo):
     for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 5, "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 6, "native_endian": native_endian, "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources
@@ -197,12 +206,13 @@ def serialize(manifest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[3])
+    parser.add_argument("--native-endian", action="store_true", help="Applica il modulo BE nativo verificato")
     output = parser.add_mutually_exclusive_group(required=True)
     output.add_argument("--output", type=Path, help="Nuova cartella, esterna ai sorgenti")
     output.add_argument("--manifest-only", action="store_true")
     args = parser.parse_args()
     repo = args.repo.resolve()
-    manifest, sources = inventory(repo)
+    manifest, sources = inventory(repo, args.native_endian)
     if args.manifest_only:
         print(serialize(manifest), end="")
         return

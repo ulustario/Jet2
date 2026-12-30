@@ -1475,12 +1475,12 @@ unsigned __stdcall DeviceThread(void *) {
 }
 
 spatial::Output WantedOutput() {
-    const auto wanted=g_options.speakers==SETTING_AUTO ? (spatial::Output)s_deviceOutput : SETTINGS[g_options.speakers].output;
 #ifdef JET2_XBOX360_TARGET
-    // Il dispositivo 360 non offre 7.1; niente canali persi da un mix a otto.
+    const int setting=std::clamp(g_options.speakers,0,3);
+    const auto wanted=setting==SETTING_AUTO ? (spatial::Output)s_deviceOutput : SETTINGS[setting].output;
     return wanted==spatial::SEVEN_ONE ? spatial::FIVE_ONE : wanted;
 #else
-    return wanted;
+    return g_options.speakers==SETTING_AUTO ? (spatial::Output)s_deviceOutput : SETTINGS[g_options.speakers].output;
 #endif
 }
 
@@ -1692,16 +1692,35 @@ extern "C" bool HostAudioSyntheticFrame(bool native,bool surround,float* measure
 #endif
 
 // The Sound Output setting (host/window.cpp)
-int HostSoundOutputs() { return SETTING_COUNT; }
-const char * HostSoundOutputWord(int setting) { return SETTINGS[setting].word; }
+int HostSoundOutputs() {
+#ifdef JET2_XBOX360_TARGET
+    return SETTING_COUNT-1; // niente 7.1 nella UI della 360
+#else
+    return SETTING_COUNT;
+#endif
+}
+const char * HostSoundOutputWord(int setting) {
+#ifdef JET2_XBOX360_TARGET
+    setting=std::clamp(setting,0,HostSoundOutputs()-1);
+#endif
+    return SETTINGS[setting].word;
+}
 int HostSoundOutputOf(const char * word) {
-	for (int i = 0; i < SETTING_COUNT; i++)
+#ifdef JET2_XBOX360_TARGET
+    if(!strcmp(word,"7.1")) return 3;
+#endif
+	for (int i = 0; i < HostSoundOutputs(); i++)
 		if (!strcmp(word, SETTINGS[i].word)) return i;
 	return SETTING_AUTO;
 }
 void HostSoundOutputText(char * text, int size) {
 	int output = s_output, has = s_deviceChannels;
-	if (g_options.speakers != SETTING_AUTO) snprintf(text, size, "%s", spatial::Name(SETTINGS[g_options.speakers].output));
+#ifdef JET2_XBOX360_TARGET
+    const int setting=std::clamp(g_options.speakers,0,HostSoundOutputs()-1);
+#else
+    const int setting=g_options.speakers;
+#endif
+	if (setting != SETTING_AUTO) snprintf(text, size, "%s", spatial::Name(SETTINGS[setting].output));
 	else snprintf(text, size, output >= 0 ? "Auto (%s)" : "Auto", spatial::Name((spatial::Output)output));
 	// SDL folds the channels down for a device with fewer
 	if (output >= 0 && has && has < spatial::Channels((spatial::Output)output)) {

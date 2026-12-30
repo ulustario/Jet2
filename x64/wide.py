@@ -1630,8 +1630,13 @@ WIDE = {
          '\t\t\tthis->mapState = 4;',
          '\tcase 2:\n'
           '\t\tif (FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideParseMapBin(this->mapPending,this->mapFile,this->fileSize)) return FALSE;\n'
+          '\t\t\tthis->mapPending->file = this->mapFile; this->mapFile = NULL; this->mapState = 0xD;\n'
+          '#else\n'
           '\t\t\tthis->mapNextSection = &((FileSection *)this->mapFile)->first;\n'
-          '\t\t\tthis->mapState = 4;'),
+          '\t\t\tthis->mapState = 4;\n'
+          '#endif'),
         ('\tcase 5:\n'
          '\t\tthis->mapSection = (FileSection *)this->mapNextSection->offset;\n'
          '\t\tthis->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;\n'
@@ -1702,8 +1707,13 @@ WIDE = {
          '\t\t\tthis->mapState = 0x10;',
          '\tcase 0xE:\n'
           '\t\tif (FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideParseMapDat(this->mapPending,this->mapFile,this->fileSize)) return FALSE;\n'
+          '\t\t\tthis->mapState = 0x16;\n'
+          '#else\n'
           '\t\t\tthis->mapNextSection = &((FileSection *)this->mapFile)->first;\n'
-          '\t\t\tthis->mapState = 0x10;'),
+          '\t\t\tthis->mapState = 0x10;\n'
+          '#endif'),
         ('\tcase 0x11:\n'
          '\t\tthis->mapSection = (FileSection *)this->mapNextSection->offset;\n'
          '\t\tthis->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;\n'
@@ -1758,7 +1768,13 @@ WIDE = {
          '\t\t\t\tnodes = built.nodes;\n'
          '\t\t\t\tthis->mapPending->models[i] = new CModel;'),
         ('\t\tcase 0: return (void *)p->textures[z];',
-         '\t\tcase 0: return (void *)(size_t)p->textures[z];'),
+         '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tcase 0: return p->textures && z<p->textureCount ? (void *)(size_t)p->textures[z] : NULL;\n#else\n\t\tcase 0: return (void *)(size_t)p->textures[z];\n#endif'),
+        ("\t\tcase 1: return p->models[z];",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tcase 1: return p->models && z<p->modelCount ? p->models[z] : NULL;\n#else\n\t\tcase 1: return p->models[z];\n#endif"),
+        ("\t\tcase 2: return p->motions[z];",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tcase 2: return p->motions && z<p->motionCount ? p->motions[z] : NULL;\n#else\n\t\tcase 2: return p->motions[z];\n#endif"),
+        ("\t\tcase 3: return p->tables[z];",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tcase 3: return p->tables && z<p->tableCount ? p->tables[z] : NULL;\n#else\n\t\tcase 3: return p->tables[z];\n#endif"),
     ],
     'JSRF/Files/TitleFiles.cpp': [
         ('this->title.motions = (Motion **)operator new(this->title.motionCount * 4);',

@@ -25,7 +25,7 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
     wide=_wide(str(Path(repo).resolve()))
     selected=[]
     if rel in ("JSRF/Files/FileManager.cpp","JSRF/Files/PlayerFileLoaders.cpp","JSRF/Files/MapStageLoaders.cpp"):
-        selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b and "Wide" in b]
+        selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b and ("Wide" in b or rel=="JSRF/Files/MapStageLoaders.cpp")]
     elif rel=="JSRF/Core/CTextureSlots.cpp":
         # Il layout TextureRecord raw PPC32 è ancora valido per le vecchie chiamate.
         selected=[(a,b) for a,b in wide[rel] if "bool CTextureSlots::ParseTextureSized" in b]

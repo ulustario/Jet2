@@ -4,7 +4,9 @@
 #include "CSysChallengeRegionManager.hpp"
 #include "ExitNameRegionManager.hpp"
 #include <cstring>
+ #ifndef JET2_REAL_MATH
 BOOL IsInVolume(D3DVECTOR* ref, D3DVECTOR*) { return ref->x == 0.0f; }
+#endif
 
 #ifndef JET2_CORE_HOST
 static_assert(sizeof(AreaVolume)==0x90 && sizeof(BoxArea)==0x18 && sizeof(BoxAreaMember)==0x1c, "ABI Box");
@@ -13,6 +15,13 @@ static_assert(sizeof(ExitNameRegion)==0xa8 && sizeof(ExitNameMember)==0x28, "ABI
 #endif
 int test_regions() {
     AreaVolume volume{};
+    // Sei piani di un cubo: test dei percorsi con l\u0027IsInVolume del gioco.
+    volume.vectors[0]={-0.5f,0,0}; volume.vectors[6]={-1,0,0};
+    volume.vectors[1]={ 0.5f,0,0}; volume.vectors[7]={ 1,0,0};
+    volume.vectors[2]={0,-0.5f,0}; volume.vectors[8]={0,-1,0};
+    volume.vectors[3]={0, 0.5f,0}; volume.vectors[9]={0, 1,0};
+    volume.vectors[4]={0,0,-0.5f}; volume.vectors[10]={0,0,-1};
+    volume.vectors[5]={0,0, 0.5f}; volume.vectors[11]={0,0, 1};
     AreaSource src{&volume,1};
     CSysBoxRegionManager box;
     auto* region=box.AddBoxRegion(&src);
@@ -45,6 +54,7 @@ int test_regions() {
 
     CSysExitNameRegionManager exit;
     ExitNameRegionSource names{};
+    std::memcpy(&names.volume, &volume, sizeof(volume));
     names.name=5;
     float x=17; std::memcpy(&names.nameX,&x,4);
     auto* ex=exit.AddRegion(&names);

@@ -15,6 +15,7 @@ extern "C" bool HostOwns(const void*);
 void WideOwn(const void*,void*);
 void WideOwnSized(const void*,void*,size_t);
 std::size_t WideOwnershipTrackedCount();
+int run_preinit_memory_probe();
 int run_filesystem_probe();
 int run_storage_probe();
 int run_save_codec_probe();
@@ -85,6 +86,7 @@ int ownership_and_memory(){
 }
 }
 int main(){
+    if(const int r=run_preinit_memory_probe()){std::printf("XENON_PREINIT_MEMORY FAIL %d\n",r);return r;}
     const int alias=integer_alias();
     if(alias){std::printf("XENON_INTABI FAIL %d\n",alias);return alias;}
     const int ownership=ownership_and_memory();

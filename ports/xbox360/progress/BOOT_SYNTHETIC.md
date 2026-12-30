@@ -48,6 +48,8 @@ Artefatto da conservare: directory `$GAME_BUILD/synthetic-boot/` intera, con XEX
 
 **Batch 34.** Dopo setup3 il [test del pavimento](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) e il [test del frame](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569) sono riusciti in due XEX distinti con dati sintetici. Il primo verifica due impatti e tre casi negativi. Il secondo controlla la visibilità e le catture 640×480. Il [test dello script](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666478) copre caricamento e rilascio, senza eseguire CMD73.
 
+**Batch 35, integrazione.** [Eseguibile separato](https://github.com/ulustario/Jet2/blob/611402adc6993918cbee0f29ef6f5a3d3f1b35b9/ports/xbox360/game_build/SYNTHETIC_PLAYER_SPAWN.md) per CMD45/52/73, attesa, CMD77, seconda attesa e CMD59/66. La [prova](https://github.com/ulustario/Jet2/actions/runs/52821595772) usa solo geometria, pose e banchi silenziosi sintetici. Il controllo legge i flag di missione, la gerarchia e lo stato fisico senza chiamare direttamente il costruttore dell'attore. Nessun disegno dell'attore o input esterno.
+
 ## Progressione
 
 1. Font e costruttore reale fino a shader/RT/audio iniziali.

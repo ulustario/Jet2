@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 20:05 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 20:17 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,9 +10,9 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-**Batch 34 · [31/31 job riusciti](https://github.com/ulustario/Jet2/actions/runs/52818542326)** sul [commit b3785e82](https://github.com/ulustario/Jet2/commit/b3785e821f19df65737274b68c47f8e43476f371) di `xbox360-port`. Superati audit shader, build PowerPC e 29 prove Xenia selezionate dal workflow. I due test falliti nel batch 33 ora passano. CStage disegna i due modelli sintetici e li nasconde al cambio di regione. Le collisioni restituiscono i due contatti previsti e nessun falso positivo nei tre casi negativi.
+**Batch 35 in corso** · [codice 611402ad](https://github.com/ulustario/Jet2/commit/611402adc6993918cbee0f29ef6f5a3d3f1b35b9) · [run 52821595772](https://github.com/ulustario/Jet2/actions/runs/52821595772). I test locali di script, collisioni e risorse sintetiche sono riusciti. La verifica PowerPC riguarda lo spawn dello slot 4, il contatto col pavimento e la rimozione prima del rilascio delle risorse.
 
-**Prossima verifica:** esecuzione di CMD73 e CMD77 sul target. Al momento sono convalidati su host i dati per lo spawn. L’[XEX candidato](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18269018547) è stato collegato. Avvio completo da disco, gameplay e prestazioni su Xbox 360 fisica restano da verificare.
+Ultima campagna completata con successo, [batch 34, 31/31 job](https://github.com/ulustario/Jet2/actions/runs/52818542326). Frame e collisioni di CStage verificati separatamente. Restano da provare l'avvio completo e la console fisica.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -23,6 +23,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 | CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
 | Grafica | [CStage su Xenia](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569), due catture offscreen 640×480 corrette. Catalogo Xenos verificato nella campagna 33. | Ulteriori stati di rendering, dati reali, uscita video e prestazioni sulla console |
 | Collisioni | [Pavimento CStage](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) verificato con due contatti e tre casi negativi. Vertici a passo 16 byte. | Primo aggiornamento della fisica del player e collaudo con livelli reali |
+| Attore sintetico | Dati verificati su host, test separato su Xenia predisposto nel batch 35. | Confermare creazione, fisica, rimozione e rilascio sul target |
 | Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | inizializzazione audio e controller legacy PASS in Xenia; integrazione del flusso reale e verifica con risorse originali residue |
 | Gioco completo | XEX completo candidato collegato, bootstrap/Init/missione sintetica provati; gioco completo non ancora verificato | avvio da copia locale, menu, ingresso in scena, gameplay e console reale |
 
@@ -179,6 +180,12 @@ Il parser e il generatore del pavimento usano quattro float per vertice. Il file
 **Controllo aggiuntivo sulle [due catture](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18267999359).** Confrontati localmente tutti i 614.400 pixel senza tolleranza, includendo i bordi. Nel primo frame i due quadrati 120×120 iniziano a (160,180) e (360,180), rispettivamente rosso e verde su nero. Il secondo è nero. Zero differenze RGB. I test host aggiornati rifiutano entrambe le vecchie fixture del batch 33. Il verificatore PPM invariato riproduce i 34.784 errori sul precedente frame visibile.
 
 **Build.** [Cache](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18269530823) del core con 295 hit e 0 miss. Totale 616 hit e 2 miss, zero errori di compilazione, archivio da 31.314.349 byte. [Telemetria](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18267349781) del core pari a 12,72 s con cache calda. È tempo di compilazione.
+
+### Batch 35 — 30 dicembre 2026, 20:17 CET
+
+Il [nuovo XEX sintetico](https://github.com/ulustario/Jet2/blob/611402adc6993918cbee0f29ef6f5a3d3f1b35b9/ports/xbox360/game_build/SYNTHETIC_PLAYER_SPAWN.md) usa la missione a setup 3 e il normale scheduler. Il [controllo](https://github.com/ulustario/Jet2/blob/611402adc6993918cbee0f29ef6f5a3d3f1b35b9/ports/xbox360/game_build/player_spawn_oracle.hpp) segue l’ID assegnato al figlio dello slot 4. Misura il contatore dei frame e i contatti effettivi col pavimento. Richiede che CMD77 rimuova le azioni prima di CMD59 e CMD66, con due attese separate da 60 tick e verifica finale di texture, banchi, registrazioni e chiusura.
+
+GCC host con ASan e UBSan ha superato le prove di Stage.bin, frame, pavimento, fixture di spawn e isolamento degli output. Controllate anche la sintassi C++ delle quattro varianti e la matrice del workflow. [Compilazione PowerPC](https://github.com/ulustario/Jet2/actions/runs/52821595772/job/163508570219) avviata. Nessun risultato runtime attribuito al test in questa fase.
 
 ## Verifiche ancora aperte
 

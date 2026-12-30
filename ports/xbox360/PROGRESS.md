@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 16:50 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 17:01 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -47,6 +47,11 @@ Ultima campagna [52780564019](https://github.com/ulustario/Jet2/actions/runs/527
 ### Campagna 20 (670db96f)
 - [Commit integrato](https://github.com/ulustario/Jet2/commit/670db96fa9cadc832ceb057c8931b624c26c544d) pubblicato sul ramo di sviluppo. Tre errori puntuali corretti: sentinel signed/unsigned, costanti FILE_* nell'ABI, contatori loop locali. Verifiche host: inventario/staging effettivi con submodule fissato e copertura **410/410**; YAML e diff validi. Compilazione PowerPC in attesa di verifica.
 - Include chiusura cooperativa mixer e capture con join prima del teardown (fallisce in modo esplicito senza liberare memoria in uso), replay deterministico stock con clock per ActionExec e separazione Present, cache decoded geometria esatta limitata a 8 MiB con oracolo multistream FVF, telemetria fisica opt-in. Nuovi marker da confermare: JET2_MIXER_SHUTDOWN_PROBE_PASS, JET2_NATIVE_STOCK_REPLAY PASS, JET2_NATIVE_STOCK_LOGIC_CLOCK PASS, XENON_FILE_PRESSURE PASS, NATIVE DECODE CACHE PASS. Tutti i test host/compile non sono equivalenti al guest target.
+
+### Esito campagna 20 e avvio campagna 21
+- [Run 52784609547](https://github.com/ulustario/Jet2/actions/runs/52784609547): 26 job Xenia riusciti, audit shader riuscito; builder fallito prima del vero link. [Diagnostica](https://github.com/ulustario/Jet2/actions/runs/52784609547/artifacts/18255638195): un solo errore loader in CMission.cpp (offset .p >0 in confronto con intero), PlayerSounds.cpp token pointer/int. Correzioni isolate e verificate sintatticamente sull'effettivo staging, confluite in [d7090948](https://github.com/ulustario/Jet2/commit/d7090948cfb0ff8e6ead0bcfa8c1720edaaa53d7); nuova compilazione richiesta su ramo di sviluppo.
+- [Servizi nativi](https://github.com/ulustario/Jet2/actions/runs/52784609547/artifacts/18255301998) **14 PASS, guest exit0**; descriptor peak32, 12 cicli esaurimento/recupero, 32 thread con handle duplicati e bilanciamento finale esatto. [Arresto mixer](https://github.com/ulustario/Jet2/actions/runs/52784609547/artifacts/18255237904) queued7 stopped8 after8 joined1 again1 final1, PASS guest exit0.
+- [Replay stock](https://github.com/ulustario/Jet2/actions/runs/52784609547/job/163387451613) quattro hash esatti host/guest `955190ea1e17f173 accb88f3be853413 4b39f9d39f2983f3 33ad94bf4596ea75`, guest exit0; [vertex bridge](https://github.com/ulustario/Jet2/actions/runs/52784609547/job/163387447966) cache vertex hits2/misses3 index hits1/misses3 bytes348, PASS e exit0. La fixture usa confini sintetici e funzioni originali selezionate: non è gameplay completo né FPS hardware.
 
 ## Errori aperti e prossima campagna
 - Completare correzioni dei tre errori, verificare staging, integrare marker pressione file, replay originale e durata dei thread audio; rilanciare una singola build con diagnostiche compatte. Test host e guest distinti.

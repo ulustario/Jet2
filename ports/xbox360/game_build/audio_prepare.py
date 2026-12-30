@@ -123,6 +123,19 @@ def transform(name, s):
         s=replace(s,"if (i == 16)\n\t\treturn 0;\n\tadxt = &adxt_obj[i];\n\tmemset(adxt, 0, sizeof(ADX_TALK));","if (i == 16) { ADXCRS_Unlock(); return 0; }\n\tadxt = &adxt_obj[i];\n\tmemset(adxt, 0, sizeof(ADX_TALK));\n\tadxt->used=2;\n\tADXCRS_Unlock();")
         s=replace(s,"adxt->used = 1;\n\tadxt->trp = 0;","adxt->trp = 0;")
         s=replace(s,"adxt->time_ofst = 0;\n\treturn adxt;","adxt->time_ofst = 0;\n\tADXCRS_Lock();\n\tadxt->used=1;\n\tADXCRS_Unlock();\n\treturn adxt;")
+        # La tabella ADXT non e' l'unica visitata dai server: anche SJD e
+        # RNA si pubblicano indipendentemente. Conserva la lock ricorsiva
+        # durante l'allocazione dei sotto-oggetti e la distruzione, invece
+        # di affidarsi soltanto allo slot ADXT used=2. I percorsi WXCI di
+        # attesa I/O rilasciano e ripristinano esplicitamente le lock.
+        s=replace(s,"adxt->used=2;\n\tADXCRS_Unlock();\n\tif (ahxdetachfunc", "adxt->used=2;\n\tif (ahxdetachfunc")
+        s=replace(s,"LSC_Destroy(adxt->lsc);\n\tADXCRS_Lock();", "LSC_Destroy(adxt->lsc);")
+        s=replace(s,"adxt->used=2;\n\tADXCRS_Unlock();\n\tadxt->maxnch", "adxt->used=2;\n\tadxt->maxnch")
+        # ADXT_Destroy prende una lock ricorsiva propria e rilascia quella;
+        # il chiamante Create deve rilasciare ancora la sua anche su errore.
+        s,n=re.subn(r"(ADXT_Destroy\(adxt\);\n)(\s*)(return 0;)", r"\1\2ADXCRS_Unlock();\n\2\3",s)
+        if n!=5: raise ValueError(f"ADX Create teardown: expected 5, found {n}")
+        s=replace(s,"adxt->time_ofst = 0;\n\tADXCRS_Lock();\n\tadxt->used=1;", "adxt->time_ofst = 0;\n\tadxt->used=1;")
     # ADXSTM_Init/Finish e ADXXB_Setup/Shutdown sono due proprietari
     # dello stesso CVFS: il primo finish non deve invalidare handle LSC.
     if name == "adx_stmc.c":

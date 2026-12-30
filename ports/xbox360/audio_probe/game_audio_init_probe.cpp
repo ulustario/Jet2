@@ -31,13 +31,13 @@ int main() {
         IUnknown *unknown=nullptr;
         if(CreateSoundSystem(0,&unknown,nullptr)<0 || !unknown){ rc=1;break; }
         g_soundSystem=reinterpret_cast<ISoundSystem*>(unknown);
-        ADX_TALK *handles[2]{};
-        unsigned char *work[2]{};
+        ADX_TALK *handles[4]{};
+        unsigned char *work[4]{};
         int beforeV=__atomic_load_n(&adxm_vsync_cnt,__ATOMIC_ACQUIRE);
         int beforeI=__atomic_load_n(&adxm_mwidle_cnt,__ATOMIC_ACQUIRE);
         if(StartADX()<0 || !HostAdxReady())rc=2;
         if(!rc && (StartADX()<0 || !HostAdxReady()))rc=3;
-        for(int i=0;i<2 && !rc;++i) {
+        for(int i=0;i<4 && !rc;++i) {
             int n=work_bytes(2,i?4:16);
             work[i]=new(std::nothrow) unsigned char[n];
             if(!work[i]){rc=4;break;}
@@ -45,6 +45,19 @@ int main() {
             if(!handles[i]){rc=5;break;}
             if(ADXT_GetStat(handles[i])!=0 || ADXT_GetErrCode(handles[i])!=0 ||
                ADXT_GetNumSmplObuf(handles[i],0)!=0){rc=6;break;}
+        }
+        // Come il manager originale: quattro handle, uno grande e tre
+        // piccoli. Il pool deve riutilizzare uno slot liberato mentre i
+        // server nativi sono attivi, senza lasciare lock o risorse pendenti.
+        if(!rc) {
+            ADXT_Destroy(handles[2]); handles[2]=nullptr;
+            if(auto *invalid=ADXT_Create(2,work[2],16)){ // area volutamente insufficiente
+                ADXT_Destroy(invalid); rc=12;
+            }
+            if(!rc) {
+                handles[2]=ADXT_Create(2,work[2],work_bytes(2,4));
+                if(!handles[2] || ADXT_GetStat(handles[2])!=0)rc=13;
+            }
         }
         // Entrambi i tipi di worker devono aver girato realmente.
         bool heartbeat=false;
@@ -63,7 +76,7 @@ int main() {
             ADXT_StartFname(handles[0],empty);
             if(ADXT_GetErrCode(handles[0])!=-1 || !HostAdxReady())rc=11;
         }
-        for(int i=0;i<2;++i) {
+        for(int i=0;i<4;++i) {
             if(handles[i])ADXT_Destroy(handles[i]);
             delete[] work[i];
         }

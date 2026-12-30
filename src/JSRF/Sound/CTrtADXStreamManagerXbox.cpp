@@ -259,6 +259,10 @@ static const int * AllMusicSongs(int * counted) {
 	return songs;
 }
 
+#ifdef JET2_XBOX360_TARGET
+[[noreturn]] void HostFatal(const char* format,...);
+#endif
+
 // Address: 0x00115FC0
 // Work area sizes follow CRI's formula for 44.1 kHz stereo: 16 streams for the music, 4 for the others
 CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
@@ -267,6 +271,19 @@ CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase * lpParent, eACTID A
 	for (int i = 1; i < 4; i++) {
 		this->handles[i] = ADXT_Create(2, this->workAreas[i] = (char *)operator new(ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100)), ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100));
 	}
+#ifdef JET2_XBOX360_TARGET
+    // ADXT_Create puo' fallire sul pool o sulle risorse native. Non
+    // dereferenziare un handle nullo e non lasciare uno stato audio fittizio.
+    for(int i=0;i<4;++i) {
+        if(!this->handles[i]) {
+            for(int j=0;j<4;++j) {
+                if(this->handles[j]) ADXT_Destroy(this->handles[j]);
+                if(this->workAreas[j]) operator delete(this->workAreas[j]);
+            }
+            HostFatal("ADX: cannot create manager stream %d",i);
+        }
+    }
+#endif
 	ADXT_SetAutoRcvr(this->handles[0], 2);
 	ADXT_SetAutoRcvr(this->handles[1], 1);
 	ADXT_SetAutoRcvr(this->handles[2], 1);
@@ -969,12 +986,22 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 HRESULT StartADX() {
 #ifdef JET2_XBOX360_TARGET
     if(s_adxStarted) return S_OK;
-#endif
+    if(!g_soundSystem) return E_FAIL;
+    LPDIRECTSOUND b=nullptr;
+    ISoundDirectSound *a=nullptr;
+#else
 	LPDIRECTSOUND b;
 	ISoundDirectSound * a;
+#endif
 	HRESULT hr = g_soundSystem->QueryInterface(&IID_ISoundDirectSound, (void * *)&a);
+#ifdef JET2_XBOX360_TARGET
+    if(hr>=0 && !a) hr=E_FAIL;
+#endif
 	if (hr >= 0) {
 		hr = a->QueryDirectSound(&g_directSound8, (void * *)&b);
+#ifdef JET2_XBOX360_TARGET
+        if(hr>=0 && !b) hr=E_FAIL;
+#endif
 		if (hr >= 0) {
 			hr = IDirectSound_SetCooperativeLevel(b, NULL, 2);
 			if (hr >= 0) {
@@ -1004,6 +1031,14 @@ HRESULT StartADX() {
 			}
 		}
 	}
+#ifdef JET2_XBOX360_TARGET
+    // Rilascia anche sul percorso QueryDirectSound/SetCooperativeLevel
+    // fallito, dopo un QueryInterface riuscito.
+    if(hr<0) {
+        if(b) IDirectSound_Release(b);
+        if(a) a->Release();
+    }
+#endif
 	return hr;
 }
 

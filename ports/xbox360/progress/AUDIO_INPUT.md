@@ -98,3 +98,11 @@ Correzione rilevata dal log `mixerframe-build.log` del run 52774398038: il runne
 
 ## Sequenze introduttive e finali
 Audit `../audio_probe/MOVIE_AUDIT.md` identifica rendering in-engine da Logo.dat, modello/Motion title e LoadedDemo TITLE/ENDING, con dipendenza da GetMusicState()==2. Nessun decoder WMV nell'inventario corrente; non assumere che la presenza o assenza di eventuali filmati aggiuntivi sia già verificata. Script locale di inventario Media, self-test firme PASS. Il probe ADX sintetico ora controlla espressamente la soglia `0x2000` del manager in stato 2 WaitPlayStart prima del playback, da verificare su Xenia. Nessun salto artificiale della demo.
+
+## Regressioni Batch10 verificate (run 52778495201)
+- Artifact log 18253840023: quattro `JET2_MIXER_FRAME_PASS` effettivi su Xenia (2/6 canali, ordine little/native, left 0.062500 right -0.031250); `JET2_MIXER_FRAME_PROBE_PASS wait=0 worker=0 close=1`, exit guest 0 e ritorno dashboard.
+- Artifact log 18252381896: `JET2_AUDIO_STORAGE_PROBE_PASS code=0`, exit 0 e ritorno dashboard.
+- Il gate archivio audio C++ non è ancora concluso: corretto staging raw/overlay (f04e5ed0).
+
+### Ownership runtime CRI
+Gli oggetti SJD/RNA/SJ sono visitati dalle rispettive tabelle server anche se lo slot ADXT non è ancora pubblicato. Il percorso nativo conserva quindi la lock ADX ricorsiva anche durante l'allocazione/distruzione dei sotto-oggetti, e rilascia correttamente la lock Create in tutti e cinque i fallimenti parziali. Sintassi reale `adx_tlk.c` gcc -m32 freestanding PASS. Il probe init ora prova i quattro stream originali, invalid work area e riciclo slot con worker attivi; sintassi host PASS, Xenia ancora da eseguire. StartADX rilascia le interfacce anche sui fallimenti e il costruttore manager non dereferenzia un handle nullo. Desktop intatto.

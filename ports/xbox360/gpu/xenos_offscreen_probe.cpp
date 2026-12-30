@@ -1,5 +1,8 @@
 // Prova reale Vulkan4Xenon (no SDL, no surface/swapchain, no asset o shader).
 #include "xenos_device.hpp"
+#ifdef JET2_XENOS_TEXTURE_PROBE
+#include "xenos_texture.hpp"
+#endif
 #ifdef JET2_XENOS_TRIANGLE_PROBE
 #include "xenos_triangle.hpp"
 #include "triangle_pixels.hpp"
@@ -14,7 +17,11 @@ namespace {
 using namespace jet2::xbox360::graphics;
 constexpr std::uint32_t side=64;
 constexpr VkDeviceSize frame_bytes=side*side*4;
+#ifdef JET2_XENOS_TEXTURE_PROBE
+constexpr VkDeviceSize buffer_bytes=texture_count*frame_bytes;
+#else
 constexpr VkDeviceSize buffer_bytes=2*frame_bytes;
+#endif
 constexpr auto format=VK_FORMAT_B8G8R8A8_UNORM;
 struct Resources {
     VkInstance instance=VK_NULL_HANDLE;
@@ -30,6 +37,9 @@ struct Resources {
     VkCommandBuffer cmd=VK_NULL_HANDLE;
     VkFence fence=VK_NULL_HANDLE;
     bool submission_uncertain=false;
+#ifdef JET2_XENOS_TEXTURE_PROBE
+    TexturePipeline textures{};
+#endif
 #ifdef JET2_XENOS_TRIANGLE_PROBE
     TrianglePipeline triangle{};
 #endif
@@ -48,6 +58,10 @@ struct Resources {
 
 #ifdef JET2_XENOS_TRIANGLE_PROBE
             triangle.destroy(d);
+#endif
+
+#ifdef JET2_XENOS_TEXTURE_PROBE
+            textures.destroy(d);
 #endif
             if (framebuffer) vkDestroyFramebuffer(d,framebuffer,nullptr);
             if (pass) vkDestroyRenderPass(d,pass,nullptr);
@@ -179,6 +193,14 @@ bool make_resources(Resources& s, VkPhysicalDevice physical) {
     if (!ok("triangle pipeline and vertex buffer",create_triangle(d,physical,s.pass,{side,side},s.triangle))) return false;
     xsdk_log_write("XENON_SHADER PASS: two shader modules and graphics pipeline");
 #endif
+#ifdef JET2_XENOS_TEXTURE_PROBE
+    for(unsigned i=0;i<texture_count;++i) {
+        if(!ok(texture_names[i],check_texture_format(physical,native_texture_formats[i]))) return false;
+        xsdk_log_write("XENON_TEXTURE format supported: %s",texture_names[i]);
+    }
+    if(!ok("texture pipeline, images and descriptors",create_textures(d,physical,s.pass,{side,side},s.textures)))return false;
+    xsdk_log_write("XENON_TEXTURE PASS: native textures and sampler descriptors");
+#endif
     VkCommandPoolCreateInfo pool{};
     pool.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     pool.queueFamilyIndex=s.device.family;
@@ -225,6 +247,9 @@ void record_clear(const Resources& s, unsigned frame, float red, float green, fl
 #ifdef JET2_XENOS_TRIANGLE_PROBE
     if (frame==0) draw_triangle(s.cmd,s.triangle);
 #endif
+#ifdef JET2_XENOS_TEXTURE_PROBE
+    draw_texture(s.cmd,s.textures,frame);
+#endif
     vkCmdEndRenderPass(s.cmd);
     VkBufferImageCopy copy{};
     copy.bufferOffset=frame*frame_bytes;
@@ -237,6 +262,10 @@ bool render(Resources& s) {
     begin.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     if (!ok("begin commands",vkBeginCommandBuffer(s.cmd,&begin))) return false;
+#ifdef JET2_XENOS_TEXTURE_PROBE
+    record_texture_upload(s.cmd,s.textures);
+    for(unsigned f=0;f<texture_count;++f) record_clear(s,f,0,0,0);
+#else
     // Due resolve reali con colori differenti. Non è vkCmdClearColorImage (CPU).
 #ifdef JET2_XENOS_TRIANGLE_PROBE
     record_clear(s,0,0,0,0); // fondo nero, sopra il triangolo RGB
@@ -244,6 +273,7 @@ bool render(Resources& s) {
     record_clear(s,0,1,0,0); // rosso: BGRA 00 00 FF FF
 #endif
     record_clear(s,1,0,1,1); // ciano: BGRA FF FF 00 FF
+#endif
     VkBufferMemoryBarrier barrier{};
     barrier.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
     barrier.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -270,6 +300,42 @@ bool verify(Resources& s) {
     void* mapped=nullptr;
     if (!ok("map readback",vkMapMemory(s.device.handle,s.buffer_memory,0,buffer_bytes,0,&mapped))) return false;
     const auto* bytes=static_cast<const std::uint8_t*>(mapped);
+#ifdef JET2_XENOS_TEXTURE_PROBE
+    if(!bytes)return false;
+    unsigned mismatches=0;
+    for(unsigned f=0;f<texture_count;++f) {
+        const auto v=check_texture(f,bytes+f*frame_bytes,frame_bytes);
+        mismatches+=v.errors;
+        xsdk_log_write("XENON_TEXTURE %s: inside=%u outside=%u errors=%u",
+            texture_names[f],v.interior,v.exterior,v.errors);
+    }
+    // Conserva sia RGB visualizzabile sia BGRA grezzo per verificare alpha.
+    FILE* ppm=std::fopen("game:\\jet2_texture_readback.ppm","wb");
+    bool written=false;
+    if(ppm) {
+        written=std::fprintf(ppm,"P6\n256 64\n255\n")>0;
+        std::uint8_t row[side*texture_count*3]{};
+        for(unsigned y=0;y<side;++y) {
+            for(unsigned f=0;f<texture_count;++f)for(unsigned x=0;x<side;++x) {
+                const auto* p=bytes+f*frame_bytes+(y*side+x)*4;
+                auto* rgb=row+(f*side+x)*3;
+                rgb[0]=p[2];rgb[1]=p[1];rgb[2]=p[0];
+            }
+            if(std::fwrite(row,1,sizeof(row),ppm)!=sizeof(row))written=false;
+        }
+        if(std::fclose(ppm)!=0)written=false;
+    }
+    xsdk_log_write(written?"XENON_TEXTURE IMAGE: jet2_texture_readback.ppm":"XENON_TEXTURE IMAGE FAIL");
+    FILE* raw=std::fopen("game:\\jet2_texture_readback.bgra","wb");
+    written=false;
+    if(raw) {
+        written=std::fwrite(bytes,1,buffer_bytes,raw)==buffer_bytes;
+        if(std::fclose(raw)!=0)written=false;
+    }
+    xsdk_log_write(written?"XENON_TEXTURE RAW: jet2_texture_readback.bgra":"XENON_TEXTURE RAW FAIL");
+    vkUnmapMemory(s.device.handle,s.buffer_memory);
+    return mismatches==0;
+#else
     const std::uint8_t patterns[2][4]={{0,0,255,255},{255,255,0,255}};
     unsigned mismatches=0;
     if (!bytes) return false;
@@ -318,10 +384,13 @@ bool verify(Resources& s) {
     vkUnmapMemory(s.device.handle,s.buffer_memory);
     if (mismatches) xsdk_log_write("XENON_GPU FAIL: %u pixel errati",mismatches);
     return mismatches==0;
+#endif
 }
 } // namespace
 
-#ifdef JET2_XENOS_TRIANGLE_PROBE
+#ifdef JET2_XENOS_TEXTURE_PROBE
+int run_xenos_texture_probe() {
+#elif defined(JET2_XENOS_TRIANGLE_PROBE)
 int run_xenos_triangle_probe() {
 #else
 int run_xenos_offscreen_probe() {
@@ -333,7 +402,9 @@ int run_xenos_offscreen_probe() {
     if (!ok("device+queue",create_device(vkGetInstanceProcAddr,r.instance,physical,VK_NULL_HANDLE,{},r.device))) return 1;
     xsdk_log_write("XENON_GPU PASS: Vulkan device + graphics queue (offscreen)");
     if (!make_resources(r,physical) || !render(r) || !verify(r)) return 1;
-#ifdef JET2_XENOS_TRIANGLE_PROBE
+#ifdef JET2_XENOS_TEXTURE_PROBE
+    xsdk_log_write("XENON_TEXTURE PASS: sampled BGRA8 BC1 BC2 BC3, color and alpha readback");
+#elif defined(JET2_XENOS_TRIANGLE_PROBE)
     xsdk_log_write("XENON_SHADER PASS: RGB triangle, guarded coverage, interpolation and cyan control");
 #else
     xsdk_log_write("XENON_GPU PASS: 8192 BGRA pixels, two render-pass clear resolves and readback");
@@ -341,7 +412,9 @@ int run_xenos_offscreen_probe() {
     return 0;
 }
 #ifndef JET2_INTEGRATED_GPU_PROBE
-#ifdef JET2_XENOS_TRIANGLE_PROBE
+#ifdef JET2_XENOS_TEXTURE_PROBE
+int main() { return run_xenos_texture_probe(); }
+#elif defined(JET2_XENOS_TRIANGLE_PROBE)
 int main() { return run_xenos_triangle_probe(); }
 #else
 int main() { return run_xenos_offscreen_probe(); }

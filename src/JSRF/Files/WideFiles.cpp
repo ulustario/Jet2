@@ -3,6 +3,7 @@
 #include "Xbox360Camera.hpp"
 #include "Xbox360MiscBin.hpp"
 #include "Xbox360MiscDat.hpp"
+#include "Xbox360Mark.hpp"
 #include "Xbox360PlayerBin.hpp"
 #include "Xbox360Model.hpp"
 #include "Xbox360PlayerTexture.hpp"
@@ -32,6 +33,7 @@
 #include "FileTypeReaders.hpp"
 #include "EffectAndStageObjFiles.hpp"
 #include "../Menu/CUncoveredPauseMenu.hpp"
+#include "../Graffiti/CGraffitiMenu.hpp"
 #include "../Mission/CMission.hpp"
 #include "../Core/CBatchBuffer.hpp"
 #include "MissionDatFile.hpp"
@@ -1979,5 +1981,121 @@ bool WideBuildMiscDat(MiscFiles* misc,const void* data,size_t size){
     misc->shadowModels[0]=shadow.release();misc->shadowPartTextures[0]=shadowKey.release();
     memcpy(misc->textureKeysFirst,tex1,sizeof(tex1));memcpy(misc->textures,tex2,sizeof(tex2));
     misc->textureCount=p.groups[1].size();refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+namespace {
+using namespace jet2::xbox360::disc;
+CGraffitiMenu* markMenu(){return static_cast<CGraffitiMenu*>(g_lpActMan->GetAction(eACTID_GRAFFITIMENU));}
+template<size_t N>
+bool markKeys(const void* data,size_t size,UINT* (&out)[N]){
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Keys,N,p))return false;
+    std::vector<OwnedKeys> keys(p.records.size());
+    for(size_t i=0;i<keys.size();++i)if(p.records[i].data){
+        auto r=p.records[i];keys[i].reset(copy_player_part_keys(r.data,r.size));if(!keys[i])return false;
+    }
+    for(size_t i=0;i<N;++i){
+        out[i]=i<keys.size()?keys[i].release():nullptr;
+        if(out[i])WideOwn(p.records[i].data,out[i]);
+    }
+    return true;
+}
+template<size_t N>
+bool markModels(const void* data,size_t size,unsigned group,CModel* (&out)[N],UINT* (&keys)[N],CModel** second=nullptr){
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Model,N,p))return false;
+    std::vector<std::unique_ptr<ModelNodes>> built(p.records.size());
+    std::vector<std::unique_ptr<CModel>> models(p.records.size()),extras(p.records.size());
+    for(size_t i=0;i<built.size();++i)if(p.records[i].data){
+        auto r=p.records[i];built[i].reset(new ModelNodes(r.data,r.size));if(!built[i]||!built[i]->nodes)return false;
+    }
+    for(size_t i=0;i<built.size();++i)if(built[i]){
+        models[i].reset(new CModel);auto m=models[i].get();if(!m)return false;
+        if(second){
+            m->flags|=0x10;m->outlineWidth=0.04f;m->outlineDepth=0.08f;
+            m->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+            extras[i].reset(new CModel);if(!extras[i])return false;
+            extras[i]->flags|=0x40;extras[i]->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+            m->flags&=~1;
+        }else{
+            if(mark_flat(group,i)){m->flags|=0x40;m->alphaOverride=1.0f;}
+            m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+        }
+        m->partTextures=keys[i];
+    }
+    for(size_t i=0;i<N;++i){
+        out[i]=i<models.size()?models[i].release():nullptr;
+        if(second)second[i]=i<extras.size()?extras[i].release():nullptr;
+    }
+    return true;
+}
+}
+bool WideBuildMarkKeys(unsigned group,const void* data,size_t size){
+    auto menu=markMenu();if(!menu)return false;
+    switch(group){
+    case 0:return markKeys(data,size,menu->listKeys);
+    case 1:return markKeys(data,size,menu->modelKeys);
+    case 2:return markKeys(data,size,menu->wallKeys);
+    case 3:return markKeys(data,size,menu->keyboardKeysA);
+    case 4:return markKeys(data,size,menu->keyboardKeysB);
+    case 5:return markKeys(data,size,menu->font1Keys);
+    default:return false;
+    }
+}
+bool WideBuildMarkModels(unsigned group,const void* data,size_t size){
+    auto menu=markMenu();if(!menu)return false;
+    switch(group){
+    case 0:return markModels(data,size,0,menu->listModels,menu->listKeys);
+    case 1:return markModels(data,size,1,menu->models,menu->modelKeys);
+    case 2:return markModels(data,size,2,menu->wallModels,menu->wallKeys);
+    case 3:return markModels(data,size,3,menu->keyboard,menu->keyboardKeysA);
+    case 5:return markModels(data,size,5,menu->font1Models,menu->font1Keys,menu->font1Models2);
+    default:return false;
+    }
+}
+bool WideBuildMarkTextures(const void* data,size_t size){
+    auto menu=markMenu();if(!menu)return false;
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Texture,65536,p)||!mark_texture_counts(p))return false;
+    DWORD stage[4],t1[80],t2[80],t5[80];std::fill_n(stage,4,0xFFFFFFFFu);
+    std::fill_n(t1,80,0xFFFFFFFFu);std::fill_n(t2,80,0xFFFFFFFFu);std::fill_n(t5,80,0xFFFFFFFFu);
+    TextureRefs refs;unsigned counts[7]{};
+    for(size_t i=0;i<p.records.size();++i)if(p.records[i].data){
+        auto r=p.records[i];DWORD key=0;if(!refs.acquire(r.data,r.size,key))return false;
+        auto bucket=mark_texture_bucket(i);
+        if(bucket<4)stage[bucket]=key;else if(bucket==4)t2[counts[4]++]=key;else if(bucket==5)t1[counts[5]++]=key;else t5[counts[6]++]=key;
+    }
+    memcpy(menu->backgroundTextures,stage,sizeof(stage));memcpy(menu->textures1,t1,sizeof(t1));memcpy(menu->textures2,t2,sizeof(t2));memcpy(menu->textures5,t5,sizeof(t5));
+    std::fill_n(menu->textures3,14,0xFFFFFFFFu);refs.committed=true;return true;
+}
+bool WideBuildMarkMotions(const void* data,size_t size){
+    auto menu=markMenu();if(!menu)return false;
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Motion,5,p))return false;
+    std::vector<OwnedMotion> motions(p.records.size());
+    for(size_t i=0;i<motions.size();++i)if(p.records[i].data){
+        auto r=p.records[i];motions[i].reset(WideLoadMotionCopy(r.data,r.size));if(!motions[i])return false;
+    }
+    for(unsigned i=0;i<5;++i){
+        menu->motionDat[i]=i<motions.size()?motions[i].release():nullptr;
+        if(menu->motionDat[i])WideOwn(p.records[i].data,menu->motionDat[i]);
+    }
+    return true;
+}
+bool WideBuildMarkCamera(const void* data,size_t size){
+    static_assert(sizeof(CameraBlock)==0x40);
+    auto menu=markMenu();if(!menu)return false;
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Camera,2,p))return false;
+    RawBlock fixed;std::unique_ptr<CameraAnim,RawDelete> anim;
+    if(!p.records.empty()&&p.records[0].data){
+        auto r=p.records[0];fixed.reset(copy_object_records(r.data+8,0x40,0x40,0x40));if(!fixed)return false;
+        auto cam=reinterpret_cast<CameraBlock*>(fixed.get());
+        cam->position.z=-cam->position.z;cam->target.z=-cam->target.z;cam->nearZ=-cam->nearZ;cam->farZ=-cam->farZ;
+    }
+    if(p.records.size()>1&&p.records[1].data){
+        auto r=p.records[1];anim.reset(build_camera_copy<CameraAnim,CameraPath,CameraKeyVector,CameraKeyValue>(r.data+8,r.size-8));if(!anim)return false;
+    }
+    menu->cameraDat0=reinterpret_cast<CameraBlock*>(fixed.release());menu->cameraDat1=anim.release();
+    if(menu->cameraDat0)WideOwn(p.records[0].data,menu->cameraDat0);
+    if(menu->cameraDat1)WideOwn(p.records[1].data,menu->cameraDat1);
+    return true;
 }
 #endif

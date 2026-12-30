@@ -1,0 +1,3 @@
+# Mark menu
+Actual readMark after FinishRead for List/Model/Wall/Keyboard1+2/Font1 keys + models, tex, motion, camera. Fixed arrays bounded, raw textures unchanged, CModel flags and font outline original, copies tied to resident BIN/animation buffer via WideOwn. Texture bucket preserves compressed nonempty indexing, capacity checked. MarkDefault raw BC3 1024 squared exactly 1MiB; sized registration avoids invalid node/slot and preserves fixed key ownership. Native-only helper changes, desktop untouched. 
+Fixture synthetic added; cloud disconnected, syntax/runtime not executed on this delta. Raw callsites cross-checked from source via connector. Custom tag editing/cache raw pixel ownership and Event effects remain separate. No GHA.

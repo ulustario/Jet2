@@ -19,6 +19,7 @@ def main():
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--all", action="store_true", help="Ogni TU della source tree")
     selection.add_argument("--bootstrap", action="store_true", help="Solo nucleo avvio originale")
+    selection.add_argument("--closure", action="store_true", help="Unità da collegare al bootstrap")
     selection.add_argument("--unreviewed-prefix", action="append", default=[], help="Solo TU ancora fuori dal batch; ripetibile")
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int, default=0, help="0 = nessun limite")
@@ -37,9 +38,11 @@ def main():
     shim = Path(__file__).resolve().parent / "include"
     records = {r["path"]: r for r in manifest["files"]}
     if args.all:
-        units = sorted(r["path"] for r in records.values() if r["role"] in ("core","bootstrap","batch-audit","audit-unit"))
+        units = sorted(r["path"] for r in records.values() if r["role"] in ("core","bootstrap","batch-audit","closure-audit","audit-unit"))
     elif args.bootstrap:
         units = manifest["bootstrap"]
+    elif args.closure:
+        units = manifest["closure"]
     elif args.unreviewed_prefix:
         units = sorted(r["path"] for r in records.values() if r["role"]=="audit-unit" and any(r["path"].startswith(p) for p in args.unreviewed_prefix))
     else:

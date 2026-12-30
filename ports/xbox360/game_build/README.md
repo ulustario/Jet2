@@ -243,3 +243,46 @@ PopMatrix noexcept in unità attore. Il report è batch_80_actor_host_report.jso
 Inventario verificato sui cinque oggetti bootstrap: 123 simboli esterni
 al gruppo (103 game/other, 7 matematica, 5 runtime C++, 4 sistema, 2 grafica,
 2 audio); il report contiene ciascun simbolo, non stima percentuali di gioco.
+
+## Chiusura delle dipendenze del bootstrap
+
+Audit guidato dai simboli effettivamente richiesti: 27 TU, 19 compilate.
+Promosse 15 unità originali (dati globali, shader lato game, input game,
+regioni, collisioni, punti, lighting, timer, progressi e missioni).
+Nel nuovo test GraphSearch **g_scratchPad proviene dal vero oggetto
+JSRF/data_00231D40.cpp**: eliminata la definizione fixture. Il core reale
+contiene 47 unità originali + supporto GUID; archivio di 48 oggetti.
+Il bootstrap contiene cinque ulteriori unità in un archivio distinto.
+Compilazione, archivio, link del programma test ed esecuzione host
+con quattro marker di successo confermati.
+
+Dai 123 simboli diretti esterni al solo bootstrap, il core ne fornisce 65,
+58 rimangono esterni. Sommando tutte le unità dei due archivi, l'unione
+degli indefiniti non risolti è 475 (limite superiore, include le sezioni
+che il linker potrebbe non estrarre). Non è una percentuale di gioco.
+I file closure_host_report.json e bootstrap_closure_inventory_host.json
+danno diagnostiche e simboli, inclusi quelli diretti forniti e rimanenti.
+
+## Integrazione dei servizi reali (confini concordati)
+
+- Matematica: MMath/MMatrix/CollisionPlane staging nativo e
+  MatrixStack/MatrixQuaternions overlay, compat intrin PPC. Questi devono
+  sostituire le rimanenti fixture GraphSearch/regioni quanto il link
+  riutilizza le funzioni reali; allocatore da CPU.
+- Sistema: host/xbox360/sys_runtime.cpp, host/posix/kernel.cpp target
+  e xapi_names.cpp -> host/files.cpp / memoria esplicita, senza stubs.
+- Input/audio: host/xbox360/pads.cpp e sys_audio.cpp; PadHost e altri
+  punti originali vengono compilati nel core, restano backend
+  CreateInputManager, StartADX/ShutdownAdx/CreateSoundSystem e wrapper
+  effettivi. Non promuovere automaticamente gli overlay PC.
+- Grafica: ModelShaders e ModelMeshDraw compilati; MGameGLCreate,
+  CreateDrawFactory, texture slots e percorso vblank devono collegare
+  il backend Xenos reale. CTextureSlots ha un cast a DWORD valido
+  PPC32, resta da verificare con le correzioni endian dedicate.
+- File: FileGet/initFileManager derivano da FileTypeReaders; servono
+  pipeline native32_endian, sized loader e gestione ownership della
+  copia. I dati gioco restano esterni e non sono necessari al compile.
+
+Non avviare un eseguibile gioco finché i simboli operativi non hanno
+implementazioni native e i percorsi errore di inizializzazione sono
+verificati. Le fixture restano esclusivamente nel test.

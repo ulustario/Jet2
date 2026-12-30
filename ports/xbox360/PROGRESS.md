@@ -45,5 +45,6 @@ Nella run 52770368316, quattro step non concluse: Frame mixer, loader nativi, in
 - [Ambiente riproducibile: prerequisiti, versioni, comandi e cache](progress/ENVIRONMENT.md)
 - [CPU, memoria, servizi e I/O](progress/CPU_MEMORY.md)
 - [Audio e input](progress/AUDIO_INPUT.md)
+- [Port esterni e profili sintetici di carico](progress/REFERENCES_WORKLOAD.md)
 
 Questo documento è l'indice ufficiale di avanzamento: non usa percentuali arbitrarie basate sul semplice numero di sorgenti.

@@ -2,6 +2,8 @@
 #include "../../../host/posix/sys.h"
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
+extern "C" void Jet2RuntimeTimeoutDiagnostics(uint64_t*,uint64_t*);
 
 namespace jet2::xbox360::runtime_probe {
 constexpr uint64_t ms = 1000000;
@@ -37,11 +39,19 @@ inline const char* run() {
     sys::Lock lock;
     sys::Condition condition;
     lock.Take();
-    const auto deadline = sys::Nanoseconds() + 10 * ms;
-    bool woke = false;
-    do { woke = condition.Wait(lock, deadline); } while (woke && sys::Nanoseconds() < deadline);
+    const auto begin_wait = sys::Nanoseconds();
+    const auto deadline = begin_wait + 10 * ms;
+    unsigned spurious = 0;
+    while (condition.Wait(lock, deadline)) ++spurious;
+    const auto end_wait = sys::Nanoseconds();
     lock.Give();
-    if (woke || sys::Nanoseconds() < deadline) return "monotonic timed wait";
+    uint64_t retries=0, max_early=0;
+    Jet2RuntimeTimeoutDiagnostics(&retries,&max_early);
+    std::printf("SYS timed wait: elapsed=%llu ns, expected=%llu ns, early_retries=%llu, max_early=%llu ns, spurious=%u\n",
+                (unsigned long long)(end_wait-begin_wait),(unsigned long long)(10*ms),
+                (unsigned long long)retries,(unsigned long long)max_early,spurious);
+    // Nessuna tolleranza anticipata: il timeout deve raggiungere il deadline.
+    if (end_wait < deadline || end_wait < begin_wait) return "monotonic timed wait";
 
     Trial t;
     t.thread.suspended.store(1);

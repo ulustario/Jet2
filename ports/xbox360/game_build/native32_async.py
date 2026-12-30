@@ -34,6 +34,16 @@ def apply_async_fixups(rel, data):
         else:
             raise ValueError(f"{rel}: inizializzazione ReadOverlapped non riconosciuta")
 
+    if rel == "MUSASHI/CMFile2.cpp":
+        # LONG deve corrispondere al typedef XTL Win32, non al long dell'host.
+        for member in ("position", "blockStart"):
+            old = f"long high = this->{member}.high;"
+            new = f"LONG high = static_cast<LONG>(this->{member}.high);"
+            if old.encode() in data:
+                data = replace_once(data,old,new,rel)
+            else:
+                data = replace_once(data,f"LONG high = this->{member}.high;",new,rel)
+
     if rel in ("MUSASHI/CMFile2.cpp", "MUSASHI/AsyncFile.cpp"):
         # Evitare overflow start+count e leggere solo i byte realmente restituiti
         # dal refill, anche se il file e stato troncato dopo Open().

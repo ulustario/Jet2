@@ -1,5 +1,9 @@
 // Prova reale Vulkan4Xenon (no SDL, no surface/swapchain, no asset o shader).
 #include "xenos_device.hpp"
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+#include "xenos_triangle.hpp"
+#include "triangle_pixels.hpp"
+#endif
 #include "xsdk/log.h"
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +30,9 @@ struct Resources {
     VkCommandBuffer cmd=VK_NULL_HANDLE;
     VkFence fence=VK_NULL_HANDLE;
     bool submission_uncertain=false;
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+    TrianglePipeline triangle{};
+#endif
 
     ~Resources() {
         const VkDevice d=device.handle;
@@ -38,6 +45,10 @@ struct Resources {
         if (d) {
             if (fence) vkDestroyFence(d,fence,nullptr);
             if (pool) vkDestroyCommandPool(d,pool,nullptr);
+
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+            triangle.destroy(d);
+#endif
             if (framebuffer) vkDestroyFramebuffer(d,framebuffer,nullptr);
             if (pass) vkDestroyRenderPass(d,pass,nullptr);
             if (buffer) vkDestroyBuffer(d,buffer,nullptr);
@@ -164,6 +175,10 @@ bool make_resources(Resources& s, VkPhysicalDevice physical) {
     fb.height=side;
     fb.layers=1;
     if (!ok("framebuffer",vkCreateFramebuffer(d,&fb,nullptr,&s.framebuffer))) return false;
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+    if (!ok("triangle pipeline and vertex buffer",create_triangle(d,physical,s.pass,{side,side},s.triangle))) return false;
+    xsdk_log_write("XENON_SHADER PASS: two shader modules and graphics pipeline");
+#endif
     VkCommandPoolCreateInfo pool{};
     pool.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     pool.queueFamilyIndex=s.device.family;
@@ -207,6 +222,9 @@ void record_clear(const Resources& s, unsigned frame, float red, float green, fl
     pass.clearValueCount=1;
     pass.pClearValues=&clear;
     vkCmdBeginRenderPass(s.cmd,&pass,VK_SUBPASS_CONTENTS_INLINE);
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+    if (frame==0) draw_triangle(s.cmd,s.triangle);
+#endif
     vkCmdEndRenderPass(s.cmd);
     VkBufferImageCopy copy{};
     copy.bufferOffset=frame*frame_bytes;
@@ -220,7 +238,11 @@ bool render(Resources& s) {
     begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     if (!ok("begin commands",vkBeginCommandBuffer(s.cmd,&begin))) return false;
     // Due resolve reali con colori differenti. Non è vkCmdClearColorImage (CPU).
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+    record_clear(s,0,0,0,0); // fondo nero, sopra il triangolo RGB
+#else
     record_clear(s,0,1,0,0); // rosso: BGRA 00 00 FF FF
+#endif
     record_clear(s,1,0,1,1); // ciano: BGRA FF FF 00 FF
     VkBufferMemoryBarrier barrier{};
     barrier.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
@@ -251,7 +273,15 @@ bool verify(Resources& s) {
     const std::uint8_t patterns[2][4]={{0,0,255,255},{255,255,0,255}};
     unsigned mismatches=0;
     if (!bytes) return false;
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+    const auto verdict=check_triangle(bytes,frame_bytes);
+    mismatches=verdict.errors;
+    xsdk_log_write("XENON_SHADER pixels: inside=%u outside=%u coverage=%u errors=%u",
+        verdict.interior,verdict.exterior,verdict.covered,verdict.errors);
+    for (unsigned f=1;f<2;++f) for (unsigned p=0;p<side*side;++p) {
+#else
     for (unsigned f=0;f<2;++f) for (unsigned p=0;p<side*side;++p) {
+#endif
         const auto* found=bytes+f*frame_bytes+p*4;
         if (std::memcmp(found,patterns[f],4)!=0) {
             if (mismatches<4) xsdk_log_write("XENON_GPU mismatch frame=%u pixel=%u BGRA=%02X %02X %02X %02X",
@@ -260,7 +290,11 @@ bool verify(Resources& s) {
         }
     }
     // Esporta i pixel effettivamente letti dal render target (non un'immagine sintetica).
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+    FILE* ppm=std::fopen("game:\\jet2_shader_readback.ppm","wb");
+#else
     FILE* ppm=std::fopen("game:\\jet2_gpu_readback.ppm","wb");
+#endif
     if (ppm) {
         bool written=std::fprintf(ppm,"P6\n128 64\n255\n")>0;
         std::uint8_t row[side*2*3]{};
@@ -273,7 +307,11 @@ bool verify(Resources& s) {
             if (std::fwrite(row,1,sizeof(row),ppm)!=sizeof(row)) written=false;
         }
         if (std::fclose(ppm)!=0) written=false;
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+        xsdk_log_write(written?"XENON_SHADER IMAGE: jet2_shader_readback.ppm":"XENON_SHADER IMAGE FAIL: write");
+#else
         xsdk_log_write(written?"XENON_GPU IMAGE: jet2_gpu_readback.ppm":"XENON_GPU IMAGE FAIL: write");
+#endif
     } else {
         xsdk_log_write("XENON_GPU IMAGE FAIL: open");
     }
@@ -283,7 +321,11 @@ bool verify(Resources& s) {
 }
 } // namespace
 
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+int run_xenos_triangle_probe() {
+#else
 int run_xenos_offscreen_probe() {
+#endif
     Resources r;
     if (!ok("instance",create_instance(vkGetInstanceProcAddr,false,r.instance))) return 1;
     VkPhysicalDevice physical=VK_NULL_HANDLE;
@@ -291,9 +333,17 @@ int run_xenos_offscreen_probe() {
     if (!ok("device+queue",create_device(vkGetInstanceProcAddr,r.instance,physical,VK_NULL_HANDLE,{},r.device))) return 1;
     xsdk_log_write("XENON_GPU PASS: Vulkan device + graphics queue (offscreen)");
     if (!make_resources(r,physical) || !render(r) || !verify(r)) return 1;
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+    xsdk_log_write("XENON_SHADER PASS: RGB triangle, guarded coverage, interpolation and cyan control");
+#else
     xsdk_log_write("XENON_GPU PASS: 8192 BGRA pixels, two render-pass clear resolves and readback");
+#endif
     return 0;
 }
 #ifndef JET2_INTEGRATED_GPU_PROBE
+#ifdef JET2_XENOS_TRIANGLE_PROBE
+int main() { return run_xenos_triangle_probe(); }
+#else
 int main() { return run_xenos_offscreen_probe(); }
+#endif
 #endif

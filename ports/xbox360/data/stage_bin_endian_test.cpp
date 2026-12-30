@@ -39,6 +39,10 @@ int main() {
     assert(native<float>(copy,v+444)==-7.0f && copy[v+444+0x2C]==0x91 && copy[v+492+0x34]==0xC1);
     ::operator delete(copy);
     u(c+212,3);assert(!copy_stage_bin(raw,size));file=before;
+    for(unsigned q=0;q<6;++q){
+        u(c+216,0x11223344|(3u<<(16+q*2)));
+        assert(!copy_stage_bin(raw,size));file=before;
+    }
     u(r+8200,0xFFFFFFFC);assert(!copy_stage_bin(raw,size));file=before;
     u(r+4,8197);assert(!copy_stage_bin(raw,size));file=before;
     u(reg+0x98,360);assert(!copy_stage_bin(raw,size));file=before; // overlap con oggetti

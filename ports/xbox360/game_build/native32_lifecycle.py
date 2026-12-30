@@ -260,5 +260,8 @@ CActMan::CActMan(unsigned * instance, unsigned window) {
     resourceLoading=0;""")
     elif rel=="JSRF/Jet2.cpp":
         text=one(text,"extern CActMan * g_lpActMan;","extern CActMan * g_lpActMan;\nextern \"C\" int Jet2LifecycleClean();")
+        text=one(text,"int main(void) {",'''#include "native_boot_media.hpp"
+int main(void) {
+    if(int status=jet2::xbox360::check_boot_media())return status;''')
         text=one(text,"\treturn result;","\treturn Jet2LifecycleClean() ? result : -1;")
     return text.encode("latin-1")

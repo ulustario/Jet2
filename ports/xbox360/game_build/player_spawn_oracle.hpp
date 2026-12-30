@@ -36,6 +36,13 @@ inline bool loaded(FileManager* fm,CTrtSoundXbox* sound) {
        !texture(bodyKey)||!texture(ribbonKey)||!texture(miscKey)||
        fm->commonSoundUsers!=1||fm->playerSoundUsers[0]!=1||
        !jet2_character_fixture::bank(sound,10,36)||!jet2_character_fixture::bank(sound,11,26))return false;
+    // Un offset rimasto relativo era sufficiente a superare il parser,
+    // ma provocava una lettura a 0x2D68 nel costruttore del collider.
+    for(const auto* stats : {ch->binStats,shared->stats}) {
+        const auto* expected=reinterpret_cast<const BYTE*>(stats)+sizeof(PlayerStatsBlock);
+        if(stats->collider.partCnt!=1||reinterpret_cast<const BYTE*>(stats->collider.parts)!=expected||
+           stats->collider.parts[0].sphere.w!=0.4f)return false;
+    }
     for(int id : {0,1,5,9})
         if(!ch->models[id]||ch->models[id]!=FileGet(eFILETYPE_CURRENT_PLAYER,0,0,id))return false;
     for(int id : {0x4C,0x55,0x56,0x105}) {

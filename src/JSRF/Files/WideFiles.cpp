@@ -288,6 +288,9 @@ CameraAnim * WideLoadCameraSized(const CameraDisc * disc, UINT entrySize, UINT p
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 bool WideParsePlayerBin(const void * data, UINT size, PlayerStatsBlock * &stats, PlayerTables * &tables,
 	Motion * (&motions)[0x149], CameraAnim * (&cameras)[4]) {
+	static_assert(offsetof(PlayerStatsBlock, collider)==0xB40 && offsetof(ColliderSphere, parts)==0);
+	static_assert(offsetof(FrameFlagLists, count)==0x1F0 && sizeof(PlayerFlagList)==16);
+	static_assert(offsetof(PlayerFlagList, flags)==4);
 	static_assert(offsetof(PlayerStatsBlock, animationParts)==0xB58 && sizeof(PlayerStatsBlock)==0x2D68);
 	static_assert(offsetof(PlayerTables, frameFlagLists)==0x900 && sizeof(PlayerTables)==0xAF4);
 	static_assert(sizeof(ColliderSpherePart)==0x24);

@@ -77,6 +77,22 @@ inline bool player_parameter_records(const void* data,std::size_t size,Animation
     }
     stats=s; tables=t; return true;
 }
+// Le copie normalizzate conservano gli offset relativi per i lettori wide.
+// Il layout PPC32, invece, viene consumato direttamente come PlayerStatsBlock
+// e PlayerTables. Applicare una sola volta, dopo la validazione di tutti i record.
+inline void bind_player_offset(std::uint8_t* field,std::uint32_t base) {
+    std::uint32_t offset;
+    std::memcpy(&offset,field,sizeof offset);
+    if(offset) {
+        const std::uint32_t address=base+offset;
+        std::memcpy(field,&address,sizeof address);
+    }
+}
+inline void bind_player_tables(std::uint8_t* block,std::uint32_t base) {
+    std::uint32_t lists;
+    std::memcpy(&lists,block+0xAF0,sizeof lists);
+    for(std::size_t i=0;i<lists;++i)bind_player_offset(block+0x904+i*16,base);
+}
 template<class Motion,class Bone,class Vec,class Angles,class Cam,class Path,class VK,class SK,
          class Stats,class Tables,std::size_t Motions,std::size_t Cameras,class Owner>
 bool load_player_bin(const void* data,std::size_t size,Stats*& stats,Tables*& tables,
@@ -97,6 +113,10 @@ bool load_player_bin(const void* data,std::size_t size,Stats*& stats,Tables*& ta
         if (s) ::operator delete(s);
         if (t) ::operator delete(t);
         return false;
+    }
+    if constexpr(sizeof(void*)==4) {
+        if(s)bind_player_offset(s+0xB40,static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(s)));
+        if(t)bind_player_tables(t,static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(t)));
     }
     if (s) {
         if constexpr(std::is_invocable_v<Owner,const void*,void*,std::size_t>) owner(sr.data,s,sr.size);

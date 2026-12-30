@@ -12,6 +12,7 @@
 #include "JSRF/Sound/CTrtSoundXbox.hpp"
 #include "JSRF/Core/CTextureSlots.hpp"
 #include "MUSASHI/MGameGL.hpp"
+#include "native_boot_media.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -92,6 +93,7 @@ int main() {
         jet2_core_log("JET2_SYNTHETIC_SEQUENCE FAIL: fixture marker or isolation");
         return 1;
     }
+    if(int status=jet2::xbox360::check_boot_media())return status;
     g_lpActMan=new CActMan(nullptr,0);
     if(!g_lpActMan||g_lpActMan->m_InitState<0)
         return finish(2,"JET2_SYNTHETIC_SEQUENCE FAIL: constructor");

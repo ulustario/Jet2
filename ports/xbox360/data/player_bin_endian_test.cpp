@@ -55,15 +55,39 @@ int main() {
     auto load=[&](){return load_player_bin<Motion,Bone,Vec,Angles,Cam,Path,VK,SK>(data,total,stats,tables,motions,cameras,own);};
     assert(load() && owned==4 && raw==snapshot);
     assert(src[0]==data+mo && src[1]==data+ca && src[2]==data+st && src[3]==data+ta);
-    assert(get<int>(stats,0)==1234 && get<float>(stats,8)==-7.5f && get<std::uint32_t>(stats,0xB40)==player_stats_size);
+    // Gli indirizzi nel blocco a 32 bit devono essere direttamente leggibili
+    // dal consumatore. Sul PC wide gli offset restano relativi.
+    const std::uint32_t statsBase=sizeof(void*)==4?static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(stats)):0;
+    const std::uint32_t tablesBase=sizeof(void*)==4?static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(tables)):0;
+    assert(get<int>(stats,0)==1234 && get<float>(stats,8)==-7.5f && get<std::uint32_t>(stats,0xB40)==statsBase+player_stats_size);
     assert(get<float>(stats,player_stats_size)==42.f && get<std::uint32_t>(stats,player_stats_size+0x20)==0x11223344);
     auto sb=stats->bytes;assert(sb[0xB58]==1 && sb[0xB59]==2 && sb[0xB5A]==3 && sb[0xB5B]==4);
     assert(get<float>(stats,0x1328)==-3.f && get<std::uint32_t>(stats,0x1334)==5);
     assert(get<float>(stats,0x1648)==9.f && get<float>(stats,0x1648+0x50)==11.f);
     assert(sb[0x1648+0x44]==0xD4 && sb[0x1648+0x47]==0xA1); // padding raw
-    assert(get<int>(tables,0)==-2 && get<float>(tables,0x300)==-2.f && get<std::uint32_t>(tables,0x904)==player_tables_size);
+    assert(get<int>(tables,0)==-2 && get<float>(tables,0x300)==-2.f && get<std::uint32_t>(tables,0x904)==tablesBase+player_tables_size);
     auto tb=reinterpret_cast<const std::uint8_t*>(tables);assert(tb[player_tables_size]==11 && tb[player_tables_size+3]==14);
     assert(motions[0]->keys[0].arrays.translation[0].z==3.f && cameras[0]->path->position[0].value.z==9.f);
+    if constexpr(sizeof(void*)==4) {
+        assert(get<float*>(stats,0xB40)[0]==42.f);
+        assert(get<std::uint8_t*>(tables,0x904)[3]==14);
+    }
+    // Prova anche su host la rilocazione PPC, con basi diverse e una
+    // seconda lista vuota. I record inattivi e i quattro byte restano intatti.
+    auto* player=copy_player_stats(data+st,ssize);
+    auto* keys=copy_player_tables(data+ta,tsize);
+    assert(player && keys);
+    bind_player_offset(player+0xB40,0x10000000);
+    assert(get<std::uint32_t>(player,0xB40)==0x10002D68);
+    const std::uint32_t two=2, marker=0xFF00AABB;
+    std::memcpy(keys+0xAF0,&two,sizeof two);
+    std::memcpy(keys+0x924,&marker,sizeof marker);
+    bind_player_tables(keys,0x20000000);
+    assert(get<std::uint32_t>(keys,0x904)==0x20000AF4);
+    assert(!get<std::uint32_t>(keys,0x914)&&get<std::uint32_t>(keys,0x924)==marker);
+    assert(keys[player_tables_size]==11&&keys[player_tables_size+3]==14&&raw==snapshot);
+    ::operator delete(player);
+    ::operator delete(keys);
     assert(!load() && owned==4);
     for(auto p:built) ::operator delete(p);
     stats=nullptr;tables=nullptr;motions[0]=nullptr;cameras[0]=nullptr;owned=0;

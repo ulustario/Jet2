@@ -43,6 +43,9 @@ assert [dtor.index(x) for x in order] == sorted(dtor.index(x) for x in order)
 assert "this->m_renderTargetKey0=0xffffffffu;" in act
 assert "if(this->m_renderTargetKey1==0xffffffffu)" in act
 assert "m_lpActTbl[id]==leaf" in act
+main=out["JSRF/Jet2.cpp"]
+assert main.count("check_boot_media()")==1
+assert main.index("check_boot_media()")<main.index("new CActMan")<main.index("->RunMainLoop()")
 assert "return Jet2LifecycleClean() ? result : -1;" in out["JSRF/Jet2.cpp"]
 assert apply_lifecycle_fixups("JSRF/Other.cpp",b"irrelevant")==b"irrelevant"
 print("PASS: strict source lifecycle staging, ownership order, partial-init and ID bounds")

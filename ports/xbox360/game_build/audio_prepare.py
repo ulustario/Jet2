@@ -141,8 +141,18 @@ def transform(name, s):
     if name == "adx_stmc.c":
         s=replace(s,"Sint32 ADXSTM_Init(void)\n{\n\tmemset","Sint32 ADXSTM_Init(void)\n{\n\tcvFsInit();\n\tmemset")
         s=replace(s,"Sint32 i;\n\tfor (i = 0; i < adxstmf_rtim_num; i++) {","Sint32 i;\n\tif (!fh || !sj || base<0 || size<0 || adxstmf_rtim_num<0 || adxstmf_rtim_ofst<0 || adxstmf_rtim_ofst>40 || adxstmf_rtim_num>40-adxstmf_rtim_ofst) return 0;\n\tfor (i = 0; i < adxstmf_rtim_num; i++) {")
-        s=replace(s,"stm->eosSct = (stm->size + 0x7ff) / 2048;","stm->eosSct = stm->size / 2048 + (stm->size % 2048 != 0);")
-        s=replace(s,"(stm->size + 0x7ff) / 0x800","stm->eosSct")
+        # EOF fisico e EOS logico sono distinti: ADXT mette eosSct=INT_MAX
+        # sui file non-loop dopo il decode header. Confrontare tell con EOS
+        # invece che size lasciava il server stat=2 per sempre all'EOF.
+        s=replace(s,"Sint32 ADXSTM_Init(void)\n{","static Sint32 adxstm_file_sectors(const ADX_STM *stm)\n{\n\treturn stm->size / 2048 + (stm->size % 2048 != 0);\n}\n\nSint32 ADXSTM_Init(void)\n{")
+        s=replace(s,"stm->eosSct = (stm->size + 0x7ff) / 2048;","stm->eosSct = adxstm_file_sectors(stm);")
+        s=replace(s,"n = (stm->size + 0x7ff) / 2048;","n = adxstm_file_sectors(stm);")
+        s=replace(s,"if (ADXSTM_Tell(stm) >= (stm->size + 0x7ff) / 0x800)","if (ADXSTM_Tell(stm) >= adxstm_file_sectors(stm))")
+        # Non spezzare il loop: la callback EOS puo' aver gia' ricercato
+        # l'inizio del loop. Si ricalcola tell DOPO la callback come l'originale.
+        s=replace(s,"if (stm->busy == 0) {\n\t\tif (sj != 0", "if (stm->busy == 0 && stm->stat == 2) {\n\t\tif (sj != 0")
+        s=replace(s,"pos = stm->eosSct;\n\t\t\t\tpos -= ADXSTM_Tell(stm);","pos = stm->eosSct;\n\t\t\t\tif (pos > adxstm_file_sectors(stm)) pos=adxstm_file_sectors(stm);\n\t\t\t\tpos -= ADXSTM_Tell(stm);")
+        s=replace(s,"if (n == 0) {\n\t\t\t\t\tsj->vtbl->UngetChunk","if (n <= 0) {\n\t\t\t\t\tsj->vtbl->UngetChunk")
         s=replace(s,"cvFsTell(stm->fh);\n\t}\n\treturn stm;","cvFsTell(stm->fh);\n\t} else cvFsClose(fh);\n\treturn stm;",2)
     if name == "adx_tlk2.c":
         s=replace(s,"(void)adxt_build;\n\tADXT_Stop(adxt);\n\tADXCRS_Lock();\n\tadxt->stm","(void)adxt_build;\n\tif (!adxt) return;\n\tADXT_Stop(adxt);\n\tADXCRS_Lock();\n\tif (adxt->used!=1) { ADXCRS_Unlock(); return; }\n\tadxt->used=2;\n\tadxt->ercode=0;\n\tadxt->stm")

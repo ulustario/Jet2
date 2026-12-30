@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 18:43 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 18:49 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -101,8 +101,14 @@ Ultima campagna [52802094515](https://github.com/ulustario/Jet2/actions/runs/528
 - [Correzione PSB0](https://github.com/ulustario/Jet2/commit/8082153937924a181f2355f4f0cb9665a1bded5e) isolata: tutti gli 11 blob originali contengono header e 60 DWORD little-endian; CPU PowerPC interpretava nativamente i quattro byte del tag PSB0 in ordine opposto. Ora lettura esplicita, controllo del buffer e conversione verso D3DPIXELSHADERDEF senza bypass del driver/handle. Test host GCC/UBSan su tutti 660 DWORD, buffer disallineato, tutte le 244 lunghezze troncate e tag invalido PASS; TU originale DeviceLights in staging verifica il tipo ABI. Sul PPC/Xenia ancora da provare.
 - Prossimo candidato: [cache compilatore](https://github.com/ulustario/Jet2/commit/3d80081de814d46627c66dce77d802d709b0912e) opzionale, limite 384 MiB, identità toolchain e gate cold/warm con equivalenza byte ELF32BE; nessuna sloppiness, fallback esplicito senza cache. Test shell/Python/YAML host PASS, accelerazione target non misurata.
 
+## Campagna 28 — 30 dicembre, 18:49 CET
+- [Commit d08b57e](https://github.com/ulustario/Jet2/commit/d08b57e6a253c10d9c51de89b1707f1707baf2ff), [run 52806162208](https://github.com/ulustario/Jet2/actions/runs/52806162208) avviata una sola volta. Include la conversione PSB0, correzione distruzione globale CCarriedBall e arresto renderer.
+- Il PC di crash teardown mappato con NM/ELF è CActMan::GetAction(eACTID)+0x10, chiamante CCarriedBall::~CCarriedBall+0x24; la variabile globale g_lpActMan è nulla dopo teardown o nel test preinit che non crea il manager. Correzione del solo distruttore target con stessa guardia nulla già presente in Reset/costruttore; test corpo reale UBSan e staging TU PASS, senza bypass quando manager esistente.
+- [Worker renderer](https://github.com/ulustario/Jet2/commit/b464ed74f0f3aecd579202746fe7821f31966ba7): InitDevice perdeva due handle (VBlank/Watchdog), Release non arrestava worker. Ora handle veri conservati, stop atomico, risveglio FrontEvent, join limitato e chiusura handle dopo conferma; timer vblank pulito dal proprietario, callback rimossa, niente risorse liberate se worker non confermato. Hook teardown dopo audio e prima shader. Test host effettivo con thread/condvar, blocco e risveglio, due avvii/arresti, idempotenza PASS; test lifecycle, abort missione ASan/UBSan, PSB0 11/660, 410/410 staging e YAML/Bash68 PASS. Il target resta da verificare.
+- Cache ccache opzionale verificata lato host, nuovo gate target cold/warm e invalidazione, limite 384 MiB. Nessuna stima di accelerazione reale prima delle misure. Cattura offscreen distinta resta isolata finché il primo boot funziona.
+
 ## Errori aperti e prossima campagna
-- Integrare la correzione PSB0 verificata host e risolvere il crash di teardown con mappe/stack reali; ripetere boot, sequence, missione e preinitclock senza indebolire gli oracoli. Valutare cattura GPU offscreen e cache soltanto tramite gate veri. Per gioco completo e display fisico occorre ancora il collaudo con copia autorizzata locale.
+- Confermare sul target la correzione PSB0 e del teardown integrate in campagna28; ripetere boot, sequence, missione e preinitclock senza indebolire gli oracoli. Valutare cattura GPU offscreen e cache soltanto tramite gate veri. Per gioco completo e display fisico occorre ancora il collaudo con copia autorizzata locale.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area

@@ -38,4 +38,9 @@ Nella run 52770368316, quattro step non concluse: Frame mixer, loader nativi, in
 - Rilasciare solo dopo il collaudo; mantenere sorgenti, log essenziali, binari stabili e cache selettiva (niente accumulo di temporanei).
 
 ## Dossier per area
-Le sezioni tecniche dettagliate sono in preparazione in parallelo e verranno integrate qui, con riferimenti verificabili. Questo documento è l'indice ufficiale di avanzamento: non usa percentuali arbitrarie basate sul semplice numero di sorgenti.
+- [Formati binari, endian e asset](progress/ENDIAN_ASSETS.md)
+- [SIMD, matematica e flusso renderer](progress/SIMD_RENDER_FLOW.md)
+- [GPU, shader, display e test pixel](progress/GPU.md)
+- In preparazione: ambiente riproducibile, build/core, CPU/memoria e audio/controller.
+
+Questo documento è l'indice ufficiale di avanzamento: non usa percentuali arbitrarie basate sul semplice numero di sorgenti.

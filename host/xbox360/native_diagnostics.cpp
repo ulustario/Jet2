@@ -131,6 +131,9 @@ void HostLog(const char* fmt,...) {
     va_list args;va_start(args,fmt);format(line,sizeof(line),fmt,args);va_end(args);
     xsdk_log_write("%s",line);
 }
+extern "C" void HostLogLine(const char* line) {
+    HostLog("%s",line?line:"");
+}
 void HostEvent(const char* fmt,...) {
     va_list args;va_start(args,fmt);record("host",fmt,args);va_end(args);
 }

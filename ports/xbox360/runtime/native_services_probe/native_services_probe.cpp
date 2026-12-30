@@ -21,6 +21,27 @@ int run_save_codec_probe();
 int run_diagnostics_probe();
 namespace {
 const unsigned char static_bytes[16]={1,2,3};
+int integer_alias() {
+    static_assert(sizeof(LARGE_INTEGER)==8 && sizeof(ULARGE_INTEGER)==8);
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    static_assert(offsetof(LARGE_INTEGER,HighPart)==0 && offsetof(LARGE_INTEGER,LowPart)==4);
+    static_assert(offsetof(ULARGE_INTEGER,HighPart)==0 && offsetof(ULARGE_INTEGER,LowPart)==4);
+#else
+    static_assert(offsetof(LARGE_INTEGER,LowPart)==0 && offsetof(LARGE_INTEGER,HighPart)==4);
+#endif
+    LARGE_INTEGER s{};
+    s.QuadPart=0x1122334455667788LL;
+    if(s.HighPart!=0x11223344||s.LowPart!=0x55667788||s.u.HighPart!=0x11223344||s.u.LowPart!=0x55667788)return 1;
+    s.u.HighPart=-1;s.u.LowPart=0xabcdef01;
+    if(s.QuadPart!=(-4294967296LL+0xabcdef01LL))return 2;
+    ULARGE_INTEGER u{};
+    u.QuadPart=0xfedcba9876543210ULL;
+    if(u.HighPart!=0xfedcba98||u.LowPart!=0x76543210||u.u.HighPart!=0xfedcba98||u.u.LowPart!=0x76543210)return 3;
+    u.u.HighPart=0x12345678;u.u.LowPart=0xabcdef01;
+    if(u.QuadPart!=0x12345678abcdef01ULL)return 4;
+    std::puts("XENON_INTABI PASS: native signed/unsigned QuadPart aliases HighPart/LowPart");
+    return 0;
+}
 int ownership_and_memory(){
     auto* p=static_cast<unsigned char*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
     if(!p||!HostOwns(p)||IsBadReadPtr(p,4096))return 1;
@@ -62,6 +83,8 @@ int ownership_and_memory(){
 }
 }
 int main(){
+    const int alias=integer_alias();
+    if(alias){std::printf("XENON_INTABI FAIL %d\n",alias);return alias;}
     const int ownership=ownership_and_memory();
     if(ownership){std::printf("XENON_NATIVE_OWNERSHIP FAIL %d\n",ownership);return ownership;}
     if(const int r=run_diagnostics_probe())return 20+r;

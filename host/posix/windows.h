@@ -162,16 +162,24 @@ typedef DWORD COLORREF;
 
 #pragma pack(push, 8)
 
+// Le due metà numeriche fanno alias di QuadPart in ordine CPU, a differenza di
+// FILETIME/OVERLAPPED che sono campi espliciti del contratto Win32.
+#if defined(JET2_XBOX360_TARGET) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define JET2_HOST_INTEGER_PARTS(H) H HighPart; DWORD LowPart;
+#else
+#define JET2_HOST_INTEGER_PARTS(H) DWORD LowPart; H HighPart;
+#endif
 typedef union _LARGE_INTEGER {
-	struct { DWORD LowPart; LONG HighPart; };
-	struct { DWORD LowPart; LONG HighPart; } u;
+	struct { JET2_HOST_INTEGER_PARTS(LONG) };
+	struct { JET2_HOST_INTEGER_PARTS(LONG) } u;
 	LONGLONG QuadPart;
 } LARGE_INTEGER;
 typedef union _ULARGE_INTEGER {
-	struct { DWORD LowPart; DWORD HighPart; };
-	struct { DWORD LowPart; DWORD HighPart; } u;
+	struct { JET2_HOST_INTEGER_PARTS(DWORD) };
+	struct { JET2_HOST_INTEGER_PARTS(DWORD) } u;
 	ULONGLONG QuadPart;
 } ULARGE_INTEGER;
+#undef JET2_HOST_INTEGER_PARTS
 typedef struct _FILETIME { DWORD dwLowDateTime, dwHighDateTime; } FILETIME;
 typedef struct _SYSTEMTIME { WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds; } SYSTEMTIME;
 typedef struct _OVERLAPPED {

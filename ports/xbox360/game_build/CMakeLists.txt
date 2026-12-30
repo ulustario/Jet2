@@ -19,6 +19,23 @@ target_include_directories(jet2_game_core PUBLIC
 set_target_properties(jet2_game_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
 # Il costruttore inline originale viene chiamato da altre unità: deve essere emesso.
 target_compile_options(jet2_game_core PRIVATE -include xtl_calling.hpp -fkeep-inline-functions -ffunction-sections -fdata-sections -Wno-write-strings -ffp-contract=off -fno-strict-aliasing)
+option(JET2_USE_REAL_MATH "Collega le vere unità MUSASHI e rimuove le fixture matematiche" OFF)
+set(JET2_MATH_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../x64" CACHE PATH "Directory CPU native SIMD e legacy")
+if(JET2_USE_REAL_MATH)
+  if(NOT EXISTS "${JET2_MATH_ROOT}/xbox360/portable_sse.hpp")
+    message(FATAL_ERROR "Integrare prima il modulo SIMD nativo")
+  endif()
+  target_sources(jet2_game_core PRIVATE
+    "${SOURCE}/MUSASHI/MMath.cpp" "${SOURCE}/MUSASHI/MMatrix.cpp"
+    "${SOURCE}/MUSASHI/CollisionPlane.cpp" "${SOURCE}/MUSASHI/MatrixStack.cpp"
+    "${SOURCE}/MUSASHI/MatrixQuaternions.cpp")
+  target_include_directories(jet2_game_core PRIVATE "${JET2_MATH_ROOT}/xbox360" "${JET2_MATH_ROOT}/include" "${SOURCE}/MUSASHI")
+  target_compile_definitions(jet2_game_core PUBLIC JET2_REAL_MATH)
+  target_compile_options(jet2_game_core PRIVATE -frounding-math -fno-fast-math)
+  if(JET2_CORE_HOST)
+    target_compile_definitions(jet2_game_core PRIVATE JET2_XBOX360_SIMD_TEST)
+  endif()
+endif()
 add_library(jet2_game_bootstrap STATIC ${JET2_BOOTSTRAP_SOURCES})
 target_link_libraries(jet2_game_bootstrap PUBLIC jet2_game_core)
 set_target_properties(jet2_game_bootstrap PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
@@ -27,6 +44,9 @@ target_compile_options(jet2_game_bootstrap PRIVATE -include xtl_calling.hpp -ffu
 option(JET2_LINK_BOOTSTRAP "Link del main originale con i backend reali" OFF)
 set(JET2_BOOTSTRAP_LIBRARIES "" CACHE STRING "Librerie reali dei backend nativi (nessuna fixture)")
 if(JET2_LINK_BOOTSTRAP)
+  if(NOT JET2_USE_REAL_MATH)
+    message(FATAL_ERROR "Il gioco richiede le implementazioni originali MUSASHI")
+  endif()
   if(NOT JET2_BOOTSTRAP_LIBRARIES)
     message(FATAL_ERROR "Fornire i backend reali prima del link del gioco")
   endif()

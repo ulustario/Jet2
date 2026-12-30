@@ -21,3 +21,6 @@
 #define fmax game_fmax
 #define rint game_rint
 #endif
+
+// PPC32 nativo: il qualificatore MSVC di puntatore a 32 bit non altera l\u0027ABI.
+#define __ptr32

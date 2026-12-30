@@ -286,3 +286,31 @@ danno diagnostiche e simboli, inclusi quelli diretti forniti e rimanenti.
 Non avviare un eseguibile gioco finché i simboli operativi non hanno
 implementazioni native e i percorsi errore di inizializzazione sono
 verificati. Le fixture restano esclusivamente nel test.
+
+## Matematica MUSASHI reale e hook BE
+
+Opzione -DJET2_USE_REAL_MATH=ON con repository contenente il modulo
+x64/xbox360/portable_sse.hpp dell'agente SIMD. Il target riusa le cinque
+unità effettive MMath/MMatrix/CollisionPlane/MatrixStack/MatrixQuaternions
+e le implementazioni originali GameHelpers. Niente mock di vDistSquared,
+PushMatrix/LoadMatrix/TransformVertex/PopMatrix o IsInVolume nel test:
+i casi GraphSearch con matrice e regioni dentro/fuori dal cubo usano ora
+quelle funzioni reali. Lo stato stack del test è memoria locale allineata
+e inizializzata come l'originale; non è un'implementazione finta di
+VirtualAlloc. Link GC elimina le routine inizializzazione non usate dal
+test. Il gioco vero richiede invece il servizio memoria nativo.
+Il test host ha prodotto JET2_REAL_GAME_MATH PASS (16 oggetti effettivi
+del sottogruppo necessario, archivio, link e runtime con tutti i marker).
+Il gate PPC necessita della toolchain; JET2_LINK_BOOTSTRAP impone ora
+JET2_USE_REAL_MATH e lista esplicita di librerie backend.
+
+Preparazione BE opzionale e rigorosa: dopo integrazione del modulo
+ports/xbox360/native32_endian.py e sue trasformazioni WIDE approvate,
+```sh
+python3 -B ports/xbox360/game_build/prepare_game.py --native-endian --output build/game-native-be
+```
+Il flag non applica wide.py in blocco: usa apply_native32_endian
+per-file prima dei fixup math/core, con SHA sorgente/preparato registrati.
+Se il modulo manca il comando fallisce esplicitamente. Il helper BE
+è stato verificato dall'agente endian su dieci file, la combinazione con
+questo target deve ancora essere provata dopo merge.

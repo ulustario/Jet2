@@ -3,6 +3,12 @@
 request reads nsct sectors of secsize bytes, overlapped or, with wxci_rdmode set, blocking. */
 #include <xtl.h>
 #include "cri.h"
+#ifdef JET2_XBOX360_TARGET
+#include "wxci_sector.h"
+#include <limits.h>
+#include <stdlib.h>
+#include <stdio.h>
+#endif
 
 typedef __int64 Sint64;
 
@@ -49,6 +55,11 @@ extern void HostLogLine(const char *line);   // host/log.cpp
 
 extern void *memset(void *, int, unsigned int);
 #pragma intrinsic(memset)
+#ifdef JET2_XBOX360_TARGET
+#define WXCI_FORMAT(out, ...) snprintf(out, sizeof(out), __VA_ARGS__)
+#else
+#define WXCI_FORMAT(out, ...) wsprintf(out, __VA_ARGS__)
+#endif
 
 static const char *const volatile wxci_build = "\nWXCI/XB Ver.1.15 Build:Dec 10 2001 17:51:36\n";
 
@@ -59,7 +70,14 @@ void wxCiSetRootDir(char *s)
 		wxci_root_dir[0] = 0;
 		return;
 	}
+	#ifdef JET2_XBOX360_TARGET
+	if (!jet2_wxci_path(wxci_root_dir, sizeof(wxci_root_dir), "", s)) {
+		wxci_root_dir[0] = 0;
+		return;
+	}
+#else
 	lstrcpyA(wxci_root_dir, s);
+#endif
 }
 
 // Address: 0x00140130
@@ -70,6 +88,12 @@ void wxci_wait(void)
 	Sint64 t0;
 	Sint64 t1;
 	level = wxCrsForceUnlock();
+#ifdef JET2_XBOX360_TARGET
+	// Non monopolizzare un core mentre il worker effettua I/O.
+	Sleep(1);
+	wxCrsRestoreLock(level);
+	return;
+#endif
 	QueryPerformanceCounter((LARGE_INTEGER *)&t0);
 	do {
 		level += wxCrsForceUnlock();
@@ -136,7 +160,11 @@ WXCI *wxci_alloc(void)
 // Address: 0x00140290
 void wxci_reset_hn(WXCI *h)
 {
+	#ifdef JET2_XBOX360_TARGET
+	h->nsect = h->size / 0x800 + (h->size % 0x800 != 0);
+#else
 	h->nsect = (h->size + 0x7ff) / 0x800;
+#endif
 	h->secsize = 0x800;
 	h->pos = 0;
 	h->buf = 0;
@@ -225,6 +253,14 @@ Sint32 wxCiReqRd(WXCI *h, Sint32 nsct, void *buf)
 	c = n;
 	if (n >= 0x200)
 		c = 0x200;
+	#ifdef JET2_XBOX360_TARGET
+	if (h->secsize <= 0 || pos < 0 || c < 0 ||
+	    pos > INT_MAX / h->secsize || c > INT_MAX / h->secsize) {
+		h->stat = 3;
+		wxCrsUnlock();
+		return 0;
+	}
+#endif
 	off = h->secsize * pos;
 	bytes = h->secsize * c;
 	h->nreq = c;
@@ -239,6 +275,7 @@ Sint32 wxCiReqRd(WXCI *h, Sint32 nsct, void *buf)
 	h->started = 1;
 	h->busy = 0;
 	wxCrsUnlock();
+	#ifndef JET2_XBOX360_TARGET
 	if (wxci_rdmode == 0) {
 		if (bytes % 0x800 != 0 || bytes < 0) {
 			wxci_call_errfn(0, "E0109151:illegal read size.");
@@ -253,6 +290,7 @@ Sint32 wxCiReqRd(WXCI *h, Sint32 nsct, void *buf)
 			return 0;
 		}
 	}
+#endif
 	return h->nreq;
 }
 
@@ -261,12 +299,20 @@ void wxci_wait_trans_comp(WXCI *h)
 {
 	Sint32 i;
 	for (i = 0; i < 25000; i++) {
+		#ifdef JET2_XBOX360_TARGET
+		Sint32 busy;
+		wxCrsLock();
+		busy = h->busy;
+		wxCrsUnlock();
+		if (!busy) return;
+#else
 		if (h->busy == 0)
 			return;
 		if (wxci_rdmode == 0)
 			SleepEx(0, 1);
 		else
 			h->busy = 0;
+#endif
 		wxci_wait();
 	}
 	if (wxci_err_func != 0)
@@ -305,7 +351,12 @@ void wxCiSetSctLen(WXCI *h, Sint32 size)
 			wxci_err_func(wxci_err_obj, "E0040302:handl is null.", h);
 		return;
 	}
+	#ifdef JET2_XBOX360_TARGET
+	if (size <= 0 || size % 32 != 0 || h->stat == 2 ||
+	    h->secsize <= 0 || h->pos < 0 || h->pos > INT_MAX / h->secsize) {
+#else
 	if (h->secsize % 32 != 0) {
+#endif
 		if (wxci_err_func != 0)
 			wxci_err_func(wxci_err_obj, "E0040303:invalidate size.", 0);
 		return;
@@ -313,9 +364,17 @@ void wxCiSetSctLen(WXCI *h, Sint32 size)
 	old = h->secsize;
 	bytes = h->pos * old;
 	h->secsize = size;
+	#ifdef JET2_XBOX360_TARGET
+	h->nsect = h->size / size + (h->size % size != 0);
+#else
 	h->nsect = (h->size + size - 1) / size;
+#endif
 	h->pos = bytes / size;
+	#ifdef JET2_XBOX360_TARGET
+	h->lastbytes = h->nreq >= 0 && h->nreq <= INT_MAX / size ? h->nreq * size : 0;
+#else
 	h->lastbytes = h->nreq * size;
+#endif
 }
 
 // Address: 0x001406A0
@@ -335,14 +394,19 @@ HANDLE wxci_open_without_cache(const char *fname)
 	Sint32 level;
 	HANDLE hf;
 	level = wxCrsForceUnlock();
+	#ifdef JET2_XBOX360_TARGET
+	// Il server CRI possiede il worker; il kernel target non ha I/O asincrono nativo.
+	hf = CreateFile(fname, 0x80000000, 1, 0, 3, 0x10000000, 0);
+#else
 	if (wxci_rdmode == 0)
 		hf = CreateFile(fname, 0x80000000, 1, 0, 3, 0x70000000, 0);
 	else
 		hf = CreateFile(fname, 0x80000000, 1, 0, 3, 0x10000000, 0);
+#endif
 	if (hf == (HANDLE)-1) {
 		// the original left the lock released here
 		wxCrsRestoreLock(level);
-		wsprintf(wxci_err_str, "E0092911:can not open '%s'.(wxCiOpen)", fname);
+		WXCI_FORMAT(wxci_err_str, "E0092911:can not open '%s'.(wxCiOpen)", fname);
 		HostLogLine(wxci_err_str);
 		if (wxci_err_func != 0)
 			wxci_err_func(wxci_err_obj, wxci_err_str, 0);
@@ -357,14 +421,26 @@ Uint32 wxci_get_fsize_without_cache(const char *fname)
 {
 	Sint32 level;
 	HANDLE hf;
+	#ifndef JET2_XBOX360_TARGET
 	WIN32_FIND_DATA fd;
+#endif
 	Uint32 size;
+	#ifdef JET2_XBOX360_TARGET
+	DWORD high = 0;
+	hf = wxci_open_without_cache(fname);
+	if (!hf) return 0;
+	level = wxCrsForceUnlock();
+	size = GetFileSize(hf, &high);
+	CloseHandle(hf);
+	wxCrsRestoreLock(level);
+	return high || size > INT_MAX ? 0 : size;
+#else
 	level = wxCrsForceUnlock();
 	hf = FindFirstFile(fname, &fd);
 	if (hf == (HANDLE)-1) {
 		// same here
 		wxCrsRestoreLock(level);
-		wsprintf(wxci_err_str, "E0040201:can not open '%s'.(wxCiGetFileSize)", fname);
+		WXCI_FORMAT(wxci_err_str, "E0040201:can not open '%s'.(wxCiGetFileSize)", fname);
 		HostLogLine(wxci_err_str);
 		if (wxci_err_func != 0)
 			wxci_err_func(wxci_err_obj, wxci_err_str, 0);
@@ -374,6 +450,7 @@ Uint32 wxci_get_fsize_without_cache(const char *fname)
 	size = fd.nFileSizeLow;
 	wxCrsRestoreLock(level);
 	return size;
+#endif
 }
 
 // Address: 0x001407E0
@@ -382,9 +459,31 @@ Sint32 wxci_start_trans(WXCI *h)
 	Sint32 r;
 	DWORD nread;
 	wxCrsLock();
+#ifdef JET2_XBOX360_TARGET
+	if (!h->used || h->stat != 2 || !h->started || h->busy) {
+		wxCrsUnlock();
+		return 0;
+	}
+#endif
 	h->started = 0;
 	h->busy = 1;
 	wxCrsUnlock();
+	#ifdef JET2_XBOX360_TARGET
+	// Nessun OVERLAPPED pendente: la lettura avviene nel worker CRI.
+	// EOF parziale valido viene riempito a zero, errore/troncamento imprevisto no.
+	nread = 0;
+	r = SetFilePointer(h->hfile, h->off, 0, 0) == (DWORD)h->off &&
+	    ReadFile(h->hfile, h->buf, h->len, &nread, 0) &&
+	    jet2_wxci_complete(h->buf, h->size, h->off, h->len, nread);
+	wxCrsLock();
+	h->lastbytes = r ? h->len : 0;
+	if (r) h->pos += h->nreq;
+	h->stat = r ? 1 : 3;
+	h->busy = 0;
+	wxCrsUnlock();
+	if (!r) wxci_call_errfn(h, "E0111262:read error occurs.");
+	return r;
+#else
 	if (wxci_rdmode == 0) {
 		h->ov.Offset = h->off;
 		r = ReadFileEx(h->hfile, h->buf, h->len, &h->ov, wxci_trans_comp);
@@ -401,6 +500,7 @@ Sint32 wxci_start_trans(WXCI *h)
 		wxCrsUnlock();
 	}
 	return r;
+#endif
 }
 
 // Address: 0x001408C0
@@ -411,7 +511,7 @@ Sint32 wxci_get_fsize_from_fpath(const char *fname)
 		r = wxci_get_fsize(fname);
 		if (r >= 0)
 			return r;
-		wsprintf(wxci_err_str, "E0109261:'%s' is not in cache.(wxCiGetFileSize)", fname);
+		WXCI_FORMAT(wxci_err_str, "E0109261:'%s' is not in cache.(wxCiGetFileSize)", fname);
 		if (wxci_err_func != 0)
 			wxci_err_func(wxci_err_obj, wxci_err_str, 0);
 	}
@@ -427,8 +527,12 @@ Sint32 wxCiGetFileSize(const char *fname)
 			wxci_err_func(wxci_err_obj, "E0092901:fname is null.(wxCiGetFileSize)", fname);
 		return 0;
 	}
+	#ifdef JET2_XBOX360_TARGET
+	if (!jet2_wxci_path(path, sizeof(path), wxci_root_dir, fname)) return 0;
+#else
 	lstrcpyA(path, wxci_root_dir);
 	lstrcatA(path, fname);
+#endif
 	return wxci_get_fsize_from_fpath(path);
 }
 
@@ -455,13 +559,20 @@ WXCI *wxCiOpen(const char *fname, Sint32 unused, Sint32 rw)
 			wxci_err_func(wxci_err_obj, "E0092910:not enough handle resource.(wxCiOpen)", h);
 		return 0;
 	}
+	#ifdef JET2_XBOX360_TARGET
+	if (!jet2_wxci_path(path, sizeof(path), wxci_root_dir, fname)) {
+		memset(h, 0, sizeof(WXCI));
+		return 0;
+	}
+#else
 	lstrcpyA(path, wxci_root_dir);
 	lstrcatA(path, fname);
+#endif
 	lstrcpyA(h->name, path);
 	if (wxci_get_finfo != 0) {
 		hf = wxci_get_finfo(path, &size);
 		if (hf == 0) {
-			wsprintf(wxci_err_str, "E0109141:'%s' is not in cache.(wxCiOpen)", path);
+			WXCI_FORMAT(wxci_err_str, "E0109141:'%s' is not in cache.(wxCiOpen)", path);
 			wxci_call_errfn(hf, wxci_err_str);
 		} else {
 			h->incache = 1;
@@ -469,12 +580,26 @@ WXCI *wxCiOpen(const char *fname, Sint32 unused, Sint32 rw)
 		}
 	}
 	hf = wxci_open_without_cache(path);
+	#ifdef JET2_XBOX360_TARGET
+	{
+		DWORD high = 0, low = hf ? GetFileSize(hf, &high) : (DWORD)-1;
+		size = high || low > INT_MAX ? -1 : (Sint32)low;
+	}
+#else
 	size = wxci_get_fsize_from_fpath(h->name);
+#endif
 	if (hf == 0) {
 		memset(h, 0, sizeof(WXCI));
 		return 0;
 	}
 opened:
+	#ifdef JET2_XBOX360_TARGET
+	if (size < 0) {
+		if (!h->incache) CloseHandle(hf);
+		memset(h, 0, sizeof(WXCI));
+		return 0;
+	}
+#endif
 	h->hfile = hf;
 	h->size = size;
 	wxci_reset_hn(h);
@@ -491,9 +616,23 @@ void wxCiStopTr(WXCI *h)
 	}
 	if (h->stat == 0)
 		return;
+	#ifdef JET2_XBOX360_TARGET
+	// Impedisce l'avvio tardivo di una richiesta annullata; un worker gia'
+	// partito resta proprietario di buffer/handle fino al completamento.
+	wxCrsLock();
+	h->started = 0;
+	wxCrsUnlock();
+#endif
 	if (h->stat == 2)
 		wxci_wait_trans_comp(h);
 	wxCrsLock();
+#ifdef JET2_XBOX360_TARGET
+	if (h->busy) {
+		wxCrsUnlock();
+		HostLogLine("WXCI: cannot close while native read is in flight");
+		abort();
+	}
+#endif
 	h->started = 0;
 	h->busy = 0;
 	h->stat = 0;
@@ -523,6 +662,7 @@ void wxCiExecHndl(WXCI *h)
 	if (h->stat == 2) {
 		if (h->started == 1)
 			wxci_start_trans(h);
+		#ifndef JET2_XBOX360_TARGET
 		if (h->busy == 1) {
 			if (wxci_rdmode == 0)
 				SleepEx(0, 1);
@@ -534,8 +674,15 @@ void wxCiExecHndl(WXCI *h)
 				h->stat = 1;
 			}
 		}
+#endif
 	}
+#ifdef JET2_XBOX360_TARGET
+	wxCrsLock();
 	wxci_svrflg = 0;
+	wxCrsUnlock();
+#else
+	wxci_svrflg = 0;
+#endif
 }
 
 // Address: 0x00140C30

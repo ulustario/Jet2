@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 16:04 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 16:15 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -9,6 +9,8 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 - [Proposte di opzioni future, solo studio](https://github.com/ulustario/Jet2/blob/xbox360-option-design/ports/xbox360/OPTIONAL_IMPROVEMENTS.md).
 
 ## Stato attuale confermato
+
+Nuova campagna [52778495201](https://github.com/ulustario/Jet2/actions/runs/52778495201) in corso dal commit [e8b35461](https://github.com/ulustario/Jet2/commit/e8b35461159595f632963a376e5b5e8cabffa2b4): fix loader/audio/display, guardie lifecycle e texture, boot del costruttore reale, stress CPU/dati/scene sintetiche da 160/384/672 draw, ADX file, codec S3, clock. La compilazione finale non è ancora confermata.
 Ultima revisione integrata in verifica: [09af2ca](https://github.com/ulustario/Jet2/commit/09af2cabbe260450ded7249f19bbe4d4294fef3a), [run 52774398038](https://github.com/ulustario/Jet2/actions/runs/52774398038): build core e inventario renderer riusciti, test Xenia core riuscito, configurazione main hardware riuscita; compilazione del candidato completo ancora fallita sui blocchi descritti sotto. Ultima revisione con risultati confermati [6d6308c](https://github.com/ulustario/Jet2/commit/6d6308c32a9d62063a7f14e8077a17dc4fe625ad). Ultima campagna [52770368316](https://github.com/ulustario/Jet2/actions/runs/52770368316). La campagna è rossa per compilazioni parziali fallite; numerosi XEX compilati indipendenti sono stati eseguiti con esito positivo. Non confondere il successo di una singola fixture con un gioco completo.
 
 | Area | Stato verificato | Lavoro residuo |
@@ -33,6 +35,7 @@ Ultima revisione integrata in verifica: [09af2ca](https://github.com/ulustario/J
 - [Core PowerPC](https://github.com/ulustario/Jet2/actions/runs/52774398038/job/163350692021) superato, 279 unità originali + 5 matematiche. Inventario renderer compilato, configurazione di link del main hardware riuscita.
 - [Servizi nativi integrati](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18249814211) verificati direttamente: log guest exit0, nuova prova `XENON_ASYNC PASS` (lettura parziale/EOF, callback, thread chiamante, overlapped, pausa cooperativa), più servizi già verificati.
 - [Diagnostica compatta](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18250597672): blocco reale CPlayDemo `__asm nop`, incompatibilità header kernel/Windows nel display, tre errori C++ audio e guardia Git shallow nel mixer. Correzioni isolate in preparazione; alcune già salvate nei rami tecnici. **Non c'è ancora l'XEX completo.**
+- [Device Draw/riuso](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18250418734): 4096 pixel zero errori; pipeline e sampler ciascuno 1 hit/1 miss, un'allocazione UBO da 256 byte; [stencil](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18251646580): 4096 pixel zero errori, depthFail e maschere verificati. Entrambi exit0.
 - Nuovi test sintetici: stress dati su oltre un milione di vertici/indici, stress CPU 279648 visite oggetti e 2048 operazioni heap, font deterministico, ADX numerico file/codec/mixer. I rispettivi test host sono documentati; il nuovo collaudo PowerPC/Xenia resta da fare.
 
 ## Errori aperti e prossima campagna
@@ -55,5 +58,6 @@ Nella run 52770368316, quattro step non concluse: Frame mixer, loader nativi, in
 - [Analisi di riuso del port nativo Xbox 360](progress/PORT_REUSE.md)
 - [Avvio sintetico del costruttore originale](progress/BOOT_SYNTHETIC.md)
 - [Stress CPU e memoria](progress/CPU_STRESS.md)
+- [Criteri di qualità, integrazione e rilascio](progress/QUALITY.md)
 
 Questo documento è l'indice ufficiale di avanzamento: non usa percentuali arbitrarie basate sul semplice numero di sorgenti.

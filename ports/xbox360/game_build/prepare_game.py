@@ -389,7 +389,7 @@ FINAL_PPC_ONLY = (
     "JSRF/Event/PlayerCameraModes.cpp",
     "JSRF/Hud/CTextRenderer.cpp",
 )
-NATIVE_REVERT = frozenset(ACTOR_ORIGINAL + PLAY_ORIGINAL + PPC_NATIVE_ONLY + FINAL_GAME_ORIGINAL + ("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
+NATIVE_REVERT = frozenset(ACTOR_ORIGINAL + PLAY_ORIGINAL + PPC_NATIVE_ONLY + FINAL_GAME_ORIGINAL + ("JSRF/Player/PlayerHelpers.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
                            "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp", "JSRF/Files/CPlayDemo.cpp"))
 BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp")
 NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
@@ -400,7 +400,13 @@ NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
                "JSRF/Files/CacheCarEndingFiles.cpp", "JSRF/Files/CCacheBuilder.cpp",
                "JSRF/Files/FontGarageFiles.cpp", "JSRF/Files/IconAndSprNormLoaders.cpp",
                "JSRF/Mission/CModel.cpp", "JSRF/Files/SaveData.cpp", "JSRF/Stage/StageObjectHelpers.cpp",
-               "JSRF/Files/EffectAndStageObjFiles.cpp", "JSRF/Files/PeopleFiles.cpp") + PPC_NATIVE_ONLY + FINAL_PPC_ONLY
+               "JSRF/Files/EffectAndStageObjFiles.cpp", "JSRF/Files/PeopleFiles.cpp",
+               # Provider del giocatore originale e del runtime MUSASHI:
+               # layout e puntatori a 32 bit, nessun servizio fittizio.
+               "JSRF/Player/PlayerHelpers.cpp",
+               "MUSASHI/AsyncFile.cpp", "MUSASHI/CAlertableThread.cpp",
+               "MUSASHI/CMFile2.cpp", "MUSASHI/CPositionNotifier.cpp",
+               "MUSASHI/Thread.cpp", "MUSASHI/ThreadEntryPoints.cpp", "MUSASHI/ThreadFactory.cpp") + PPC_NATIVE_ONLY + FINAL_PPC_ONLY
 LEGACY_DECLARATIONS = ("xtl_d3d8.h", "xtl_dsound.h", "xgraphics.h")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.

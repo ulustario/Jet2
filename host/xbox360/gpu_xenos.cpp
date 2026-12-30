@@ -209,7 +209,7 @@ public:
         // generateMips o render target cube/3D nascosto.
         if(!desc.width||!desc.height||!desc.depth||!desc.levels||desc.levels>16||desc.samples!=1||
            desc.width>props.limits.maxImageDimension2D||desc.height>props.limits.maxImageDimension2D||
-           desc.depth>props.limits.maxImageDimension3D||desc.generateMips||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1))||
+           desc.depth>props.limits.maxImageDimension3D||desc.generateMips||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1||desc.width>1920||desc.height>1080))||
            (desc.kind==KIND_3D&&desc.levels!=1)||(desc.kind!=KIND_3D&&desc.depth!=1)||
            (desc.format==FORMAT_DEPTH&&(!desc.target||initial)))return nullptr;
         auto* t=new(std::nothrow) Texture;if(!t)return nullptr;

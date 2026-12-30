@@ -40,6 +40,14 @@ int main(){
     DemoPlan p{};auto before=file;
     assert(demo_plan(raw,total,p)&&p.entries.size()==1&&p.players.size()==1&&p.keys.size()==1&&file==before);
     assert(p.mission==0x304&&p.chars[0]==1&&p.players[0].size==68);
+    // Il formato LE sul disco codifica chapter=3, mission=4; su PPC il
+    // DWORD native ha byte[1]==0, ma i campi numerici non cambiano.
+    assert(raw[5]==3&&raw[4]==4);
+    std::array<std::uint8_t,4> nativeBE{}; Writer be(nativeBE.data(),nativeBE.size());
+    assert(be.integer(0,Order::Big,p.mission)&&nativeBE[1]==0);
+    assert(demo_mission_chapter(p.mission)==3&&(p.mission&0xFFu)==4);
+    static_assert(demo_mission_chapter(0xABCD0304u)==3,"chapter is byte 1 of LE disk code");
+
     std::uint16_t input[8]{};assert(demo_input_to_native(raw+stream,16,input));
     assert(input[0]==2&&input[1]==0x1234&&input[2]==0x5678&&input[3]==0xABCD&&input[4]==0x8003);
     auto cam=build_camera_copy<Cam,Path,VK,SK>(raw+key,p.keys[0].size);

@@ -28,6 +28,14 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
                "JSRF/Files/ProgressFileLoaders.cpp","JSRF/Files/FontGarageFiles.cpp","JSRF/Files/LogoFiles.cpp","JSRF/Files/IconAndSprNormLoaders.cpp",
                "JSRF/Files/TitleFiles.cpp","JSRF/Files/CPlayDemo.cpp"):
         selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b]
+        if rel=="JSRF/Files/CPlayDemo.cpp":
+            # LoadedDemo.missionCode è un DWORD numerico già normalizzato
+            # da WideLoadDemoSized; il byte dell'union LE non vale in BE.
+            selected.extend([
+                ('#include "Files.hpp"','#include "Files.hpp"\n#include "Xbox360Demo.hpp"'),
+                ('g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, this->file->bytes[1]);',
+                 'g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, jet2::xbox360::disc::demo_mission_chapter(this->file->missionCode));')
+            ])
     elif rel=="JSRF/Files/CacheCarEndingFiles.cpp":
         selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b]
         selected += [("\t\tSCacheTable * fbuf = this->cacheTableFileBuf;\n\t\tfbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);\n\t\tfor (UINT i = 0; i < this->cacheTableFileBuf->count; i++) {\n\t\t\tUINT * path = (UINT *)&this->cacheTableFileBuf->paths[i];\n\t\t\t*path = *path + (UINT)fbuf;\n\t\t}\n","\t\tif (!WideRelocateCacheTable(this->cacheTableFileBuf,this->fileSize)) {\n\t\t\tVirtualFree(this->cacheTableFileBuf,0,MEM_RELEASE); this->cacheTableFileBuf=NULL;\n\t\t\tthis->cacheTableReadState=2; return FALSE;\n\t\t}\n"),

@@ -118,6 +118,10 @@ class XenosDevice final : public Device {
     VkCommandPool pool=VK_NULL_HANDLE;
     VkCommandBuffer cmd=VK_NULL_HANDLE;
     bool expanded=false,af=false,wireframe=false,display_enabled=false;
+    bool capture_enabled=false,capture_pending=false,capture_valid=false;
+    UINT capture_width=0,capture_height=0;
+    std::uint64_t capture_serial=0;
+    Texture* capture_front=nullptr;
     x::Display display{};
     VkSwapchainKHR swapchain=VK_NULL_HANDLE;
     VkFence acquire_fence=VK_NULL_HANDLE;
@@ -340,14 +344,14 @@ class XenosDevice final : public Device {
         const UINT px=(front->desc.width-w)/2,py=(front->desc.height-h)/2;
         if(w!=front->desc.width||h!=front->desc.height) {
             const float black[]{0,0,0,1};
-            const RECT full{0,0,long(front->desc.width),long(front->desc.height)};
+            const RECT full{0,0,LONG(front->desc.width),LONG(front->desc.height)};
             // Swapchain image only has COLOR_ATTACHMENT usage, so clear is
             // an attachment clear, not a transfer operation.
             ClearColour(front,black,&full,1);
         }
         Draw r{};r.colour=front;r.textures[0]=back;r.vertexShader=present_vs;r.pixelShader=present_ps;
         r.geometry=present_geometry;r.viewport[0]=float(px);r.viewport[1]=float(py);r.viewport[2]=float(w);r.viewport[3]=float(h);
-        r.scissor={long(px),long(py),long(px+w),long(py+h)};
+        r.scissor={LONG(px),LONG(py),LONG(px+w),LONG(py+h)};
         r.samplers[0].address[0]=r.samplers[0].address[1]=ADDRESS_CLAMP;
         r.samplers[0].minLinear=r.samplers[0].magLinear=1;
         r.state.topology=TOPOLOGY_TRIANGLES;r.state.writeMask=15;
@@ -358,7 +362,9 @@ class XenosDevice final : public Device {
     }
 #endif
 public:
-    explicit XenosDevice(bool cpu_indices,bool show=false):expanded(cpu_indices),display_enabled(show){}
+    explicit XenosDevice(bool cpu_indices,bool show=false,UINT capture_w=0,UINT capture_h=0)
+        :expanded(cpu_indices),display_enabled(show),capture_enabled(capture_w&&capture_h),
+         capture_width(capture_w),capture_height(capture_h){}
     bool init() {
         if(x::create_instance(vkGetInstanceProcAddr,display_enabled,instance)!=VK_SUCCESS||
            x::physical_device(vkGetInstanceProcAddr,instance,physical)!=VK_SUCCESS)return false;
@@ -393,6 +399,7 @@ public:
         for(auto& e:pipelines)e.destroy(v.handle);
         for(auto& e:sampler_cache)e.destroy(v.handle);
         for(auto& b:uniform_scratch)b.destroy(v.handle);
+        if(capture_front)Release(capture_front);
         if(present_geometry)Release(present_geometry);
         for(auto* shader:shaders){x::destroy_cached_shader(v.handle,shader->cached);delete shader;}
         if(blank)Release(blank);
@@ -404,7 +411,10 @@ public:
         if(display.surface)vkDestroySurfaceKHR(instance,display.surface,nullptr);
         if(instance)vkDestroyInstance(instance,nullptr);
     }
-    const char* Name() override {return display_enabled?"Xbox 360 Vulkan4Xenon (720p FIFO, synchronous)":"Xbox 360 Vulkan4Xenon (offscreen, synchronous)";}
+    const char* Name() override {
+        if(capture_enabled)return "Xbox 360 Vulkan4Xenon (offscreen frame capture, no display)";
+        return display_enabled?"Xbox 360 Vulkan4Xenon (720p FIFO, synchronous)":"Xbox 360 Vulkan4Xenon (offscreen, synchronous)";
+    }
     Texture * CreateTexture(const TextureDesc& desc,const SubData* initial) override {
         // Prima fase fedele: sample singolo, mip già forniti; niente
         // generateMips o render target cube/3D nascosto.
@@ -733,7 +743,7 @@ public:
         const float k[]{sw>dw?1.0f/dw:0,sh>dh?1.0f/dh:0,float(n),0};
         Draw r{};r.colour=to;r.textures[0]=from;r.vertexShader=present_vs;r.pixelShader=scale_ps[n-1];
         r.geometry=present_geometry;r.viewport[2]=float(dw);r.viewport[3]=float(dh);
-        r.scissor={0,0,long(dw),long(dh)};
+        r.scissor={0,0,LONG(dw),LONG(dh)};
         r.samplers[0].address[0]=r.samplers[0].address[1]=ADDRESS_CLAMP;
         r.samplers[0].minLinear=r.samplers[0].magLinear=1;
         r.state.topology=TOPOLOGY_TRIANGLES;r.state.writeMask=15;
@@ -753,8 +763,30 @@ public:
         (void)front;(void)back;(void)w;(void)h;return false;
 #endif
     }
+    std::uint64_t capture_frame() const {
+        return capture_enabled&&capture_valid&&!capture_pending?capture_serial:0;
+    }
+    bool read_capture(std::uint64_t serial,std::vector<uint8_t>& pixels,UINT& w,UINT& h) {
+        w=h=0;pixels.clear();
+        // Non leggere una cattura già sovrascritta o non ancora conclusa.
+        return serial&&serial==capture_frame()&&Read(capture_front,pixels,w,h);
+    }
     void EndFrame(Texture* back,UINT w,UINT h) override {
 #ifdef JET2_XENOS_DISPLAY
+        if(capture_enabled) {
+            if(capture_pending||!back||!w||!h||w>1920||h>1080)fail("capture EndFrame state");
+            x::FitExtent fitted{};
+            if(!x::fit_display_extent(w,h,capture_width,capture_height,fitted))fail("capture picture size");
+            if(!present_geometry&&!init_compositor())fail("capture compositor");
+            if(!capture_front) {
+                TextureDesc desc{};desc.width=capture_width;desc.height=capture_height;desc.target=true;
+                capture_front=CreateTexture(desc,nullptr);
+            }
+            capture_valid=false;
+            if(!capture_front||!compose(capture_front,back,fitted.width,fitted.height))fail("capture compose");
+            capture_pending=true;
+            return;
+        }
         if(!display_enabled||!swapchain||acquired)fail("EndFrame: display not ready");
         x::FitExtent fitted{};
         if(!x::fit_display_extent(w,h,display.extent.width,display.extent.height,fitted))fail("EndFrame picture size");
@@ -773,6 +805,14 @@ public:
 #endif
     }
     void Present() override {
+        if(capture_enabled) {
+            // EndFrame ha realmente completato il compositing e fence/queue
+            // prima di tornare. Nessuna chiamata WSI e nessun vblank fittizio.
+            if(!capture_pending)return;
+            if(capture_serial==UINT64_MAX)fail("capture serial exhausted");
+            ++capture_serial;capture_pending=false;capture_valid=true;
+            return;
+        }
         if(!display_enabled||!swapchain)fail("Present: offscreen only");
         if(!acquired)return; // Nessun EndFrame pending, come Device desktop.
         VkPresentInfoKHR p{};p.sType=VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;p.swapchainCount=1;
@@ -786,6 +826,14 @@ public:
         if(display_enabled&&!on)std::puts("XENON DISPLAY: FIFO only, VSync cannot be disabled");
     }
     void Resize(UINT width,UINT height) override {
+        if(capture_enabled) {
+            if(capture_pending||!width||!height||width>1920||height>1080)fail("capture Resize state");
+            if(width!=capture_width||height!=capture_height) {
+                Release(capture_front);capture_front=nullptr;capture_valid=false;
+                capture_width=width;capture_height=height;
+            }
+            return;
+        }
         if(!display_enabled||!width||!height||width>1920||height>1080)fail("Resize unsupported");
         // L'output fisico rimane 1280x720; il gioco ricrea i target entro
         // la risoluzione massima, EndFrame conserva rapporto e fa fit allo scanout.
@@ -817,6 +865,23 @@ Device* CreateXenosDisplay(bool cpu_indices) {
 #else
     (void)cpu_indices;return nullptr;
 #endif
+}
+Device* CreateXenosOffscreenCapture(bool cpu_indices,UINT width,UINT height) {
+#ifdef JET2_XENOS_DISPLAY
+    if(!width||!height||width>1920||height>1080)return nullptr;
+    auto* out=new(std::nothrow) XenosDevice(cpu_indices,false,width,height);
+    if(out&&!out->init()){delete out;out=nullptr;}
+    return out;
+#else
+    (void)cpu_indices;(void)width;(void)height;return nullptr;
+#endif
+}
+std::uint64_t XenosCaptureFrame(Device* device) {
+    return device?static_cast<XenosDevice*>(device)->capture_frame():0;
+}
+bool XenosReadCapturedFrame(Device* device,std::uint64_t serial,std::vector<uint8_t>& pixels,UINT& w,UINT& h) {
+    if(!device){pixels.clear();w=h=0;return false;}
+    return static_cast<XenosDevice*>(device)->read_capture(serial,pixels,w,h);
 }
 Device* CreateXenosOffscreen(bool cpu_indices) {
     auto* out=new(std::nothrow) XenosDevice(cpu_indices);

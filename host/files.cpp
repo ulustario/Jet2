@@ -90,6 +90,14 @@ static const std::wstring & SaveFolder() {
 }
 
 std::wstring HostSaveFolder() { return SaveFolder(); }
+#ifdef JET2_XBOX360_TARGET
+std::wstring HostMainSavePath(const char * name) {
+	using namespace jet2::xbox360;
+	const auto route=storage_route(name);
+	if(route.root!=StorageRoot::Save||!lower_equal(route.relative,"jsrfdata.sav"))return {};
+	return SaveFolder()+L"JSRFDATA.SAV";
+}
+#endif
 
 // The game's cache of disc files, rebuilt when missing. Moved here from save\Z (before 0.9.11).
 static const std::wstring & CacheFolder();
@@ -382,9 +390,20 @@ extern "C" int HostStreamFrames(const char * name) {
 	DWORD done = 0;
 	ReadFile(file, h, sizeof h, &done, nullptr);
 	CloseHandle(file);
+#ifdef JET2_XBOX360_TARGET
+	// Header ADX è big-endian indipendentemente dal CPU; niente shift signed o cast overflow.
+	auto readBE=[](const unsigned char* p) {
+		return uint32_t(p[0])<<24 | uint32_t(p[1])<<16 | uint32_t(p[2])<<8 | uint32_t(p[3]);
+	};
+	const auto rate=readBE(h+8),samples=readBE(h+12);
+	if(done!=sizeof h||h[0]!=0x80||!rate)return 0;
+	const uint64_t frames=uint64_t(samples)*60/rate+1;
+	return frames>static_cast<uint64_t>(std::numeric_limits<int>::max())?0:static_cast<int>(frames);
+#else
 	unsigned rate = h[8] << 24 | h[9] << 16 | h[10] << 8 | h[11], samples = (unsigned)h[12] << 24 | h[13] << 16 | h[14] << 8 | h[15];
 	if (done != sizeof h || h[0] != 0x80 || !rate) return 0;
 	return (int)((double)samples * 60 / rate) + 1;
+#endif
 }
 
 extern "C" {

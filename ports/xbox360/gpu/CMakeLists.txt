@@ -165,4 +165,29 @@ if(XENOS_DXC AND XENOS_SPIRV_VAL AND XENOS_XOST_ROOT AND XENOS_GPU_DEVICE_WIN32_
         "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
     target_link_libraries(jet2_xenos_gpu_device_compose PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
     xsdk_add_xex(jet2_xenos_gpu_device_compose NAME "Jet2 Xenos Device compositor gate")
+    add_executable(jet2_xenos_gpu_device_stencil xenos_gpu_device_stencil_probe.cpp
+        "../../../host/xbox360/gpu_xenos.cpp" "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}")
+    set_target_properties(jet2_xenos_gpu_device_stencil PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+    target_compile_options(jet2_xenos_gpu_device_stencil PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    target_include_directories(jet2_xenos_gpu_device_stencil PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${FIXTURE_PACK}"
+        "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
+    target_link_libraries(jet2_xenos_gpu_device_stencil PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
+    xsdk_add_xex(jet2_xenos_gpu_device_stencil NAME "Jet2 Xenos stencil gate")
+    # Solo console fisica. Compilabili in CI, MA non invocare questi XEX in
+    # Xenia: xsdk_present_open non rappresenta una vera uscita video.
+    foreach(DISPLAY_PATH IN ITEMS native expanded)
+        set(TARGET_NAME "jet2_xenos_hardware_display_${DISPLAY_PATH}")
+        add_executable(${TARGET_NAME} EXCLUDE_FROM_ALL xenos_hardware_display_probe.cpp
+            "../../../host/xbox360/gpu_xenos.cpp" "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}")
+        set_target_properties(${TARGET_NAME} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+        target_compile_definitions(${TARGET_NAME} PRIVATE JET2_XENOS_DISPLAY)
+        if(DISPLAY_PATH STREQUAL "expanded")
+            target_compile_definitions(${TARGET_NAME} PRIVATE JET2_XENOS_DISPLAY_SMOKE_EXPANDED)
+        endif()
+        target_compile_options(${TARGET_NAME} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+        target_include_directories(${TARGET_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${FIXTURE_PACK}"
+            "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
+        target_link_libraries(${TARGET_NAME} PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
+        xsdk_add_xex(${TARGET_NAME} NAME "Jet2 360 Display smoke ${DISPLAY_PATH}")
+    endforeach()
 endif()

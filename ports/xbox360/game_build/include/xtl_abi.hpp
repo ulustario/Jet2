@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cstdarg>
 
 #include "xtl_calling.hpp"
 using BYTE = std::uint8_t;
@@ -192,7 +193,8 @@ extern "C" DWORD XCalculateSignatureUpdate(HANDLE,const BYTE*,ULONG);
 extern "C" DWORD XCalculateSignatureEnd(HANDLE,XCALCSIG_SIGNATURE*);
 extern "C" BOOL GetDiskFreeSpaceExA(const char*,ULARGE_INTEGER*,ULARGE_INTEGER*,ULARGE_INTEGER*);
 #define GetDiskFreeSpaceEx GetDiskFreeSpaceExA
-extern "C" DWORD XGetDiskSectorSize(const char*);
+extern "C" DWORD XGetDiskSectorSizeA(const char*);
+#define XGetDiskSectorSize XGetDiskSectorSizeA
 extern "C" void OutputDebugStringA(const char*);
 template<class T,class U> inline T InterlockedExchange(volatile T* value,U desired) noexcept {
 #if defined(JET2_XBOX360_TARGET)
@@ -200,3 +202,76 @@ template<class T,class U> inline T InterlockedExchange(volatile T* value,U desir
 #endif
     return __atomic_exchange_n(value,static_cast<T>(desired),__ATOMIC_SEQ_CST);
 }
+
+// Thread e operazioni file: contratti degli adattatori nativi esistenti.
+using LPTHREAD_START_ROUTINE = DWORD (*)(void*);
+extern "C" HANDLE CreateThread(void*,DWORD,LPTHREAD_START_ROUTINE,void*,DWORD,DWORD*);
+extern "C" [[noreturn]] void ExitThread(DWORD);
+extern "C" DWORD ResumeThread(HANDLE);
+extern "C" DWORD SuspendThread(HANDLE);
+extern "C" BOOL SetThreadPriority(HANDLE,int);
+extern "C" DWORD WaitForSingleObject(HANDLE,DWORD);
+extern "C" BOOL SetFileAttributesA(const char*,DWORD);
+extern "C" BOOL CopyFileA(const char*,const char*,BOOL);
+#define SetFileAttributes SetFileAttributesA
+#define CopyFile CopyFileA
+struct LAUNCH_DATA { BYTE Data[3072]; };
+struct LD_LAUNCH_DASHBOARD { DWORD dwReason,dwContext,dwParameter1,dwParameter2; BYTE Reserved[3072-16]; };
+static_assert(sizeof(LAUNCH_DATA)==3072 && sizeof(LD_LAUNCH_DASHBOARD)==3072, "ABI dashboard");
+extern "C" DWORD XLaunchNewImageA(const char*,LAUNCH_DATA*);
+#define XLaunchNewImage XLaunchNewImageA
+
+struct SYSTEMTIME { WORD wYear,wMonth,wDayOfWeek,wDay,wHour,wMinute,wSecond,wMilliseconds; };
+static_assert(sizeof(SYSTEMTIME)==16,"ABI SYSTEMTIME");
+extern "C" void GetLocalTime(SYSTEMTIME*);
+
+// Layout concordato con host/posix/windows.h, solo il primo slot è il lock.
+struct CRITICAL_SECTION { void* lock; ULONG_PTR unused[3]; LONG LockCount,RecursionCount; HANDLE OwningThread; };
+#if defined(JET2_XBOX360_TARGET)
+static_assert(sizeof(CRITICAL_SECTION)==28 && offsetof(CRITICAL_SECTION,LockCount)==16,"ABI critical section PPC32");
+#endif
+extern "C" void InitializeCriticalSection(CRITICAL_SECTION*);
+extern "C" void EnterCriticalSection(CRITICAL_SECTION*);
+extern "C" void LeaveCriticalSection(CRITICAL_SECTION*);
+extern "C" void DeleteCriticalSection(CRITICAL_SECTION*);
+#define RtlInitializeCriticalSection InitializeCriticalSection
+#define RtlEnterCriticalSection EnterCriticalSection
+#define RtlLeaveCriticalSection LeaveCriticalSection
+inline constexpr DWORD WAIT_OBJECT_0=0, WAIT_TIMEOUT=258, WAIT_FAILED=0xffffffffu, INFINITE=0xffffffffu;
+extern "C" DWORD WaitForMultipleObjects(DWORD,const HANDLE*,BOOL,DWORD);
+extern "C" DWORD WaitForMultipleObjectsEx(DWORD,const HANDLE*,BOOL,DWORD,BOOL);
+extern "C" DWORD WaitForSingleObjectEx(HANDLE,DWORD,BOOL);
+extern "C" HANDLE CreateEventA(void*,BOOL,BOOL,const char*);
+extern "C" BOOL SetEvent(HANDLE);
+extern "C" BOOL ResetEvent(HANDLE);
+extern "C" DWORD GetCurrentThreadId();
+extern "C" DWORD SleepEx(DWORD,BOOL);
+#define GetCurrentThread() reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(-2))
+
+inline constexpr HRESULT CO_E_ALREADYINITIALIZED=static_cast<HRESULT>(0x800401f1u);
+inline constexpr HRESULT HRESULT_FROM_WIN32(DWORD code) noexcept {
+    return static_cast<HRESULT>(code)<=0 ? static_cast<HRESULT>(code) : static_cast<HRESULT>((code & 0xffffu) | 0x80070000u);
+}
+extern "C" HANDLE GetProcessHeap();
+extern "C" void* RtlAllocateHeap(HANDLE,DWORD,SIZE_T);
+#define HeapAlloc RtlAllocateHeap
+extern "C" BOOL HeapFree(HANDLE,DWORD,void*);
+extern "C" BOOL HeapDestroy(HANDLE);
+extern "C" char* lstrcpyA(char*,const char*);
+extern "C" char* lstrcatA(char*,const char*);
+extern "C" int lstrlenA(const char*);
+extern "C" int lstrcmpA(const char*,const char*);
+extern "C" int lstrcmpiA(const char*,const char*);
+extern "C" int GetThreadPriority(HANDLE);
+extern "C" BOOL SetThreadPriorityBoost(HANDLE,BOOL);
+
+inline constexpr UINT GPTR=0x40;
+extern "C" HANDLE GlobalAlloc(UINT,SIZE_T);
+extern "C" HANDLE LocalFree(HANDLE);
+#define GlobalFree LocalFree
+extern "C" BOOL SetRect(RECT*,int,int,int,int);
+extern "C" BOOL CopyRect(RECT*,const RECT*);
+extern "C" DWORD XGetAVPack();
+extern "C" DWORD XGetAudioFlags();
+extern "C" int wvsprintfA(char*,const char*,va_list);
+extern "C" char* _gcvt(double,int,char*);

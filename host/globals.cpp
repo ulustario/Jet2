@@ -1,5 +1,16 @@
 // Data the game writes directly, and the critical section functions it calls by their kernel names
 #include <windows.h>
+#if defined(JET2_XBOX360_TARGET)
+#include "xd3d.h"
+// Condivise con MUSASHI e XTL: dimensioni e tipo esatti, memoria in ordine nativo.
+extern "C" {
+alignas(16) DWORD D3D__RenderState[RS_MAX];
+alignas(16) DWORD D3D__TextureState[4][32];
+DWORD D3D__DirtyFlags;
+WORD * D3D__IndexData;
+}
+#else // Provider desktop, include anche gli adattamenti thread/pad.
+
 
 extern "C" {
 
@@ -39,3 +50,5 @@ __asm__(R"(
 	.zero 64
 	.text
 )");
+
+#endif

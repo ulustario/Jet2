@@ -105,7 +105,6 @@ bool WideParsePlayerDat(const void * data, UINT size, LoadedCharacter * characte
 // Records that `built` (from operator new) is deleted when the file block containing inFile is freed. Call it for
 // each allocation.
 void WideOwn(const void * inFile, void * built);
-// Come WideOwn, con size esatta del derivato se esso contiene sorgenti di altri WideOwn.
 void WideOwnSized(const void * inFile, void * built, size_t builtBytes);
 // Deletes what was recorded for addresses in [block, block + size). The host calls this on every free. Most calls
 // return without a lock or a search.
@@ -394,9 +393,30 @@ bool WideBuildStageObjBin(StageObjFile* file,const void* data,size_t size);
 bool WideBuildCarBin(CarObject* file,const void* data,size_t size);
 bool WideBuildStageObjDat(StageObjFile* file,const void* data,size_t size);
 bool WideBuildCarDat(CarObject* file,const void* data,size_t size);
+bool WideBuildMarkKeys(unsigned group,const void* data,size_t size);
+bool WideBuildMarkModels(unsigned group,const void* data,size_t size);
+bool WideBuildMarkTextures(const void* data,size_t size);
+bool WideBuildMarkMotions(const void* data,size_t size);
+bool WideBuildMarkCamera(const void* data,size_t size);
+struct MiscFiles;
+bool WideBuildMiscDat(MiscFiles* misc,const void* data,size_t size);
+struct ParticleParams;
+struct EffectRecordList;
+bool WideBuildEventEffects(EffectRecordList** lists,UINT* count,const void* bytes,size_t size);
+bool WideBindEventEffects(EffectRecordList* lists,UINT count,const void* bytes,size_t size);
+bool WideLoadEffects(int id,void** data,size_t size);
+bool WideRetainEffectBin(int id,void** data,size_t size);
+bool WideEffectPending(int id);
+void WideClearEffectPending(int id);
+void WideReleaseEffectBinding(ParticleParams* p);
+struct EnemyFile;
+bool WideBuildEnemyBin(EnemyFile* rec,const void* data,size_t size);
+bool WideBuildEnemyDat(EnemyFile* rec,UINT id,const UINT* flags,const void* data,size_t size);
 struct PeopleFile;
 bool WideBuildPeopleBin(PeopleFile* rec,const void* data,size_t size);
 bool WideBuildPeopleDat(PeopleFile* rec,const void* data,size_t size);
+struct MissionBin;
+bool WideNormalizeMissionBin(MissionBin* mission,size_t size);
 struct LoadedMissionDat;
 bool WideBuildMissionDat(LoadedMissionDat* dat,const void* data,size_t size);
 struct CharIconRecord;

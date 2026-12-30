@@ -24,13 +24,15 @@ function(jet2_add_game_audio_runtime target)
     MUSASHI/CMGameSound8.cpp MUSASHI/CSoundBuffer.cpp MUSASHI/CStreamSound.cpp
     MUSASHI/CWave.cpp MUSASHI/RiffEntryPoints.cpp MUSASHI/RiffFileFactory.cpp
     MUSASHI/RiffReader.cpp MUSASHI/SoundBufferPlayback.cpp MUSASHI/SoundFactoryFunctions.cpp
-    MUSASHI/SoundManager.cpp MUSASHI/SoundSystemFactory.cpp
+    MUSASHI/SoundManager.cpp MUSASHI/SoundSystemFactory.cpp MUSASHI/UninitCopySoundBlock.cpp
     MUSASHI/StreamSoundControl.cpp MUSASHI/StreamSoundOpen.cpp MUSASHI/StreamSoundRelease.cpp
     MUSASHI/CMGameInput8.cpp MUSASHI/CDirectInput8.cpp MUSASHI/CDirectInput8Factory.cpp
     MUSASHI/CGamepad.cpp MUSASHI/InputManager.cpp MUSASHI/InputManagerFactory.cpp
     MUSASHI/InputEntryPoints.cpp MUSASHI/CInputDevice.cpp MUSASHI/CInputTracker.cpp
     MUSASHI/CControllerItem.cpp MUSASHI/Controller.cpp MUSASHI/DeviceObject.cpp
     MUSASHI/InputStateTables.cpp MUSASHI/CEventGroup.cpp
+    MUSASHI/EventFactory.cpp MUSASHI/EventFactoryCreate.cpp MUSASHI/EventEntryPoints.cpp
+    MUSASHI/Event.cpp MUSASHI/AlertableThreadEvents.cpp
     MUSASHI/FileStream.cpp MUSASHI/StreamFactory.cpp MUSASHI/StreamFactoryEntries.cpp
     MUSASHI/CMemStream.cpp MUSASHI/MemStreamEntryPoints.cpp MUSASHI/MemStreamFactory.cpp
     MUSASHI/CWindowedStream.cpp MUSASHI/LoopingStream.cpp)
@@ -83,4 +85,27 @@ function(jet2_add_game_audio_runtime target)
   target_compile_definitions(${target} PRIVATE JET2_XBOX360_TARGET=1)
   target_compile_options(${target} PRIVATE -include xtl_calling.hpp -ffunction-sections -fdata-sections
       -Wno-write-strings -ffp-contract=off -fno-strict-aliasing)
+endfunction()
+
+# Chiamare DOPO gli archivi host audio, renderer (timer) e servizi. Riusa la
+# stessa libreria audio del gioco, non ricompila il backend e non simula D3D.
+function(jet2_add_game_audio_init_probe target)
+  cmake_parse_arguments(INIT "" "PREPARED;REPO;AUDIO;HOST_AUDIO" "RUNTIME" ${ARGN})
+  if(NOT TARGET "${INIT_AUDIO}" OR NOT TARGET "${INIT_HOST_AUDIO}" OR
+     NOT INIT_PREPARED OR NOT INIT_REPO OR NOT INIT_RUNTIME)
+    message(FATAL_ERROR "Audio init: fornire archivi audio, host audio, renderer/timer e servizi reali")
+  endif()
+  add_executable(${target}
+      "${INIT_REPO}/ports/xbox360/audio_probe/game_audio_init_probe.cpp"
+      "${INIT_REPO}/ports/xbox360/game_build/native_log.cpp")
+  set_source_files_properties("${INIT_REPO}/ports/xbox360/audio_probe/game_audio_init_probe.cpp"
+    PROPERTIES COMPILE_OPTIONS "-include;xtl_calling.hpp")
+  target_include_directories(${target} PRIVATE "${INIT_PREPARED}/src")
+  target_compile_features(${target} PRIVATE cxx_std_17)
+  target_compile_definitions(${target} PRIVATE JET2_XBOX360_TARGET=1 "__stdcall=" "__cdecl=")
+  target_compile_options(${target} PRIVATE -ffunction-sections -fdata-sections)
+  target_link_libraries(${target} PRIVATE -Wl,--start-group ${INIT_AUDIO}
+      ${INIT_AUDIO}_cri ${INIT_HOST_AUDIO} ${INIT_RUNTIME} -Wl,--end-group)
+  target_link_options(${target} PRIVATE -Wl,--gc-sections)
+  xsdk_add_xex(${target} NAME "Jet2 native sound init")
 endfunction()

@@ -7,6 +7,9 @@ FileManager's enemy free function and the event file readers.
 #ifdef JET2_XBOX360_TARGET
 #include "Xbox360EventDat.hpp"
 #include "Xbox360EventScene.hpp"
+#include "Xbox360EventAssets.hpp"
+#include "WideFiles.hpp"
+#include <memory>
 extern "C" void HostLogLine(const char* line);
 #endif
 #include "EffectAndStageObjFiles.hpp"
@@ -793,7 +796,7 @@ static void parseEventDatDialogue(EventData * info, UINT * file, eLANGUAGE lang)
 // Status: matching
 // Only model kind 1 consumes a record from this section. Each model reserves 30
 // CModel slots; the first slot is populated here and animated copies come later.
-static void parseEventDatModels(EventData * info, void * file) {
+[[maybe_unused]] static void parseEventDatModels(EventData * info, void * file) {
 	if (info->kindCount != 0) {
 		info->partCount = (int *)operator new(info->kindCount * 4);
 		memset(info->partCount, 0, info->kindCount * 4);
@@ -842,7 +845,7 @@ static void parseEventDatModels(EventData * info, void * file) {
 // Address: 0x0002A500
 // Status: matching
 
-static void parseEventDatShadows(EventData * info, void * file) {
+[[maybe_unused]] static void parseEventDatShadows(EventData * info, void * file) {
 	if (info->kindCount != 0) {
 		info->shadowModels = (CShadowModel **)operator new(info->kindCount * 4);
 		memset(info->shadowModels, 0, info->kindCount * 4);
@@ -870,7 +873,7 @@ static void parseEventDatShadows(EventData * info, void * file) {
 // The switch has no default: for another kind models is left uninitialized (an
 // original defect, C4701); VC7 homes it in the dead slot of file, which is what
 // the original loads on that path. The cases are in the original's block order.
-static void parseEventDatLookModels(EventData * info, void * file, int kind) {
+[[maybe_unused]] static void parseEventDatLookModels(EventData * info, void * file, int kind) {
 	file = (BYTE *)file + 0x10;
 	FileSection * section = (FileSection *)file;
 	info->lookModelCounts[kind] = section->count;
@@ -902,7 +905,7 @@ static void parseEventDatLookModels(EventData * info, void * file, int kind) {
 // Address: 0x0002A7D0
 // Status: matching
 // The second memset targets +0xA8 again in the original, leaving +0xAC uncleared.
-static void parseEventDatClothModels(EventData * info, void * file) {
+[[maybe_unused]] static void parseEventDatClothModels(EventData * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	info->clothCount = ((FileSection *)file)->count;
 	if (info->clothCount > 0) {
@@ -931,7 +934,7 @@ static void parseEventDatClothModels(EventData * info, void * file) {
 
 // Address: 0x0002A940
 // Status: matching
-static void parseEventDatTextures(EventData * info, void * file) {
+[[maybe_unused]] static void parseEventDatTextures(EventData * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	info->textureCount = ((FileSection *)file)->count;
@@ -946,7 +949,7 @@ static void parseEventDatTextures(EventData * info, void * file) {
 
 // Address: 0x0002A9B0
 // Status: matching
-static void BindPartModelTextures(EventData * info, void * file) {
+[[maybe_unused]] static void BindPartModelTextures(EventData * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	for (UINT i = 0; i < info->kindCount; i++) {
@@ -960,7 +963,7 @@ static void BindPartModelTextures(EventData * info, void * file) {
 
 // Address: 0x0002AA10
 // Status: matching
-static void BindClothModelTextures(void * file, EventData * info) {
+[[maybe_unused]] static void BindClothModelTextures(void * file, EventData * info) {
 	file = (BYTE *)file + 0x10;
 	FileSection * section = (FileSection *)file;
 	FileSectionEntry * entry = &section->first;
@@ -972,7 +975,7 @@ static void BindClothModelTextures(void * file, EventData * info) {
 
 // Address: 0x0002AA40
 // Status: matching
-static void BindEventMotions(EventData * info, void * file) {
+[[maybe_unused]] static void BindEventMotions(EventData * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	for (UINT i = 0; i < info->motionFileCount + info->extraMotionCount; i++) {
@@ -1030,7 +1033,7 @@ UINT findInEventMappingArray(UINT targetId) {
 
 // Address: 0x0002ABF0
 // Status: matching
-static void parseEventDatEffects(EventData * info, void * file) {
+[[maybe_unused]] static void parseEventDatEffects(EventData * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	info->effectFileCount = ((FileSection *)file)->count;
 	if (info->effectFileCount > 0) {
@@ -1054,7 +1057,7 @@ static void parseEventDatEffects(EventData * info, void * file) {
 
 // Address: 0x0002ACE0
 // Status: matching
-static void BindEventEffects(EventData * info, void * file) {
+[[maybe_unused]] static void BindEventEffects(EventData * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	info->effectFileCount = ((FileSection *)file)->count;
 	if (info->effectFileCount > 0) {
@@ -1074,7 +1077,7 @@ static void BindEventEffects(EventData * info, void * file) {
 // The part textures of one of the three kinds of look models (the same three as
 // parseEventDatLookModels, in the .bin): each model takes those of its entry.
 // The table is chosen by a switch over kind, as in parseEventDatLookModels.
-static inline void BindLookModelTextures(EventData * info, void * file, int kind) {
+[[maybe_unused]] static inline void BindLookModelTextures(EventData * info, void * file, int kind) {
 	file = (BYTE *)file + 0x10;
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	for (UINT i = 0; i < info->lookModelCounts[kind]; i++) {
@@ -1091,6 +1094,148 @@ static inline void BindLookModelTextures(EventData * info, void * file, int kind
 	}
 }
 
+#ifdef JET2_XBOX360_TARGET
+namespace {
+using namespace jet2::xbox360::disc;
+static bool BuildEventAssets(EventData* info,const MapSpan (&group)[8]){
+    std::vector<MapSpan> records[7];
+    for(unsigned i=0;i<7;++i)if(!effect_inline(group[i].data,group[i].size,
+        i==6?EffectKind::Texture:EffectKind::Model,records[i]))return false;
+    size_t own=0,shadow=0;
+    for(UINT i=0;i<info->kindCount;++i)if(info->partSource[i]==1){
+        ++own;if(info->hasShadowModel[i])++shadow;
+        if(info->drawMode[i]<0||info->drawMode[i]>=5)return false;
+    }
+    if(records[0].size()!=own||records[5].size()!=shadow)return false;
+    std::vector<std::unique_ptr<ModelNodes>> nodes[6];
+    for(unsigned i=0;i<6;++i)for(auto r:records[i]){
+        if(!r.data)return false;
+        auto n=std::make_unique<ModelNodes>(r.data,r.size);
+        if(!n->nodes)return false;
+        nodes[i].push_back(std::move(n));
+    }
+    // Textures have their own bounded decoder and rollback.
+    std::vector<DWORD> textures;
+    for(auto r:records[6]){
+        DWORD key=0;
+        if(!r.data||!g_textureSlots.ParseTextureSized(r.data,r.size,key)){
+            for(auto k:textures)g_textureSlots.ReleaseTexture(k);
+            return false;
+        }
+        textures.push_back(key);
+    }
+    if(!WideBuildEventEffects(&info->effectFiles,&info->effectFileCount,group[7].data,group[7].size)){
+        for(auto k:textures)g_textureSlots.ReleaseTexture(k);
+        return false;
+    }
+    info->textureCount=static_cast<UINT>(textures.size());
+    if(info->textureCount){
+        info->textures=static_cast<DWORD*>(operator new(textures.size()*sizeof(DWORD)));
+        memcpy(info->textures,textures.data(),textures.size()*sizeof(DWORD));
+    }
+    if(info->kindCount){
+        info->partCount=static_cast<int*>(operator new(info->kindCount*sizeof(int)));
+        info->parts=static_cast<CModel***>(operator new(info->kindCount*sizeof(CModel**)));
+        info->shadowModels=static_cast<CShadowModel**>(operator new(info->kindCount*sizeof(CShadowModel*)));
+        memset(info->partCount,0,info->kindCount*sizeof(int));
+        memset(info->parts,0,info->kindCount*sizeof(CModel**));
+        memset(info->shadowModels,0,info->kindCount*sizeof(CShadowModel*));
+    }
+    size_t at=0,sh=0;
+    for(UINT i=0;i<info->kindCount;++i){
+        info->parts[i]=static_cast<CModel**>(operator new(30*sizeof(CModel*)));
+        memset(info->parts[i],0,30*sizeof(CModel*));info->isLoaded[i]=1;
+        if(info->partSource[i]!=1)continue;
+        CModel* model;
+        if(info->isLayered[i]){auto m=new CLayeredModel;m->stage23Key=0x102;model=m;}
+        else model=new CModel;
+        info->parts[i][0]=model;info->partCount[i]=1;
+        model->flags=(model->flags|2)&~(4|8);
+        if(info->hasOutline[i])model->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,nodes[0][at++]->nodes);
+        else model->Create(g_pMGameGLInterface,g_drawFactory,nodes[0][at++]->nodes);
+        model->stage1Key=TextureKeyForKind(info->textureKeyKind[i]==0?0:1);
+        constexpr int withWhole[]={5,3,4,5,5},withoutWhole[]={2,0,1,2,2};
+        model->drawMode=(model->wholeMesh?withWhole:withoutWhole)[info->drawMode[i]];
+        model->shaderIndex=1;
+        if(info->hasShadowModel[i]){
+            auto m=new CShadowModel;info->shadowModels[i]=m;m->flags|=2;
+            m->Create(g_pMGameGLInterface,g_drawFactory,nodes[5][sh++]->nodes);
+        }
+    }
+    for(unsigned g=1;g<=4;++g){
+        const auto count=static_cast<UINT>(nodes[g].size());
+        CModel**& table=g==4?info->clothModels:info->lookModels[g-1];
+        if(g==4){info->clothCount=count;if(count){
+            info->clothGrids=static_cast<CClothGrid**>(operator new(count*sizeof(CClothGrid*)));
+            memset(info->clothGrids,0,count*sizeof(CClothGrid*));
+        }}else info->lookModelCounts[g-1]=count;
+        if(!count)continue;
+        table=static_cast<CModel**>(operator new(count*sizeof(CModel*)));
+        memset(table,0,count*sizeof(CModel*));
+        for(UINT i=0;i<count;++i){
+            auto m=new CModel;table[i]=m;m->flags=(m->flags|2)&~(4|8);
+            m->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,nodes[g][i]->nodes);
+            m->stage1Key=TextureKeyForKind(0);m->drawMode=m->wholeMesh?5:2;
+        }
+    }
+    return true;
+}
+static bool BindEventAssets(EventData* info,const void* bytes,size_t size){
+    MapSpan group[9];if(!event_bin_sections(bytes,size,group))return false;
+    std::vector<std::uint8_t> cloth;
+    if(!event_cloth_data(group[0],info->clothCount,cloth))return false;
+    std::vector<MapSpan> rec[7];
+    for(unsigned i=0;i<7;++i){
+        // Camera records have an 8-byte file prefix; validate as motion-sized
+        // opaque record here and validate the actual camera schema below.
+        if(!effect_inline(group[i+1].data,group[i+1].size,
+            i<5?EffectKind::PartKeys:EffectKind::Motion,rec[i]))return false;
+    }
+    size_t own=0,local=0;
+    for(UINT i=0;i<info->kindCount;++i)if(info->partSource[i]==1)++own;
+    if(info->extraMotionCount>65536||info->motionFileCount>65536-info->extraMotionCount)return false;
+    const UINT total=info->motionFileCount+info->extraMotionCount;
+    for(UINT i=0;i<total;++i)if(i>=info->motionFileCount||!info->motionFromEnemy[i])++local;
+    if(rec[0].size()!=own||rec[4].size()!=info->clothCount||rec[5].size()!=local||
+       rec[6].size()!=info->sceneAnimationCount)return false;
+    for(unsigned g=0;g<3;++g)if(rec[g+1].size()!=info->lookModelCounts[g])return false;
+    // Keep typed copies under ownership of the resident BIN.
+    auto copyKeys=[](MapSpan r)->UINT*{
+        if(!r.data)return nullptr;
+        auto p=copy_player_part_keys(r.data,r.size);
+        if(p)WideOwn(r.data,p);
+        return p;
+    };
+    size_t at=0;
+    for(UINT i=0;i<info->kindCount;++i)if(info->partSource[i]==1){
+        auto p=copyKeys(rec[0][at++]);if(!p)return false;
+        info->partTextures[i]=p;info->parts[i][0]->partTextures=p;
+    }
+    for(unsigned g=0;g<4;++g)for(size_t i=0;i<rec[g+1].size();++i){
+        auto p=copyKeys(rec[g+1][i]);if(!p)return false;
+        (g==3?info->clothModels[i]:info->lookModels[g][i])->partTextures=p;
+    }
+    at=0;
+    for(UINT i=0;i<total;++i)if(i>=info->motionFileCount||!info->motionFromEnemy[i]){
+        auto r=rec[5][at++];if(!r.data)return false;
+        info->motions[i]=WideLoadMotionSized(reinterpret_cast<const MotionDisc*>(r.data),r.size);
+        if(!info->motions[i])return false;
+    }
+    for(UINT i=0;i<info->sceneAnimationCount;++i){
+        auto r=rec[6][i];if(!r.data||r.size<8)return false;
+        info->sceneAnimations[i]=WideLoadCameraSized(reinterpret_cast<const CameraDisc*>(r.data+8),r.size,8);
+        if(!info->sceneAnimations[i])return false;
+    }
+    if(!WideBindEventEffects(info->effectFiles,info->effectFileCount,group[8].data,group[8].size))return false;
+    if(!cloth.empty()){
+        auto p=static_cast<BYTE*>(operator new(cloth.size()));if(!p)return false;
+        memcpy(p,cloth.data(),cloth.size());WideOwn(bytes,p);info->binData=p;
+    }
+    return true;
+}
+} // namespace
+#endif
+
 // Address: 0x0002AD60
 // Status: matching
 // The dialogue section uses the item++ form of ParseEnemyBin (entry = part, part = entry,
@@ -1104,7 +1249,9 @@ BOOL FileManager::readEvent() {
 	char path[260] = { 0 };
 	UINT id = this->eventReader.eventId;
 	EventData * info = this->events[id];
+#ifndef JET2_XBOX360_TARGET
 	FileSectionEntry * part;
+#endif
 	switch (this->eventState.progress) {
 	case 0:
 		if (this->eventLoaded[id] != 0) {
@@ -1153,14 +1300,14 @@ BOOL FileManager::readEvent() {
             }
             parseEventDatScene((UINT*)sceneData.data(),info,this->eventState.language);
             if(dialogue) parseEventDatDialogue(info,(UINT*)dialogueData.data(),this->eventState.language);
-            parseEventDatModels(info,entry(3));
-            parseEventDatLookModels(info,entry(4),0);
-            parseEventDatLookModels(info,entry(5),1);
-            parseEventDatLookModels(info,entry(6),2);
-            parseEventDatClothModels(info,entry(7));
-            parseEventDatShadows(info,entry(8));
-            parseEventDatTextures(info,entry(9));
-            parseEventDatEffects(info,entry(10));
+            jet2::xbox360::disc::MapSpan groups[8]{};
+            for(unsigned g=0;g<8;++g)groups[g]={bytes+parts.at[g+3]+16,parts.at[g+4]-parts.at[g+3]-16};
+            if(!BuildEventAssets(info,groups)){
+                HostLogLine("event DAT: invalid model/texture/effect records");
+                VirtualFree(this->eventFileBuf,0,MEM_RELEASE);this->eventFileBuf=0;
+                freeEvent(id);this->eventState.progress=5;this->eventReader.reading=FALSE;
+                return FALSE;
+            }
             if(parts.audioCount) AddWavInfo(info->eventId+100,bytes+parts.audioAt);
 #else
 			part = &this->eventFileBuf->first;
@@ -1199,21 +1346,47 @@ BOOL FileManager::readEvent() {
 			return FALSE;
 		}
 		break;
-	case 2:
+	case 2: {
+#ifdef JET2_XBOX360_TARGET
+        if(info->motionFileCount>65536||info->extraMotionCount>65536-info->motionFileCount){
+            freeEvent(id);this->eventState.progress=5;this->eventReader.reading=FALSE;return FALSE;
+        }
+        if(info->kindCount){info->partTextures=static_cast<UINT**>(operator new(info->kindCount*sizeof(UINT*)));
+            memset(info->partTextures,0,info->kindCount*sizeof(UINT*));}
+        const UINT motionTotal=info->motionFileCount+info->extraMotionCount;
+        if(motionTotal){info->motions=static_cast<Motion**>(operator new(motionTotal*sizeof(Motion*)));
+            memset(info->motions,0,motionTotal*sizeof(Motion*));}
+        if(info->sceneAnimationCount){info->sceneAnimations=static_cast<CameraAnim**>(operator new(info->sceneAnimationCount*sizeof(CameraAnim*)));
+            memset(info->sceneAnimations,0,info->sceneAnimationCount*sizeof(CameraAnim*));}
+#else
 		if (info->kindCount != 0) info->partTextures = (UINT **)operator new(info->kindCount * 4);
 		if (info->motionFileCount != 0) info->motions = (Motion **)operator new((info->motionFileCount + info->extraMotionCount) * 4);
 		if (info->sceneAnimationCount != 0) info->sceneAnimations = (CameraAnim **)operator new(info->sceneAnimationCount * 4);
 		memset(info->partTextures, 0, info->kindCount * 4);
 		memset(info->motions, 0, info->motionFileCount * 4);
 		memset(info->sceneAnimations, 0, info->sceneAnimationCount * 4);
+#endif
 		id = this->eventReader.eventId;
 		strcpy(path, "D:\\Media\\Event\\Event\\");
 		strcat(path, g_eventMappings[findInEventMappingArray(id)].filename);
 		strcat(path, ".bin");
+#ifdef JET2_XBOX360_TARGET
+        if(this->BeginReadFromPath(path,(void**)&this->eventFiles[id]))this->eventState.progress=3;
+        else {freeEvent(id);this->eventState.progress=5;this->eventReader.reading=FALSE;}
+#else
 		this->eventState.progress = this->BeginReadFromPath(path, (void **)&this->eventFiles[id]) ? 3 : 4;
+#endif
 		return FALSE;
+	}
 	case 3:
 		if (this->FinishRead()) {
+#ifdef JET2_XBOX360_TARGET
+            const size_t size=this->pathFileOverlapped.Internal==0?this->pathFileOverlapped.InternalHigh:0;
+            if(!BindEventAssets(info,this->eventFiles[id],size)){
+                HostLogLine("event BIN: invalid model keys/motion/camera/effect records");
+                freeEvent(id);this->eventState.progress=5;this->eventReader.reading=FALSE;return FALSE;
+            }
+#else
 			part = &this->eventFiles[this->eventReader.eventId]->first;
 			info->binData = part + 3;
 			part = (FileSectionEntry *)((BYTE *)this->eventFiles[this->eventReader.eventId] + part->next);
@@ -1239,6 +1412,7 @@ BOOL FileManager::readEvent() {
 				entry = (FileSectionEntry *)((BYTE *)part + entry->next);
 			}
 			BindEventEffects(info, (BYTE *)this->eventFiles[this->eventReader.eventId] + section->next);
+#endif
 			CreateClothGrids(info);
 			this->eventState.progress = 4;
 			return FALSE;
@@ -1279,6 +1453,9 @@ void FileManager::freeEvent(UINT id) {
 					if (effect->mesh != NULL) delete effect->mesh;
 					g_textureSlots.ReleaseTexture(effect->textureKey);
 					ParticleParams * next = effect->next;
+#ifdef JET2_XBOX360_TARGET
+                    WideReleaseEffectBinding(effect);
+#endif
 					operator delete(effect);
 					effect = next;
 				}

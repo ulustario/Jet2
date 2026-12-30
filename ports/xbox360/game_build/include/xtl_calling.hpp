@@ -24,3 +24,5 @@
 
 // PPC32 nativo: il qualificatore MSVC di puntatore a 32 bit non altera l\u0027ABI.
 #define __ptr32
+
+#define __int64 long long

@@ -33,7 +33,7 @@ struct Object {
 	virtual ~Object() {}
 };
 
-struct Apc { PAPCFUNC routine; ULONG_PTR parameter; LPOVERLAPPED_COMPLETION_ROUTINE done; DWORD bytes; OVERLAPPED * overlapped; };
+struct Apc { PAPCFUNC routine; ULONG_PTR parameter; LPOVERLAPPED_COMPLETION_ROUTINE done; DWORD bytes; OVERLAPPED * overlapped; DWORD error = 0; };
 
 struct Thread : Object, sys::Stoppable {
 	Thread() : Object(THREAD) {}
@@ -442,7 +442,7 @@ void * ThreadMain(void * data) {
 
 void RunCalls(Thread * self, std::deque<Apc> & calls) {
 	for (Apc & call : calls) {
-		if (call.done) call.done(0, call.bytes, call.overlapped);
+		if (call.done) call.done(call.error, call.bytes, call.overlapped);
 		else call.routine(call.parameter);
 	}
 }
@@ -933,11 +933,31 @@ HANDLE HostHandleOfFd(int fd) {
 }
 #endif
 
+#ifdef JET2_XBOX360_TARGET
+// L'handle pubblico può essere chiuso da un altro thread mentre una I/O
+// è iniziata. Trattenere l'oggetto (e fd) fino alla conclusione del syscall;
+// non tenere s_lock durante un read/write/seek potenzialmente bloccante.
+struct FileLease {
+	File * file = nullptr;
+	explicit FileLease(HANDLE handle) {
+		Locked locked;
+		file = FindKind<File>(handle,Object::FILE);
+		if (file) ++file->references;
+	}
+	~FileLease() {
+		if (file) { Locked locked; Release(file); }
+	}
+	FileLease(const FileLease&) = delete;
+	FileLease& operator=(const FileLease&) = delete;
+	int fd() const { return file ? file->fd : -1; }
+};
+#else
 static int FdOf(HANDLE handle) {
 	Locked locked;
 	File * file = FindKind<File>(handle, Object::FILE);
 	return file ? file->fd : -1;
 }
+#endif
 
 #ifdef JET2_XBOX360_TARGET
 static bool ValidOffset(const OVERLAPPED * overlapped, DWORD bytes) {
@@ -957,8 +977,12 @@ BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVE
 	}
 #endif
 	const DWORD wanted = bytes;
-	int fd = -1;
 	int64_t base = 0, size = -1, from = 0;
+#ifdef JET2_XBOX360_TARGET
+	FileLease lease(handle);
+	int fd = lease.fd(); // nessuna package Android nel target
+#else
+	int fd = -1;
 	{
 		Locked locked;
 		if (File * file = FindKind<File>(handle, Object::FILE)) {
@@ -971,6 +995,7 @@ BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVE
 			}
 		}
 	}
+#endif
 	if (fd < 0) {
 		SetLastError(ERROR_INVALID_HANDLE);
 		return FALSE;
@@ -998,6 +1023,9 @@ BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVE
 		overlapped->InternalHigh = (ULONG_PTR)total;
 		if (overlapped->hEvent) SetEvent(overlapped->hEvent);
 		if (!total && wanted) {
+#ifdef JET2_XBOX360_TARGET
+			overlapped->Internal = (ULONG_PTR)0xC0000011; // STATUS_END_OF_FILE
+#endif
 			SetLastError(ERROR_HANDLE_EOF);
 			return FALSE;
 		}
@@ -1013,7 +1041,12 @@ BOOL KernelWriteFile(HANDLE handle, const void * buffer, DWORD bytes, DWORD * do
 		return FALSE;
 	}
 #endif
+#ifdef JET2_XBOX360_TARGET
+	FileLease lease(handle);
+	int fd = lease.fd();
+#else
 	int fd = FdOf(handle);
+#endif
 	if (fd < 0) {
 		SetLastError(ERROR_INVALID_HANDLE);
 		return FALSE;
@@ -1051,6 +1084,12 @@ BOOL KernelWriteFile(HANDLE handle, const void * buffer, DWORD bytes, DWORD * do
 
 // Reads now and calls the routine at the thread's next alertable wait
 BOOL ReadFileEx(HANDLE handle, void * buffer, DWORD bytes, OVERLAPPED * overlapped, LPOVERLAPPED_COMPLETION_ROUTINE routine) {
+#ifdef JET2_XBOX360_TARGET
+	if (!overlapped || !routine) {
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+#endif
 	HANDLE event = overlapped->hEvent;   // the caller's own value, not an event
 	overlapped->hEvent = nullptr;
 	DWORD done = 0;
@@ -1059,11 +1098,27 @@ BOOL ReadFileEx(HANDLE handle, void * buffer, DWORD bytes, OVERLAPPED * overlapp
 	if (!ok && GetLastError() != ERROR_HANDLE_EOF) return FALSE;
 	Thread * self = Self();
 	Locked locked;
+	#ifdef JET2_XBOX360_TARGET
+	// ReadFileEx ha completato la syscall, ma consegna il risultato al
+	// prossimo wait alertable del thread chiamante. EOF non e successo.
+	self->calls.push_back({ nullptr, 0, routine, done, overlapped, ok ? 0u : ERROR_HANDLE_EOF });
+#else
 	self->calls.push_back({ nullptr, 0, routine, done, overlapped });
+#endif
 	return TRUE;
 }
 
 BOOL GetOverlappedResult(HANDLE, OVERLAPPED * overlapped, DWORD * bytes, BOOL) {
+#ifdef JET2_XBOX360_TARGET
+	if (bytes) *bytes = 0;
+	if (!overlapped || !bytes) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+	// Tutte le nostre operazioni overlapped sono sincrone alla syscall.
+	// Non fingere successo se il completamento indica EOF o stato sconosciuto.
+	if (overlapped->Internal != 0) {
+		SetLastError(overlapped->Internal == (ULONG_PTR)0xC0000011 ? ERROR_HANDLE_EOF : ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+#endif
 	if (bytes) *bytes = (DWORD)overlapped->InternalHigh;
 	return TRUE;
 }
@@ -1076,6 +1131,10 @@ BOOL SetFilePointerEx(HANDLE handle, LARGE_INTEGER distance, LARGE_INTEGER * now
 		return FALSE;
 	}
 #endif
+#ifdef JET2_XBOX360_TARGET
+	FileLease lease(handle);
+	int fd = lease.fd();
+#else
 	int fd = FdOf(handle);
 	{
 		Locked locked;
@@ -1091,6 +1150,7 @@ BOOL SetFilePointerEx(HANDLE handle, LARGE_INTEGER distance, LARGE_INTEGER * now
 			return TRUE;
 		}
 	}
+#endif
 	off_t at = fd < 0 ? -1 : lseek(fd, (off_t)distance.QuadPart, method == FILE_BEGIN ? SEEK_SET : method == FILE_CURRENT ? SEEK_CUR : SEEK_END);
 	if (at < 0) {
 		SetLastError(fd < 0 ? ERROR_INVALID_HANDLE : ErrorOf(errno));
@@ -1110,6 +1170,11 @@ DWORD SetFilePointer(HANDLE handle, LONG distance, LONG * high, DWORD method) {
 }
 
 BOOL GetFileSizeEx(HANDLE handle, LARGE_INTEGER * size) {
+#ifdef JET2_XBOX360_TARGET
+	if(!size){SetLastError(ERROR_INVALID_PARAMETER);return FALSE;}
+	FileLease lease(handle);
+	int fd=lease.fd();
+#else
 	{
 		Locked locked;
 		File * file = FindKind<File>(handle, Object::FILE);
@@ -1118,8 +1183,9 @@ BOOL GetFileSizeEx(HANDLE handle, LARGE_INTEGER * size) {
 			return TRUE;
 		}
 	}
-	struct stat status;
 	int fd = FdOf(handle);
+#endif
+	struct stat status;
 	if (fd < 0 || fstat(fd, &status)) {
 		SetLastError(ERROR_INVALID_HANDLE);
 		return FALSE;
@@ -1136,13 +1202,30 @@ DWORD GetFileSize(HANDLE handle, DWORD * high) {
 }
 
 BOOL FlushFileBuffers(HANDLE handle) {
+#ifdef JET2_XBOX360_TARGET
+	FileLease lease(handle);
+	int fd=lease.fd();
+	if (fd < 0) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+	if (fsync(fd)!=0) { SetLastError(ErrorOf(errno)); return FALSE; }
+	return TRUE;
+#else
 	int fd = FdOf(handle);
 	return fd >= 0 && fsync(fd) == 0;
+#endif
 }
 
 BOOL SetEndOfFile(HANDLE handle) {
+#ifdef JET2_XBOX360_TARGET
+	FileLease lease(handle);
+	int fd=lease.fd();
+	if (fd < 0) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+	const off_t at=lseek(fd,0,SEEK_CUR);
+	if (at<0 || ftruncate(fd,at)!=0) { SetLastError(ErrorOf(errno)); return FALSE; }
+	return TRUE;
+#else
 	int fd = FdOf(handle);
 	return fd >= 0 && ftruncate(fd, lseek(fd, 0, SEEK_CUR)) == 0;
+#endif
 }
 
 BOOL GetFileAttributesExW(const wchar_t * name, GET_FILEEX_INFO_LEVELS, void * out) {

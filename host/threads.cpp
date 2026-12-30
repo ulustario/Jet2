@@ -61,32 +61,39 @@ void CALLBACK Park(ULONG_PTR parked) {
 // CAlertableThread::Suspend (x64/edits.py HOOKS). Stopped anywhere, the thread could be inside the heap and block
 // everyone else, for good if the game never resumes it (CFileStream with flag 0x80). So it suspends itself at its
 // next alertable wait, and this returns once it has.
-extern "C" void __stdcall HostSuspendThread(HANDLE thread) {
 #if defined(JET2_XBOX360_TARGET)
-	// Non sospendere un thread esterno in un punto arbitrario. Solo una pausa cooperativa
-	// sul suo prossimo wait alertable è permessa. Se già sospeso, incrementa il contatore.
-	if (GetThreadId(thread) == GetCurrentThreadId()) { SuspendThread(thread); return; }
-	if (SuspendThread(thread) != (DWORD)-1) return;
+extern "C" BOOL __stdcall HostTrySuspendAlertableThread(HANDLE thread) {
+	// Solo pausa cooperativa sul prossimo wait alertable del worker. Nessuna
+	// sospensione esterna arbitraria mentre il worker detiene un lock.
+	if (!thread || GetThreadId(thread) == 0) return FALSE;
+	if (GetThreadId(thread) == GetCurrentThreadId()) return SuspendThread(thread) != (DWORD)-1;
+	if (SuspendThread(thread) != (DWORD)-1) return TRUE;
 	HANDLE parked = CreateEventA(nullptr, TRUE, FALSE, nullptr);
 	if (!parked || !QueueUserAPC(Park, thread, (ULONG_PTR)parked)) {
 		if (parked) CloseHandle(parked);
 		OutputDebugStringA("Xbox 360: sospensione cooperativa APC non riuscita\n");
-		return;
+		return FALSE;
 	}
 	HANDLE handles[2] = { parked, thread };
+	BOOL success = FALSE;
 	if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) == WAIT_OBJECT_0) {
-		// L'APC segnala l'evento prima di SuspendThread(self). Attendere l'effettivo contatore,
-		// senza modificare il thread finché non è già sospeso. Termina anche se il thread finisce.
 		for (;;) {
 			DWORD c = SuspendThread(thread);
 			if (c != (DWORD)-1) {
 				ResumeThread(thread);
-				if (c >= 1) break;
+				if (c >= 1) { success = TRUE; break; }
 			} else if (WaitForSingleObject(thread, 0) != WAIT_TIMEOUT) break;
 			Sleep(1);
 		}
 	}
 	CloseHandle(parked);
+	return success;
+}
+#endif
+
+extern "C" void __stdcall HostSuspendThread(HANDLE thread) {
+#if defined(JET2_XBOX360_TARGET)
+	(void)HostTrySuspendAlertableThread(thread);
 #else
 	DWORD count = SuspendThread(thread);
 	if (count == (DWORD)-1) return;

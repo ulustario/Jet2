@@ -82,14 +82,63 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
     if rel=="JSRF/Files/CacheCarEndingFiles.cpp":
         selected.append(("\tbinHeld:\n\t\tif (this->FinishRead()) {\n\t\t\tRelocateSection((FileSection *)reader.file);\n\t\t\treader.entry = &((FileSection *)reader.file)->first;\n\t\t\treader.state = 4;",
                          "\tbinHeld:\n\t\tif (this->FinishRead()) {\n\t\t\tif (!WideBuildCarBin(reader.cur,reader.file,this->fileSize)) return FALSE;\n\t\t\treader.state = 3;"))
+    if rel=="JSRF/Files/FileManagerEnemies.cpp":
+        selected=[("BOOL FileManager::readEnemy() {","CModel* WideMakeEnemyModel(UINT flags,ModelNode* data) {\n\tCModel* model=NULL;\n\tUINT f=0;\n\tif ((flags & 8) != 0) {\n\t\tCShadowModel * skin = new CShadowModel;\n\t\tskin->flags &= ~2;\n\t\tskin->flags |= (flags & 1) << 1;\n\t\tskin->Create(g_pMGameGLInterface, g_drawFactory, data);\n\t\tmodel = skin;\n\t} else if ((flags & 0x10) != 0) {\n\t\tCGizaModel * big = new CGizaModel;\n\t\tbig->Create(g_pMGameGLInterface, g_drawFactory, data);\n\t\tmodel = big;\n\t} else if ((flags & 0x40) != 0) {\n\t\tCLayeredModel * shaded = new CLayeredModel;\n\t\tshaded->flags &= ~4;\n\t\tshaded->flags |= flags & 4;\n\t\tf = flags;\n\t\tif ((f & 0x80) == 0) {\n\t\t\tf = f >> 8 & 1;\n\t\t} else {\n\t\t\tf = f >> 8 & 1 | 2;\n\t\t}\n\t\tshaded->shaderIndex = f;\n\t\tshaded->Create(g_pMGameGLInterface, g_drawFactory, data);\n\t\tshaded->drawMode = ChooseDrawMode(flags, shaded);\n\t\tshaded->stage23Key = 0x102;\n\t\tmodel = shaded;\n\t} else if ((flags & 0x2000) != 0) {\n\t\tCPaintModel * shaded = new CPaintModel;\n\t\tshaded->flags &= ~4;\n\t\tshaded->flags |= flags & 4;\n\t\tf = flags;\n\t\tif ((f & 0x80) == 0) {\n\t\t\tf = f >> 8 & 1;\n\t\t} else {\n\t\t\tf = f >> 8 & 1 | 2;\n\t\t}\n\t\tshaded->shaderIndex = f;\n\t\tshaded->Create(g_pMGameGLInterface, g_drawFactory, data);\n\t\tshaded->drawMode = ChooseDrawMode(flags, shaded);\n\t\tshaded->stage2Key = 0x102;\n\t\tmodel = shaded;\n\t} else {\n\t\tmodel = new CModel;\n\t\tmodel->flags &= ~2;\n\t\tmodel->flags |= (flags & 1) << 1;\n\t\tmodel->flags &= ~4;\n\t\tmodel->flags |= flags & 4;\n\t\tf = flags;\n\t\tif ((f & 0x80) == 0) {\n\t\t\tf = f >> 8 & 1;\n\t\t} else {\n\t\t\tf = f >> 8 & 1 | 2;\n\t\t}\n\t\tmodel->shaderIndex = f;\n\t\tmodel->flags &= ~0x40;\n\t\tmodel->flags |= flags >> 9 & 0x40;\n\t\tmodel->flags &= ~0x10;\n\t\tmodel->flags |= (flags & 2) << 3;\n\t\tmodel->Create(g_pMGameGLInterface, g_drawFactory, data);\n\t\tmodel->drawMode = ChooseDrawMode(flags, model);\n\t}\n\tmodel->flags &= ~0x80;\n\tmodel->flags |= flags >> 1 & 0x80;\n\tmodel->flags &= ~8;\n\tmodel->flags |= flags >> 0xB & 8;\n\tmodel->flags &= ~0x10;\n\tmodel->flags |= (flags & 2) << 3;\n\tif ((flags >> 16 & 1) == 0) {\n\t\tmodel->stage1Key = TextureKeyForKind(0);\n\t} else {\n\t\tmodel->stage1Key = TextureKeyForKind(1);\n\t}\n\tmodel->flags &= ~1;\n\tmodel->flags |= flags >> 0xC & 1;\n\treturn model;\n}\n\nBOOL FileManager::readEnemy() {"),
+                  ("EnemyRecordFrame * record = (EnemyRecordFrame *)((BYTE *)&reader + id * 0x30 - 0x6F8);", "if (id>=24||id==14) return FALSE;\n\tEnemyFile * record = &this->enemyRecords[id];"),
+                  ("this->ParseEnemyDat((EnemyModelFile *)reader.file);","if (!WideBuildEnemyDat(record,id,reader.modelFlags,reader.file,this->fileSize)) return FALSE;"),
+                  ("this->ParseEnemyBin(record->record.file);","if (!WideBuildEnemyBin(record,record->file,this->fileSize)) return FALSE;"),
+                  ("for (UINT i = 0; i < record->record.modelCount; i++) {", "for (UINT i = 0; i < record->record.modelCount; i++) {\n\t\t\tif (!record->record.models[i]) continue;")]
+    if rel=="JSRF/Files/EffectAndStageObjFiles.cpp":
+        selected += [
+            ("LoadEffects(6, (void **)&this->effectFileBuf);","if (!WideLoadEffects(6,(void **)&this->effectFileBuf,this->fileSize)) return FALSE;"),
+            ("RetainEffectBin(6, (void **)&this->effectFileBuf);","if (!WideRetainEffectBin(6,(void **)&this->effectFileBuf,this->fileSize)) return FALSE;"),
+            ("LoadEffects(this->effectId, (void **)&this->effectFileBuf);","if (!WideLoadEffects(this->effectId,(void **)&this->effectFileBuf,this->fileSize)) return FALSE;"),
+            ("RetainEffectBin(this->effectId, (void **)&this->effectFileBuf);","if (!WideRetainEffectBin(this->effectId,(void **)&this->effectFileBuf,this->fileSize)) return FALSE;"),
+            ("void ReleaseEffects(int id) {\n\tif (!g_effectFileStates[id].loaded) return;","void ReleaseEffects(int id) {\n\tif (id<0||id>=25||(!g_effectFileStates[id].loaded&&!WideEffectPending(id))) return;\n\tWideClearEffectPending(id);"),
+            ("ParticleParams * next = record->next;\n\t\t\t\t\toperator delete(record);","ParticleParams * next = record->next;\n\t\t\t\t\tWideReleaseEffectBinding(record);\n\t\t\t\t\toperator delete(record);")]
+    if rel=="JSRF/Files/FileManagerEnemies.cpp":
+        selected += [
+            ("LoadEffects(g_enemyEffectFiles[reader.enemyId], &reader.file);","if (!WideLoadEffects(g_enemyEffectFiles[reader.enemyId],&reader.file,this->fileSize)) return FALSE;"),
+            ("RetainEffectBin(g_enemyEffectFiles[reader.enemyId], &reader.file);","if (!WideRetainEffectBin(g_enemyEffectFiles[reader.enemyId],&reader.file,this->fileSize)) return FALSE;")]
     if rel=="JSRF/Files/PeopleFiles.cpp":
         selected=[('this->ParsePeopleDat(this->peopleFile);','if (!WideBuildPeopleDat(rec,this->peopleFile,this->fileSize)) return FALSE;'),
                   ('this->ParsePeopleBin(rec->file);','if (!WideBuildPeopleBin(rec,rec->file,this->fileSize)) return FALSE;'),
                   ('for (UINT i = 0; i < rec->modelCount; i++) {\n\t\t\tif (i < rec->partTexturesCount)', 'for (UINT i = 0; i < rec->modelCount; i++) {\n\t\t\tif (!rec->models[i]) continue;\n\t\t\tif (i < rec->partTexturesCount)')]
+    if rel=="JSRF/Stage/CSysTagManager.cpp":
+        selected=[("act->SpawnFromRecord((StageObjectSpawn *)&value,","act->SpawnFromRecord((StageObjectSpawn *)value,")]
+        old,new=selected.pop()
+        if text.count(old.encode())!=2: raise RuntimeError("Mission tag spawn pointer expected two sites")
+        text=text.replace(old.encode(),new.encode())
+        return text.replace(b"\n",b"\r\n") if crlf else text
     if rel=="JSRF/Files/FileManager.cpp":
+        selected.append(("this->SetListBins(this->mark.listBin);","if (!WideBuildMarkKeys(0,this->mark.listBin,this->fileSize)) return FALSE;"))
+        selected.append(("this->BuildListModels(this->listDat);","if (!WideBuildMarkModels(0,this->listDat,this->fileSize)) return FALSE;"))
+        selected.append(("this->SetModelBins(this->mark.modelBin);","if (!WideBuildMarkKeys(1,this->mark.modelBin,this->fileSize)) return FALSE;"))
+        selected.append(("this->BuildModels(this->modelDat);","if (!WideBuildMarkModels(1,this->modelDat,this->fileSize)) return FALSE;"))
+        selected.append(("this->SetWallBins(this->mark.wallBin);","if (!WideBuildMarkKeys(2,this->mark.wallBin,this->fileSize)) return FALSE;"))
+        selected.append(("this->BuildWallModels(this->wallDat);","if (!WideBuildMarkModels(2,this->wallDat,this->fileSize)) return FALSE;"))
+        selected.append(("this->SetKeyboard1Bins(this->mark.keyboard1Bin);","if (!WideBuildMarkKeys(3,this->mark.keyboard1Bin,this->fileSize)) return FALSE;"))
+        selected.append(("this->SetKeyboard2Bins(this->mark.keyboard2Bin);","if (!WideBuildMarkKeys(4,this->mark.keyboard2Bin,this->fileSize)) return FALSE;"))
+        selected.append(("this->BuildKeyboard1Models(this->keyboard1Dat);","if (!WideBuildMarkModels(3,this->keyboard1Dat,this->fileSize)) return FALSE;"))
+        selected.append(("this->SetFont1Bins(this->mark.font1Bin);","if (!WideBuildMarkKeys(5,this->mark.font1Bin,this->fileSize)) return FALSE;"))
+        selected.append(("this->BuildFont1Models(this->font1Dat);","if (!WideBuildMarkModels(5,this->font1Dat,this->fileSize)) return FALSE;"))
+        selected.append(("this->ParseMarkTextures(this->texDat);","if (!WideBuildMarkTextures(this->texDat,this->fileSize)) return FALSE;"))
+        selected.append(("this->SetMotionDat(this->motionDat);","if (!WideBuildMarkMotions(this->motionDat,this->fileSize)) return FALSE;"))
+        selected.append(("this->SetCameraDat(this->cameraDat);","if (!WideBuildMarkCamera(this->cameraDat,this->fileSize)) return FALSE;"))
+        selected.append(("this->ParseMiscDat(this->miscDat, this->miscFilesLoading);","if (!WideBuildMiscDat(this->miscFilesLoading,this->miscDat,this->fileSize)) return FALSE;"))
+        selected.append(("resolveMissionBinPtrs(this->pendingMissionBin->buf);","if (!WideNormalizeMissionBin(this->pendingMissionBin->buf,this->fileSize)) return FALSE;"))
         selected.append(("\t\tthis->missionDatReading->recordHeads = (MissionDatRecordHead **)operator new(this->missionDatReading->count * 4);\n\t\tmemset(this->missionDatReading->recordHeads, 0, this->missionDatReading->count * 4);\n\t\tthis->missionDatReading->drawRecords = (BatchDrawRecord **)operator new(this->missionDatReading->count * 4);\n\t\tmemset(this->missionDatReading->drawRecords, 0, this->missionDatReading->count * 4);\n\t\t{\n\t\t\tvoid * file = this->missionDatFile;\n\t\t\tMissionDatRecord * record = (MissionDatRecord *)file;\n\t\t\tHRESULT hr = g_batchBuffer.AllocBuffers();\n\t\t\tif (hr >= 0) {\n\t\t\t\tint index;\n\t\t\t\tdo {\n\t\t\t\t\tMissionDatRecord * cur = record;\n\t\t\t\t\tif (cur->index >= 0 && record->index < (int)this->missionDatReading->count) {\n\t\t\t\t\t\tthis->missionDatReading->recordHeads[record->index] = new MissionDatRecordHead;\n\t\t\t\t\t\t*this->missionDatReading->recordHeads[record->index] = *record;\n\t\t\t\t\t\tFileSection * mesh = &record->mesh;\n\t\t\t\t\t\tRelocateModel(mesh, (ModelNode *)&mesh->first);\n\t\t\t\t\t\tthis->missionDatReading->drawRecords[record->index] = new BatchDrawRecord;\n\t\t\t\t\t\tAppendBatchMesh(this->missionDatReading->drawRecords[record->index], record->index, g_pMGameGLInterface, g_drawFactory, (MeshDescription **)&mesh->first);\n\t\t\t\t\t}\n\t\t\t\t\tindex = cur->index;\n\t\t\t\t\trecord = (MissionDatRecord *)((BYTE *)record + record->size);\n\t\t\t\t} while (index >= 0);\n\t\t\t\tg_batchBuffer.CreateMeshHandle();\n\t\t\t}\n\t\t}\n", "\t\tif (!WideBuildMissionDat(this->missionDatReading,this->missionDatFile,this->fileSize)) return FALSE;\n"))
+    if rel=="JSRF/Files/MarkDefaultFiles.cpp":
+        selected=[("g_textureSlots.LoadFixedKeyTexture(0, (int)this->markDefault.file);","if (!g_textureSlots.LoadFixedKeyTextureSized(0,this->markDefault.file,this->fileSize)) return FALSE;"),
+                  ("g_textureSlots.LoadFixedKeyTexture(1, (int)this->markDefault.file);","if (!g_textureSlots.LoadFixedKeyTextureSized(1,this->markDefault.file,this->fileSize)) return FALSE;")]
+    if rel=="JSRF/Core/CTextureSlots.cpp":
+        selected.append(("UINT CTextureSlots::LoadFixedKeyTexture(int index, UINT texture) {","bool CTextureSlots::LoadFixedKeyTextureSized(int index,const void* bytes,size_t size){\n    if(index<0||index>=2||!bytes||size!=1024u*1024u)return false;\n    UINT key=g_fixedTextureKeys[index],bucket=key&0xFF;\n    TextureSlot* node=nullptr;\n    for(auto found=this->buckets[bucket];found;found=found->next)if(found->key==key){node=found;break;}\n    UINT slot=0;\n    bool existing=node!=nullptr;\n    if(existing){if(node->slot>=500||node->refCount<=0)return false;slot=node->slot;}\n    else{\n        node=this->freeHead;if(!node)return false;\n        while(slot<500&&this->slotUsed[slot])++slot;\n        if(slot>=500)return false;\n    }\n    TextureDesc desc{};desc.data=const_cast<void*>(bytes);\n    desc.dimensions=0x400;desc.flags=0x1000206;desc.levels=0;\n    if(g_pMGameGLInterface->LoadTexture(slot,&desc)<0){if(!existing)g_pMGameGLInterface->FreeTextures(slot);return false;}\n    if(!existing){\n        this->freeHead=node->freeNext;if(!this->freeHead)this->freeTail=NULL;\n        --this->freeCount;this->Link(node,key,bucket);node->slot=slot;this->slotUsed[slot]=TRUE;\n    }\n    return true;\n}\nUINT CTextureSlots::LoadFixedKeyTexture(int index, UINT texture) {"))
+    if rel=="JSRF/Core/CTextureSlots.hpp":
+        selected.append(("UINT LoadFixedKeyTexture(int index, UINT texture);","bool LoadFixedKeyTextureSized(int index,const void* data,size_t size);\n\tUINT LoadFixedKeyTexture(int index, UINT texture);"))
     for a,b in selected:
         text=_replace(text,a,b,rel)
+    if rel=="JSRF/Files/FileManagerEnemies.cpp":
+        text=text.replace(b"record->record.",b"record->")
     if not selected:
         return data
     return text.replace(b"\n",b"\r\n") if crlf else text

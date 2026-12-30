@@ -1,11 +1,12 @@
 // Primo backend concreto gpu::Device per Vulkan4Xenon. Synchronous gate,
 // offscreen: nessun percorso SDL o finto present. Solo build Xbox 360.
-#include "../gpu.h"
+#include "gpu_xenos.hpp"
 #include "../../ports/xbox360/gpu/xenos_device.hpp"
 #include "../../ports/xbox360/gpu/xenos_draw_backend.hpp"
 
 #include "../../ports/xbox360/gpu/xenos_expand_indices.hpp"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +15,11 @@
 #include <vector>
 #ifdef JET2_XENOS_DISPLAY
 #include "jet2_present_sources.h"
+#include "../../ports/xbox360/gpu/xenos_vblank.hpp"
+#include "../../ports/xbox360/gpu/xenos_present_fit.hpp"
+#include <xsdk/present.h>
+#include <xsdk/thread.h>
+#include <time.h>
 #endif
 namespace gpu {
 namespace x=jet2::xbox360::graphics;
@@ -86,6 +92,23 @@ struct Targets {
         *this={};
     }
 };
+struct PipelineEntry {
+    const Shader* vertex=nullptr;const Shader* pixel=nullptr;
+    State state{};VkFormat colour=VK_FORMAT_UNDEFINED,depth=VK_FORMAT_UNDEFINED;
+    unsigned stride=0;std::uint64_t used=0;
+    x::DrawPipeline pipe{};VkDescriptorPool descriptors=VK_NULL_HANDLE;VkDescriptorSet set=VK_NULL_HANDLE;
+    void destroy(VkDevice d) {
+        if(descriptors)vkDestroyDescriptorPool(d,descriptors,nullptr);
+        pipe.destroy(d);*this={};
+    }
+};
+struct SamplerEntry {
+    Sampler state{};VkSampler handle=VK_NULL_HANDLE;std::uint64_t used=0;
+    void destroy(VkDevice d) {
+        if(handle)vkDestroySampler(d,handle,nullptr);
+        *this={};
+    }
+};
 class XenosDevice final : public Device {
     VkInstance instance=VK_NULL_HANDLE;
     VkPhysicalDevice physical=VK_NULL_HANDLE;
@@ -94,7 +117,7 @@ class XenosDevice final : public Device {
     VkPhysicalDeviceMemoryProperties memory{};
     VkCommandPool pool=VK_NULL_HANDLE;
     VkCommandBuffer cmd=VK_NULL_HANDLE;
-    bool expanded=false,af=false,display_enabled=false;
+    bool expanded=false,af=false,wireframe=false,display_enabled=false;
     x::Display display{};
     VkSwapchainKHR swapchain=VK_NULL_HANDLE;
     VkFence acquire_fence=VK_NULL_HANDLE;
@@ -106,6 +129,12 @@ class XenosDevice final : public Device {
     Shader* scale_ps[4]{};
     Texture* blank=nullptr;
     Sampler lastSamplers[4]{};
+    // Cache limitate, solo oggetti reali già creati correttamente. Nessun
+    // oggetto può essere in-flight: ogni submit attende la queue.
+    std::array<PipelineEntry,128> pipelines{};
+    std::array<SamplerEntry,64> sampler_cache{};
+    Buffer uniform_scratch[2]{};
+    std::uint64_t cache_tick=0;XenosReuseStats reuse{};
     std::atomic_flag shaderLock=ATOMIC_FLAG_INIT;
     // Resource operations are synchronous. No resources are freed before
     // queue completion, even if a draw has thrown a Vulkan result.
@@ -127,6 +156,17 @@ class XenosDevice final : public Device {
         VkMemoryAllocateInfo ai{};ai.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;ai.memoryTypeIndex=type;ai.allocationSize=req.size;
         return vkAllocateMemory(v.handle,&ai,nullptr,&out)==VK_SUCCESS;
     }
+    bool write_buffer(const Buffer& buffer,const void* source,std::size_t bytes) {
+        if(!buffer.handle||!source||!bytes||bytes>buffer.bytes)return false;
+        void* p=nullptr;
+        if(vkMapMemory(v.handle,buffer.memory,0,bytes,0,&p)!=VK_SUCCESS)return false;
+        std::memcpy(p,source,bytes);
+        VkMappedMemoryRange r{};r.sType=VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        r.memory=buffer.memory;r.size=VK_WHOLE_SIZE;
+        const auto status=vkFlushMappedMemoryRanges(v.handle,1,&r);
+        vkUnmapMemory(v.handle,buffer.memory);
+        return status==VK_SUCCESS;
+    }
     bool make_buffer(std::size_t bytes,VkBufferUsageFlags usage,const void* source,Buffer& out) {
         if(!bytes)return false;
         VkBufferCreateInfo bi{};bi.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;bi.size=bytes;bi.usage=usage;
@@ -136,16 +176,77 @@ class XenosDevice final : public Device {
         if(!allocate(requirements,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT|((usage&VK_BUFFER_USAGE_TRANSFER_DST_BIT)?VK_MEMORY_PROPERTY_HOST_CACHED_BIT:0),out.memory)||
            vkBindBufferMemory(v.handle,out.handle,out.memory,0)!=VK_SUCCESS){out.destroy(v.handle);return false;}
         out.bytes=bytes;
-        if(source) {
-            void* p=nullptr;
-            if(vkMapMemory(v.handle,out.memory,0,bytes,0,&p)!=VK_SUCCESS){out.destroy(v.handle);return false;}
-            std::memcpy(p,source,bytes);
-            VkMappedMemoryRange r{};r.sType=VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;r.memory=out.memory;r.size=VK_WHOLE_SIZE;
-            auto status=vkFlushMappedMemoryRanges(v.handle,1,&r);
-            vkUnmapMemory(v.handle,out.memory);
-            if(status!=VK_SUCCESS){out.destroy(v.handle);return false;}
-        }
+        if(source&&!write_buffer(out,source,bytes)){out.destroy(v.handle);return false;}
         return true;
+    }
+    bool reuse_uniform(unsigned slot,const void* source,std::size_t bytes) {
+        if(slot>=2||!source||!bytes||bytes>props.limits.maxUniformBufferRange)return false;
+        auto& current=uniform_scratch[slot];
+        if(current.handle&&current.bytes>=bytes)return write_buffer(current,source,bytes);
+        // Crescita geometrica, cap al limite reale del device; solo due
+        // buffer costanti riutilizzati, mai una cronologia per draw.
+        std::size_t capacity=std::min<std::size_t>(256,props.limits.maxUniformBufferRange);
+        while(capacity<bytes) {
+            const auto upper=std::size_t(props.limits.maxUniformBufferRange);
+            capacity=capacity>upper/2?upper:capacity*2;
+        }
+        Buffer next{};
+        if(!make_buffer(capacity,VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,nullptr,next))return false;
+        if(!write_buffer(next,source,bytes)){next.destroy(v.handle);return false;}
+        current.destroy(v.handle);current=next;++reuse.uniform_allocations;
+        return true;
+    }
+    PipelineEntry* pipeline_for(const Draw& r,const Targets& target,unsigned stride) {
+        const auto colour=r.colour->format,depth=r.depth?r.depth->format:VK_FORMAT_UNDEFINED;
+        PipelineEntry* candidate=nullptr;
+        for(auto& e:pipelines) {
+            if(e.pipe.handle&&e.vertex==r.vertexShader&&e.pixel==r.pixelShader&&e.colour==colour&&
+               e.depth==depth&&e.stride==stride&&!std::memcmp(&e.state,&r.state,sizeof(State))) {
+                e.used=++cache_tick;++reuse.pipeline_hits;return &e;
+            }
+            if(!e.pipe.handle) {
+                if(!candidate||candidate->pipe.handle)candidate=&e;
+            } else if(!candidate||(candidate->pipe.handle&&e.used<candidate->used))candidate=&e;
+        }
+        if(!candidate)return nullptr;
+        ++reuse.pipeline_misses;
+        if(candidate->pipe.handle){candidate->destroy(v.handle);++reuse.pipeline_evictions;}
+        // Compatibilità Vulkan: stessi attachment format/samples/subpass.
+        // Load/store, framebuffer e renderPass handle possono cambiare.
+        if(x::create_draw_pipeline(v.handle,target.pass,VK_SAMPLE_COUNT_1_BIT,r.state,r.depth!=nullptr,wireframe,r.stencilRef,
+                r.vertexShader->cached,r.pixelShader->cached,r.vertexShader->attributes,stride,
+                props.limits.maxVertexInputAttributes,candidate->pipe)!=VK_SUCCESS)return nullptr;
+        if(x::material_pool(v.handle,candidate->pipe.material,1,candidate->descriptors)!=VK_SUCCESS) {
+            candidate->destroy(v.handle);return nullptr;
+        }
+        VkDescriptorSetAllocateInfo ai{};ai.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        ai.descriptorPool=candidate->descriptors;ai.descriptorSetCount=1;ai.pSetLayouts=&candidate->pipe.descriptors;
+        if(vkAllocateDescriptorSets(v.handle,&ai,&candidate->set)!=VK_SUCCESS) {
+            candidate->destroy(v.handle);return nullptr;
+        }
+        candidate->vertex=r.vertexShader;candidate->pixel=r.pixelShader;candidate->state=r.state;
+        candidate->colour=colour;candidate->depth=depth;candidate->stride=stride;candidate->used=++cache_tick;
+        return candidate;
+    }
+    VkSampler sampler_for(const Sampler& state) {
+        SamplerEntry* candidate=nullptr;
+        for(auto& e:sampler_cache) {
+            if(e.handle&&!std::memcmp(&e.state,&state,sizeof state)) {
+                e.used=++cache_tick;++reuse.sampler_hits;return e.handle;
+            }
+            if(!e.handle) {
+                if(!candidate||candidate->handle)candidate=&e;
+            } else if(!candidate||(candidate->handle&&e.used<candidate->used))candidate=&e;
+        }
+        if(!candidate)return VK_NULL_HANDLE;
+        ++reuse.sampler_misses;
+        VkSamplerCreateInfo si{};
+        if(!x::sampler_info(state,af,si))return VK_NULL_HANDLE;
+        VkSampler sampler=VK_NULL_HANDLE;
+        if(vkCreateSampler(v.handle,&si,nullptr,&sampler)!=VK_SUCCESS)return VK_NULL_HANDLE;
+        if(candidate->handle){candidate->destroy(v.handle);++reuse.sampler_evictions;}
+        candidate->state=state;candidate->handle=sampler;candidate->used=++cache_tick;
+        return sampler;
     }
     void barrier(Texture* t,VkImageLayout old_layout,VkImageLayout new_layout) {
         VkImageMemoryBarrier b{};b.sType=VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -268,8 +369,8 @@ public:
 #endif
         }
         VkPhysicalDeviceFeatures available{};vkGetPhysicalDeviceFeatures(physical,&available);
-        af=available.samplerAnisotropy;
-        if(x::create_device(vkGetInstanceProcAddr,instance,physical,display.surface,{af,false},v)!=VK_SUCCESS)return false;
+        af=available.samplerAnisotropy;wireframe=available.fillModeNonSolid;
+        if(x::create_device(vkGetInstanceProcAddr,instance,physical,display.surface,{af,wireframe},v)!=VK_SUCCESS)return false;
         vkGetPhysicalDeviceProperties(physical,&props);vkGetPhysicalDeviceMemoryProperties(physical,&memory);
         VkCommandPoolCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         ci.queueFamilyIndex=v.family;ci.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -287,6 +388,9 @@ public:
         return true;
     }
     ~XenosDevice() override {
+        for(auto& e:pipelines)e.destroy(v.handle);
+        for(auto& e:sampler_cache)e.destroy(v.handle);
+        for(auto& b:uniform_scratch)b.destroy(v.handle);
         if(present_geometry)Release(present_geometry);
         for(auto* shader:shaders){x::destroy_cached_shader(v.handle,shader->cached);delete shader;}
         if(blank)Release(blank);
@@ -302,10 +406,23 @@ public:
     Texture * CreateTexture(const TextureDesc& desc,const SubData* initial) override {
         // Prima fase fedele: sample singolo, mip già forniti; niente
         // generateMips o render target cube/3D nascosto.
-        if(!desc.width||!desc.height||!desc.depth||!desc.levels||desc.levels>16||desc.samples!=1||
+        if(desc.kind==KIND_3D&&desc.levels!=1) {
+            std::fprintf(stderr,"JET2 XENOS texture: 3D mip chain unsupported (%u levels)\n",desc.levels);
+            return nullptr;
+        }
+        if(desc.generateMips||desc.samples!=1) {
+            std::fprintf(stderr,"JET2 XENOS texture: unsupported generateMips=%u samples=%u\n",
+                unsigned(desc.generateMips),desc.samples);
+            return nullptr;
+        }
+        if(desc.target&&(desc.width>1920||desc.height>1080)) {
+            std::fprintf(stderr,"JET2 XENOS texture: render target exceeds 1080p (%ux%u)\n",desc.width,desc.height);
+            return nullptr;
+        }
+        if(!desc.width||!desc.height||!desc.depth||!desc.levels||desc.levels>16||
            desc.width>props.limits.maxImageDimension2D||desc.height>props.limits.maxImageDimension2D||
-           desc.depth>props.limits.maxImageDimension3D||desc.generateMips||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1||desc.width>1920||desc.height>1080))||
-           (desc.kind==KIND_3D&&desc.levels!=1)||(desc.kind!=KIND_3D&&desc.depth!=1)||
+           desc.depth>props.limits.maxImageDimension3D||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1))||
+           (desc.kind!=KIND_3D&&desc.depth!=1)||
            (desc.format==FORMAT_DEPTH&&(!desc.target||initial)))return nullptr;
         auto* t=new(std::nothrow) Texture;if(!t)return nullptr;
         t->desc=desc;t->format=format(desc.format);
@@ -504,54 +621,79 @@ public:
         if(g->native.expanded&&(!r.vertexShader->cached.entry||reads_vertex_index(*r.vertexShader->cached.entry))) {
             Release(temporary);return false;
         }
-        Targets target{};x::DrawPipeline pipe{};VkDescriptorPool dp=VK_NULL_HANDLE;VkDescriptorSet set=VK_NULL_HANDLE;
-        Buffer uniforms[2]{};VkSampler samplers[4]{};x::MaterialBindings material{};
-        bool ok=create_targets(r.colour,r.depth,r.whole,target)&&
-            x::create_draw_pipeline(v.handle,target.pass,VK_SAMPLE_COUNT_1_BIT,r.state,r.depth!=nullptr,false,r.stencilRef,
-                r.vertexShader->cached,r.pixelShader->cached,r.vertexShader->attributes,g->stride,
-                props.limits.maxVertexInputAttributes,pipe)==VK_SUCCESS;
+
+        Targets target{};PipelineEntry* pipeline=nullptr;VkSampler samplers[4]{};x::MaterialBindings material{};
+        bool ok=create_targets(r.colour,r.depth,r.whole,target);
+        if(ok){pipeline=pipeline_for(r,target,g->stride);ok=pipeline!=nullptr;}
         if(ok) {
             const void* constants[]{r.vertexConstants,r.pixelConstants};
             const UINT sizes[]{r.vertexConstantBytes,r.pixelConstantBytes};
-            for(unsigned i=0;i<2&&ok;++i)if(pipe.material.stages[i]) {
-                ok=constants[i]&&sizes[i]&&make_buffer(sizes[i],VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,constants[i],uniforms[i]);
-                material.uniform[i]={uniforms[i].handle,0,sizes[i]};
+            for(unsigned i=0;i<2&&ok;++i)if(pipeline->pipe.material.stages[i]) {
+                ok=reuse_uniform(i,constants[i],sizes[i]);
+                material.uniform[i]={uniform_scratch[i].handle,0,sizes[i]};
             }
             for(unsigned i=0;i<4;++i)if(r.textures[i])lastSamplers[i]=r.samplers[i];
-            for(unsigned i=0;i<4&&ok;++i)if(pipe.material.stages[i+2]) {
-                const auto sampler=pipe.material.sampler_for_texture[i];auto* tex=r.textures[i]?r.textures[i]:blank;
+            for(unsigned i=0;i<4&&ok;++i)if(pipeline->pipe.material.stages[i+2]) {
+                const auto sampler=pipeline->pipe.material.sampler_for_texture[i];auto* tex=r.textures[i]?r.textures[i]:blank;
                 if(sampler>=4||!tex||!tex->initialized||tex==r.colour||tex==r.depth){ok=false;break;}
                 material.views[i]=tex->view;material.layouts[i]=VK_IMAGE_LAYOUT_GENERAL;
                 if(!samplers[sampler]) {
-                    VkSamplerCreateInfo si{};
-                    ok=x::sampler_info(lastSamplers[sampler],af,si)&&
-                        vkCreateSampler(v.handle,&si,nullptr,&samplers[sampler])==VK_SUCCESS;
+
+                    samplers[sampler]=sampler_for(lastSamplers[sampler]);ok=samplers[sampler]!=VK_NULL_HANDLE;
                     material.samplers[sampler]=samplers[sampler];
                 }
             }
         }
-        if(ok) {
-            ok=x::material_pool(v.handle,pipe.material,1,dp)==VK_SUCCESS;
-            VkDescriptorSetAllocateInfo ai{};ai.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-            ai.descriptorPool=dp;ai.descriptorSetCount=1;ai.pSetLayouts=&pipe.descriptors;
-            if(ok)ok=vkAllocateDescriptorSets(v.handle,&ai,&set)==VK_SUCCESS&&x::update_material(v.handle,set,pipe.material,material);
-        }
+
+        // Ogni binding richiesto viene riscritto; nessuna texture/sampler
+        // stale del precedente draw può essere usata. Queue sincrona.
+        if(ok)ok=x::update_material(v.handle,pipeline->set,pipeline->pipe.material,material);
         if(ok)ok=begin();
         if(ok) {
             start_pass(target,r.colour);
-            ok=x::record_draw(cmd,r,pipe,set,g->native,r.colour->desc.width,r.colour->desc.height);
+            ok=x::record_draw(cmd,r,pipeline->pipe,pipeline->set,g->native,r.colour->desc.width,r.colour->desc.height);
             vkCmdEndRenderPass(cmd);
             const bool submitted=end();ok=ok&&submitted;
         }
         if(ok){r.colour->initialized=true;if(r.depth)r.depth->initialized=true;}
-        if(dp)vkDestroyDescriptorPool(v.handle,dp,nullptr);
-        for(auto sampler:samplers)if(sampler)vkDestroySampler(v.handle,sampler,nullptr);
-        for(auto& uniform:uniforms)uniform.destroy(v.handle);
-        pipe.destroy(v.handle);target.destroy(v.handle);Release(temporary);
+        target.destroy(v.handle);Release(temporary);
         return ok;
     }
     void Submit(const Draw& r) override {if(!submit(r))fail("Submit unsupported or failed");}
     UINT Samples(UINT) override {return 1;}
+    bool reuse_stats(XenosReuseStats& out) const {
+        out=reuse;out.pipeline_entries=out.sampler_entries=0;out.uniform_retained_bytes=0;
+        for(const auto& e:pipelines)if(e.pipe.handle)++out.pipeline_entries;
+        for(const auto& e:sampler_cache)if(e.handle)++out.sampler_entries;
+        for(const auto& b:uniform_scratch)out.uniform_retained_bytes+=b.bytes;
+        return true;
+    }
+    bool present_counters(XenosPresentCounters& out) {
+        out={};
+#ifdef JET2_XENOS_DISPLAY
+        if(!display_enabled||!swapchain)return false;
+        XsdkPresentStats stats{};xsdk_present_stats(&stats);
+        out={stats.vblanks,stats.flips,stats.missed,stats.late,stats.system_frames};
+        return true;
+#else
+        return false;
+#endif
+    }
+    bool wait_vblank(std::uint32_t previous,std::uint32_t timeout_ms,XenosPresentCounters& out) {
+#ifdef JET2_XENOS_DISPLAY
+        if(!display_enabled||!swapchain){out={};return false;}
+        auto poll=[this](XenosPresentCounters& c){return present_counters(c);};
+        auto pause=[](){return NT_SUCCESS(xsdk_thread_sleep(1));};
+        auto clock=[](std::uint64_t& ms) {
+            timespec t{};
+            if(clock_gettime(CLOCK_MONOTONIC,&t)!=0||t.tv_sec<0||t.tv_nsec<0||t.tv_nsec>=1000000000)return false;
+            ms=std::uint64_t(t.tv_sec)*1000+std::uint64_t(t.tv_nsec)/1000000;return true;
+        };
+        return x::wait_real_vblank(previous,timeout_ms,out,poll,pause,clock);
+#else
+        (void)previous;(void)timeout_ms;out={};return false;
+#endif
+    }
     bool scale_copy(Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh) {
 #ifdef JET2_XENOS_DISPLAY
         if(!to||!from||to==from||!from->initialized||!dw||!dh||!sw||!sh||
@@ -591,6 +733,8 @@ public:
     void EndFrame(Texture* back,UINT w,UINT h) override {
 #ifdef JET2_XENOS_DISPLAY
         if(!display_enabled||!swapchain||acquired)fail("EndFrame: display not ready");
+        x::FitExtent fitted{};
+        if(!x::fit_display_extent(w,h,display.extent.width,display.extent.height,fitted))fail("EndFrame picture size");
         if(vkResetFences(v.handle,1,&acquire_fence)!=VK_SUCCESS)fail("acquire fence reset");
         auto r=vkAcquireNextImageKHR(v.handle,swapchain,UINT64_C(5000000000),VK_NULL_HANDLE,acquire_fence,&current_front);
         if((r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR)||current_front>=fronts.size()||
@@ -598,7 +742,7 @@ public:
         acquired=true;auto& front=fronts[current_front];front.initialized=false;
         if(!begin())fail("front layout begin");
         barrier(&front,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_GENERAL);
-        if(!end()||!compose(&front,back,w,h)||!begin())fail("compose");
+        if(!end()||!compose(&front,back,fitted.width,fitted.height)||!begin())fail("compose");
         barrier(&front,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
         if(!end())fail("present transition");
 #else
@@ -621,9 +765,18 @@ public:
     void Resize(UINT width,UINT height) override {
         if(!display_enabled||!width||!height||width>1920||height>1080)fail("Resize unsupported");
         // L'output fisico rimane 1280x720; il gioco ricrea i target entro
-        // la risoluzione massima, EndFrame centra e ridimensiona il back.
+        // la risoluzione massima, EndFrame conserva rapporto e fa fit allo scanout.
     }
 };
+}
+bool XenosReadReuseStats(Device* device,XenosReuseStats& out) {
+    out={};return device&&static_cast<XenosDevice*>(device)->reuse_stats(out);
+}
+bool XenosReadPresentCounters(Device* device,XenosPresentCounters& out) {
+    out={};return device&&static_cast<XenosDevice*>(device)->present_counters(out);
+}
+bool XenosWaitVBlank(Device* device,std::uint32_t previous,std::uint32_t timeout_ms,XenosPresentCounters& out) {
+    out={};return device&&static_cast<XenosDevice*>(device)->wait_vblank(previous,timeout_ms,out);
 }
 bool XenosScaledCopy(Device* device,Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh) {
     return device&&static_cast<XenosDevice*>(device)->scale_copy(to,dw,dh,from,sw,sh);

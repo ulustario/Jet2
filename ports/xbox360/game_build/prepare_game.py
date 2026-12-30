@@ -277,7 +277,119 @@ PPC_NATIVE_ONLY = (
     "JSRF/Hud/TrickCounter.cpp",
     "JSRF/Actor/Ball.cpp",
 )
-NATIVE_REVERT = frozenset(ACTOR_ORIGINAL + PLAY_ORIGINAL + PPC_NATIVE_ONLY + ("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
+FINAL_GAME_ORIGINAL = (
+    "JSRF/Actor/CPeopleList.cpp",
+    "JSRF/Actor/ChainAttack.cpp",
+    "JSRF/Actor/ThrownPickup.cpp",
+    "JSRF/Core/CLastStage.cpp",
+    "JSRF/Effect/CParticleSystem.cpp",
+    "JSRF/Event/CEventCamera.cpp",
+    "JSRF/Event/FadeManagerExec.cpp",
+    "JSRF/Event/PlayerCamera.cpp",
+    "JSRF/Input/CPlayerInput.cpp",
+    "JSRF/Input/PauseScreenInput.cpp",
+    "JSRF/Input/RoboyMenuInput.cpp",
+    "JSRF/Menu/CCharacterSelectOverlay.cpp",
+    "JSRF/Menu/CCityMap.cpp",
+    "JSRF/Menu/CCopSpawnView.cpp",
+    "JSRF/Menu/CItemPicture.cpp",
+    "JSRF/Menu/GarageMusicPage.cpp",
+    "JSRF/Menu/PauseMapItems.cpp",
+    "JSRF/Menu/PauseScreen.cpp",
+    "JSRF/Menu/RoboyMenuFull.cpp",
+    "JSRF/Mission/CNoiseTank.cpp",
+    "JSRF/Mission/CTalkEvent.cpp",
+    "JSRF/Mission/Countdown.cpp",
+    "JSRF/Mission/MissionMachine.cpp",
+    "JSRF/Mission/MissionObjectManager.cpp",
+    "JSRF/Mission/NoiseTankGroup.cpp",
+    "JSRF/Menu/OptionsPage.cpp",
+    "JSRF/Menu/COptionsPage.hpp",
+    "JSRF/Hud/CTextRenderer.cpp",
+    "JSRF/Hud/CTextRenderer.hpp",
+    "JSRF/Stage/CStageObjectSet.cpp",
+    "JSRF/Event/PlayerCameraModes.cpp",
+    "JSRF/Effect/CLensFlare.cpp",
+    "JSRF/Event/CEventPlayer.cpp",
+    "JSRF/Files/EventFiles.cpp",
+    "JSRF/Mission/CMission.cpp",
+)
+FINAL_GAME_CORE = (
+    "JSRF/Actor/CPeopleList.cpp",
+    "JSRF/Actor/ChainAttack.cpp",
+    "JSRF/Actor/ThrownPickup.cpp",
+    "JSRF/Core/CLastStage.cpp",
+    "JSRF/Effect/CParticleSystem.cpp",
+    "JSRF/Effect/FixedLightDirections.cpp",
+    "JSRF/Effect/RibbonTrail.cpp",
+    "JSRF/Event/CEventCamera.cpp",
+    "JSRF/Event/Event.cpp",
+    "JSRF/Event/FadeManagerExec.cpp",
+    "JSRF/Event/PlayerCamera.cpp",
+    "JSRF/Files/CFlagList.cpp",
+    "JSRF/Files/EffectModels.cpp",
+    "JSRF/Files/EffectTables.cpp",
+    "JSRF/Files/TalkEventFiles.cpp",
+    "JSRF/Input/CPlayerInput.cpp",
+    "JSRF/Input/ClearScreenInput.cpp",
+    "JSRF/Input/PauseScreenInput.cpp",
+    "JSRF/Input/RoboyMenuInput.cpp",
+    "JSRF/Input/VersusModeSelectInput.cpp",
+    "JSRF/Menu/CCharacterSelectOverlay.cpp",
+    "JSRF/Menu/CCityMap.cpp",
+    "JSRF/Menu/CCopSpawnView.cpp",
+    "JSRF/Menu/CItemPicture.cpp",
+    "JSRF/Menu/GarageMusicPage.cpp",
+    "JSRF/Menu/GridCursor.cpp",
+    "JSRF/Menu/PauseMapItems.cpp",
+    "JSRF/Menu/PauseScreen.cpp",
+    "JSRF/Menu/RoboyMenuFull.cpp",
+    "JSRF/Mission/CNoiseTank.cpp",
+    "JSRF/Mission/CTalkEvent.cpp",
+    "JSRF/Mission/Countdown.cpp",
+    "JSRF/Mission/MissionMachine.cpp",
+    "JSRF/Mission/MissionObjectManager.cpp",
+    "JSRF/Mission/MissionOverlay.cpp",
+    "JSRF/Mission/MissionOverlayObjects.cpp",
+    "JSRF/Mission/MissionWindowInterface.cpp",
+    "JSRF/Mission/MissionWindowParts.cpp",
+    "JSRF/Mission/NoiseTankGroup.cpp",
+    "JSRF/SharedTables.cpp",
+    "JSRF/data_001CC118.cpp",
+    "JSRF/data_001F97B4.cpp",
+    "JSRF/data_0020CC6C.cpp",
+    "JSRF/data_0021C9E0.cpp",
+    "JSRF/data_0021D5D0.cpp",
+    "JSRF/data_00227AD0.cpp",
+    "JSRF/Graffiti/GraffitiMenuTypes.cpp",
+    "JSRF/Menu/OptionsPage.cpp",
+    "JSRF/Stage/CStageObjectSet.cpp",
+    "JSRF/Menu/CClearScreen.cpp",
+)
+FINAL_PPC_ONLY = (
+    "JSRF/Effect/CLensFlare.cpp",
+    "JSRF/Event/CEventPlayer.cpp",
+    "JSRF/Files/EventFiles.cpp",
+    "JSRF/Files/FileManagerEnemies.cpp",
+    "JSRF/Files/MarkDefaultFiles.cpp",
+    "JSRF/Files/MotionFile.cpp",
+    "JSRF/Input/PlayerRumble.cpp",
+    "JSRF/Menu/CEndingPictures.cpp",
+    "JSRF/Menu/CLogoScreen.cpp",
+    "JSRF/Menu/CSaveMenu.cpp",
+    "JSRF/Menu/CharacterGridMenu.cpp",
+    "JSRF/Menu/MissionStartWindow.cpp",
+    "JSRF/Menu/SaveMenu.cpp",
+    "JSRF/Menu/VersusModeSelect.cpp",
+    "JSRF/Menu/VersusTagDraw.cpp",
+    "JSRF/Mission/CMission.cpp",
+    "JSRF/Mission/MissionClock.cpp",
+    "JSRF/Mission/TalkCharLive.cpp",
+    "JSRF/Graffiti/GraffitiTagSave.cpp",
+    "JSRF/Event/PlayerCameraModes.cpp",
+    "JSRF/Hud/CTextRenderer.cpp",
+)
+NATIVE_REVERT = frozenset(ACTOR_ORIGINAL + PLAY_ORIGINAL + PPC_NATIVE_ONLY + FINAL_GAME_ORIGINAL + ("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
                            "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp", "JSRF/Files/CPlayDemo.cpp"))
 BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp")
 NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
@@ -288,7 +400,7 @@ NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
                "JSRF/Files/CacheCarEndingFiles.cpp", "JSRF/Files/CCacheBuilder.cpp",
                "JSRF/Files/FontGarageFiles.cpp", "JSRF/Files/IconAndSprNormLoaders.cpp",
                "JSRF/Mission/CModel.cpp", "JSRF/Files/SaveData.cpp", "JSRF/Stage/StageObjectHelpers.cpp",
-               "JSRF/Files/EffectAndStageObjFiles.cpp", "JSRF/Files/PeopleFiles.cpp") + PPC_NATIVE_ONLY
+               "JSRF/Files/EffectAndStageObjFiles.cpp", "JSRF/Files/PeopleFiles.cpp") + PPC_NATIVE_ONLY + FINAL_PPC_ONLY
 LEGACY_DECLARATIONS = ("xtl_d3d8.h", "xtl_dsound.h", "xgraphics.h")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
@@ -434,7 +546,7 @@ CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp",
         "JSRF/Actor/SpreadingFireExec.cpp",
         "JSRF/Actor/SquadEnemyMotion.cpp",
         "JSRF/Actor/TankPose.cpp",
-        "JSRF/Actor/TrackCarGroup.cpp") + PLAY_ORIGINAL
+        "JSRF/Actor/TrackCarGroup.cpp") + PLAY_ORIGINAL + FINAL_GAME_CORE
 # Candidati del prossimo gruppo: ciascuno viene compilato indipendentemente da audit_batch.py.
 BATCH = (
     "JSRF/Stage/CSysBoxRegionManager.cpp",
@@ -682,6 +794,26 @@ def inventory(repo, native_endian=False, native_renderer=False):
     spec.loader.exec_module(desktop)
     endian = None
     native_save = None
+    native_async = None
+    native_audio = None
+    render_flow = None
+    dyn_texel = None
+    xgraphics = None
+    if native_renderer:
+        flow_path=repo / "ports/xbox360/game_build/native32_render_flow.py"
+        dynamic_path=repo / "ports/xbox360/game_build/native32_dynamic_texel.py"
+        xgraphics_path=repo / "ports/xbox360/game_build/native32_xgraphics.py"
+        for helper_path,key in ((dynamic_path,"dynamic"),(xgraphics_path,"xgraphics")):
+            if helper_path.is_file():
+                spec_extra=importlib.util.spec_from_file_location("jet2_native_"+key,helper_path)
+                extra_mod=importlib.util.module_from_spec(spec_extra)
+                spec_extra.loader.exec_module(extra_mod)
+                if key=="dynamic": dyn_texel=extra_mod
+                else: xgraphics=extra_mod
+        if flow_path.is_file():
+            flow_spec=importlib.util.spec_from_file_location("jet2_native_render_flow",flow_path)
+            render_flow=importlib.util.module_from_spec(flow_spec)
+            flow_spec.loader.exec_module(render_flow)
     if native_endian:
         endian_path = repo / "ports/xbox360/native32_endian.py"
         if not endian_path.is_file():
@@ -690,6 +822,16 @@ def inventory(repo, native_endian=False, native_renderer=False):
         endian = importlib.util.module_from_spec(endian_spec)
         endian_spec.loader.exec_module(endian)
         save_path=repo / "ports/xbox360/game_build/native32_save.py"
+        async_path=repo / "ports/xbox360/game_build/native32_async.py"
+        audio_path=repo / "ports/xbox360/game_build/native32_audio.py"
+        if audio_path.is_file():
+            audio_spec=importlib.util.spec_from_file_location("jet2_native_audio",audio_path)
+            native_audio=importlib.util.module_from_spec(audio_spec)
+            audio_spec.loader.exec_module(native_audio)
+        if async_path.is_file():
+            async_spec=importlib.util.spec_from_file_location("jet2_native_async",async_path)
+            native_async=importlib.util.module_from_spec(async_spec)
+            async_spec.loader.exec_module(native_async)
         if save_path.is_file():
             save_spec=importlib.util.spec_from_file_location("jet2_native_save",save_path)
             native_save=importlib.util.module_from_spec(save_spec)
@@ -709,6 +851,16 @@ def inventory(repo, native_endian=False, native_renderer=False):
             data = apply_header_fixups(rel, data)
             data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
             data = apply_core_fixups(rel, data)
+            if native_audio:
+                data=native_audio.apply_audio_fixups(rel,data)
+            if native_async:
+                data=native_async.apply_async_fixups(rel,data)
+            if render_flow and rel in ("JSRF/Event/Action.cpp","JSRF/Event/ActMan.cpp"):
+                data=render_flow.apply_render_flow_fixups(rel,data.decode("latin1")).encode("latin1")
+            if dyn_texel and rel in ("MUSASHI/MGameGL.cpp","MUSASHI/GraphicsInitialize.cpp","JSRF/Graffiti/GraffitiTagSave.cpp","JSRF/Graffiti/GraffitiMenuPictures.cpp"):
+                data=dyn_texel.apply_dynamic_texel_fixups(rel,data.decode("latin1"),desktop.functions).encode("latin1")
+            if xgraphics and rel in ("XDK/XGraphics/s3_intrf.cpp","XDK/XGraphics/s3_quant.cpp"):
+                data=xgraphics.apply_xgraphics_fixups(rel,data.decode("latin1")).encode("latin1")
             # L'overlay moderno ha precedenza come nel build desktop; nessun widening x64.
             tags = sorted(key for key, pattern in PATTERNS.items()
                           if re.search(pattern, data.decode("latin1")))
@@ -734,10 +886,24 @@ def inventory(repo, native_endian=False, native_renderer=False):
                           sha256=hashlib.sha256(data).hexdigest(), input_sha256=None,
                           patched=True, replaces_original=False, reverted_overlay=False)
         sources[rel]=data
-    for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE + MENU_BATCH + ACTOR_BATCH + (NATIVE_DATA if native_endian else ())):
+    game_aliases = []
+    if native_endian and native_renderer:
+        alias_path=repo / "ports/xbox360/game_build/native32_game_aliases.py"
+        if not alias_path.is_file():
+            raise ValueError("Integrare prima gli alias del gioco/factory")
+        spec_game=importlib.util.spec_from_file_location("jet2_game_aliases",alias_path)
+        game_mod=importlib.util.module_from_spec(spec_game)
+        spec_game.loader.exec_module(game_mod)
+        for rel,data in sorted(game_mod.generate_game_aliases(repo,desktop.functions,sources).items()):
+            records[rel]=dict(path=rel,role="native-data",origin="generated-alias",tags=[],
+                              sha256=hashlib.sha256(data).hexdigest(),input_sha256=None,
+                              patched=True,replaces_original=False,reverted_overlay=False)
+            sources[rel]=data
+            game_aliases.append(rel)
+    for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE + MENU_BATCH + ACTOR_BATCH + PLAY_BATCH + (NATIVE_DATA if native_endian else ())):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 9, "native_save": native_save is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": list(NATIVE_DATA) if native_endian else [], "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "actor_batch": list(ACTOR_BATCH), "play_batch": list(PLAY_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 9, "native_save": native_save is not None, "native_async": native_async is not None, "native_audio": native_audio is not None, "native_render_flow": render_flow is not None, "native_dynamic_texel": dyn_texel is not None, "native_xgraphics": xgraphics is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": (list(NATIVE_DATA) + game_aliases) if native_endian else [], "native_game_aliases": game_aliases, "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "actor_batch": list(ACTOR_BATCH), "play_batch": list(PLAY_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources

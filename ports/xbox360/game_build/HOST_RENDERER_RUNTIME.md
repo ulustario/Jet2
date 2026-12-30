@@ -1,48 +1,41 @@
-# Dispositivo nativo D3D8: primo gruppo reale (archivio, non XEX)
+# Renderer stock Xbox 360: closure concreta
 
-`jet2_add_host_renderer_runtime(<name> REPO <path> [OFFSCREEN BACKEND <gpu-target>]
-[XENIA_EXPAND_INDICES] [EXISTING <archives>...])` in
-`ports/xbox360/game_build/host_renderer_runtime.cmake` costruisce **host/device.cpp e host/shaders.cpp reali**.
-La modalità OFFSCREEN è esplicita, collega la factory Xenos dell'adapter GPU; l'opzione di espansione
-indici è riservata alla prova Xenia. Senza OFFSCREEN la compilazione/inventario resta disponibile,
-ma InitDevice termina con errore esplicito perché il display fisico non è stato integrato.
-L'adapter offscreen non supporta ancora EndFrame/Present: non usarlo per dichiarare avvio del gioco.
+Funzione `jet2_add_host_renderer_runtime(name REPO <repo> [DISPLAY|OFFSCREEN] BACKEND <archive> EXISTING <archives...>)`.
+DISPLAY usa `gpu::CreateXenosDisplay(false)` del backend WSI (c451bb44, scaled copy f0d00ec8).
+OFFSCREEN è separato e può usare XENIA_EXPAND_INDICES. Non presentare frame offscreen.
+Il backend DISPLAY richiede JET2_XENOS_DISPLAY e pacchetto shader incluso compositore/scale.
+Il provider compila realmente device.cpp, shaders.cpp, globals.cpp (solo stato D3D guest),
+textures.cpp, snow.cpp e video_options.cpp. `<name>_inventory` esegue ld -r su tutti gli
+archivi selezionati per evidenziare eventuali duplicati e residual import.
 
-`<name>_inventory` include interamente gli archivi selezionati con ld -r (duplicati forti sono errori),
-quindi pubblica gli import residui con lo stesso report del gruppo renderer del gioco.
-Non creare definizioni fittizie né usare --allow-multiple-definition.
+Staging: invocare `apply_render_flow_fixups(path,text)` di native32_render_flow.py per Action.cpp
+e ActMan.cpp originali. 35 chiamate DrawList* e drawListByMode verificati su sorgente reale,
+con scope ripristinato dopo ogni draw e annidamento. HostCurrentDrawAction/HostDrawActionObject,
+HostPlayerViews/StageUp/Playing/FlowState e HostLogWhere leggono le classi originali,
+non un oggetto fittizio. Action.cpp LP64 audit compile PASS; ActMan.cpp audit vecchio manca
+solo dichiarazione Sleep (presente nel target ABI attuale), non ancora runtime PPC.
 
-- Niente SDL sul target. OutputSize usa le dimensioni configurate; niente finestra o HDR desktop.
-- ShaderFor non avvia la compilazione asincrona desktop: usa il pacchetto backend reale; se manca uno shader,
-  fallisce con diagnostica, non restituisce un falso successo. È previsto un solo thread per il backend iniziale.
-- Il vecchio hash desktop usa un moltiplicatore 128 bit e un vettore da 64 byte. La variante nativa riproduce
-  esattamente Fold e l'accumulo delle otto lane con uint64_t e memcpy, senza dipendere da __int128.
-  È un hash di parole *native* per cache in memoria, non un formato file canonico cross-endian.
-- L'allocatore guest verifica overflow e allineamento; il profiling x86 specifico dei cicli non viene
-  dichiarato disponibile su Xenon. Il timing gameplay non cambia.
-- Test `ports/xbox360/simd/native_hash_regression.cpp`: 15 fixture LE/BE, buffer disallineato, fold di
-  casi limite e 10.000 confronti con prodotto 128 bit quando disponibile. Main escludibile con
-  JET2_NATIVE_HASH_TEST_NO_MAIN. Host UBSan PASS; ulteriore confronto con il vettore originale
-  HashBytes per 4.097 lunghezze (0..4096) PASS. Test PPC/Xenia ancora da eseguire.
-- Compilazione e link parziale dei due TU reali verificati con GCC14 host LP64; nessun errore
-  di compilazione, nessun duplicato fra i due TU. Questo non verifica ABI PPC32.
+Profilo stock: 640×480 render 4:3, 60 tick con REFRESH 59.94 originale, WSI fisica 720p,
+1×MSAA/aniso, original boost, nessun HDR/neve/HD/mod/launcher desktop/online o musica custom.
+DSP audio locale provvisorio (xboxDsp=0, secondo audio agent) finché verificato su dati reali.
+Nessuna modifica ai default desktop. Pacchetto shader offline reale, shader assente = errore esplicito.
+Le funzioni HLSL Snow originali vengono compilate uguali; la neve moderna è disabilitata.
+CPU texture usa l'uploader e le conversioni endian originali/già portate del ramo GPU c3c8450,
+con estensione totale e pitch verificati prima di accedere alla memoria. Payload asset LE,
+output BGRA/BC come backend. Importante: le scritture runtime delle superfici graffiti tramite
+Lock/Unlock necessitano ancora un confine texel native↔LE separato (non inferire dalla flag CREATED).
 
-## Dipendenze rimaste dal link parziale effettivo
+Test host GCC14 LP64: 6 TU reali + test, compilazione oggetti e ld -r senza duplicati PASS.
+Link con --gc-sections ed esecuzione `JET2_NATIVE_DEVICE_STATE PASS` usando D3DDevice_* reali,
+stato globale condiviso, indice WORD* nativo, texture lineare/BC e limiti layout, default stock.
+`jet2_native_device_state_regression()` in ports/xbox360/simd/native_device_state_regression.cpp,
+macro JET2_NATIVE_DEVICE_STATE_TEST_NO_MAIN. Niente fake GPU e niente file del gioco. Non è un test
+grafico: manca prova PPC/Xenia e collegamento del backend/gioco completo.
 
-1. D3D__RenderState, D3D__TextureState, D3D__IndexData: definizioni reali del livello globale guest/host,
-   verificare che esista un solo provider (non includere alla cieca host/globals.cpp, che ha anche
-   altri globali delle versioni desktop).
-2. Texture: XDecodeTexture, XLevelSize/Pitch/Offset, XTextureBytes, XBitsPerPixel, XIsLinear/Compressed,
-   HostGetTexture, HostTextureFrame/Touched/Missions, HostDecodeSheets, g_textureEpoch dal percorso
-   host/textures.cpp nativo (GPU agent).
-3. Shader: tutti i generatori Fixed/ProgramVertexSource, PixelSource, MakePixelKey e interprete
-   RunVertexProgram sono risolti da host/shaders.cpp, rimangono i generatori Snow* e
-   SNOW_CONSTANTS_SOURCE dal modulo snow reale. Non servono stub di shader.
-4. Motore: g_projectionBuffer, g_viewVolume (renderer), HostCurrentDrawAction, HostDrawActionObject,
-   HostPlayerState/Views, HostStateHash, HostLoadMenuSeconds (glue/game); verificare firme originali.
-5. Piattaforma: KernelCreateThread, WaitableTimer, Sleep, Events, SRW lock, QueryPerformance,
-   thread handles, filesystem wide path, Log/Fatal, IsBadReadPtr, g_options. Collegarsi ai veri provider
-   xsdk/host e usare il report finale. Restano da separare funzioni desktop diagnostiche/online e
-   controllo frame (HostNetCancel/net::*, HostLog*, HostPngSave, HostScriptTick, HostSyncFrame,
-   HostDiscordFrame, HostPumpMessages, HostSaveDisplayOptions, HostSpecs e player/input).
-6. gpu::CreateXenosOffscreen è risolto esclusivamente dal backend vero, non da stub.
+Import residui dopo link parziale dei sei TU: HostCurrentDrawAction/DrawActionObject/PlayerViews,
+HostLoadMenuSeconds/Playing/StageUp/LogWhere (hook Action e ActMan sopra);
+HostHudHidden (input nativo); g_projectionBuffer/g_viewVolume (renderer game);
+HostLog/Fatal/DumpThread(s)/FrameRecord (logger nativo); funzioni kernel timer/eventi/thread/SRW,
+IsBadReadPtr, file/path (CPU provider); gpu::CreateXenosDisplay/XenosScaledCopy (backend GPU WSI).
+Nessun import di SDL, HD sheets, skin/mod, PNG, online/network, async shader compiler o
+launcher. Libreria standard C/C++ resta da verificare sulla toolchain xsdk.

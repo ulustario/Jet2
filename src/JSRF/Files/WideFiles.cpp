@@ -2,6 +2,8 @@
 #include "Xbox360Motion.hpp"
 #include "Xbox360Camera.hpp"
 #include "Xbox360MiscBin.hpp"
+#include "Xbox360MiscDat.hpp"
+#include "Xbox360Mark.hpp"
 #include "Xbox360PlayerBin.hpp"
 #include "Xbox360Model.hpp"
 #include "Xbox360PlayerTexture.hpp"
@@ -11,7 +13,10 @@
 #include "Xbox360Garage.hpp"
 #include "Xbox360Icons.hpp"
 #include "Xbox360MissionDat.hpp"
+#include "Xbox360MissionBin.hpp"
 #include "Xbox360Objects.hpp"
+#include "Xbox360Enemy.hpp"
+#include "Xbox360Effect.hpp"
 #include "Xbox360CollisionTree.hpp"
 #include "Xbox360BootResources.hpp"
 #include "Xbox360Cache.hpp"
@@ -28,6 +33,7 @@
 #include "FileTypeReaders.hpp"
 #include "EffectAndStageObjFiles.hpp"
 #include "../Menu/CUncoveredPauseMenu.hpp"
+#include "../Graffiti/CGraffitiMenu.hpp"
 #include "../Mission/CMission.hpp"
 #include "../Core/CBatchBuffer.hpp"
 #include "MissionDatFile.hpp"
@@ -1730,6 +1736,449 @@ bool WideBuildCarBin(CarObject* file,const void* bytes,size_t size){
     file->tags=reinterpret_cast<TagData**>(tables[4].publish(p.groups[4]));file->tagCount=p.groups[4].entries.size();
     file->recordTables=tables[5].publish(p.groups[5]);file->recordTableCount=p.groups[5].entries.size();
     file->boxParts=tables[6].publish(p.groups[6]);file->boxPartCount=p.groups[6].entries.size();
+    return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideNormalizeMissionBin(MissionBin* mission,size_t size){
+    using namespace jet2::xbox360::disc;
+    static_assert(sizeof(MissionBin)==0x220&&sizeof(void*)==4);
+    MissionBinPlan plan;if(!mission_bin_plan(mission,size,plan))return false;
+    auto buffer=std::unique_ptr<BYTE,RawDelete>(static_cast<BYTE*>(operator new(size)));
+    if(!buffer||!normalize_mission_bin(mission,size,plan,buffer.get()))return false;
+    // Il buffer VirtualAlloc originale resta proprietario di tutti i puntatori.
+    // Nessuna seconda chiamata a resolveMissionBinPtrs.
+    for(const auto& item:plan.pointers){
+        void* ptr=item.second?reinterpret_cast<BYTE*>(mission)+item.second:nullptr;
+        memcpy(buffer.get()+item.first,&ptr,4);
+    }
+    memcpy(mission,buffer.get(),size);return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+CModel* WideMakeEnemyModel(UINT flags,ModelNode* data);
+bool WideBuildEnemyBin(EnemyFile* rec,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!rec||rec->partTextures||rec->animations||rec->collisions)return false;
+    MapPlan p;if(!enemy_bin_plan(bytes,size,p))return false;
+    BinTable tables[3];
+    for(unsigned group=0;group<3;++group){
+        if(!tables[group].build(p.groups[group]))return false;
+        auto& entries=p.groups[group].entries;
+        for(size_t i=0;i<entries.size();++i){
+            auto r=entries[i];if(!r.data)continue;
+            RawBlock fresh;
+            switch(group){
+            case 0:fresh.reset(reinterpret_cast<BYTE*>(copy_player_part_keys(r.data,r.size)));break;
+            case 1:fresh.reset(reinterpret_cast<BYTE*>(WideLoadMotionCopy(r.data,r.size)));break;
+            case 2:fresh.reset(reinterpret_cast<BYTE*>(WideCopyCollisionTree(r.data,r.size)));break;
+            }
+            if(!fresh)return false;
+            tables[group].blocks[i]=std::move(fresh);
+        }
+    }
+    rec->partTextures=reinterpret_cast<UINT**>(tables[0].publish(p.groups[0]));rec->partTexturesCount=p.groups[0].entries.size();
+    rec->animations=reinterpret_cast<Motion**>(tables[1].publish(p.groups[1]));rec->animationCount=p.groups[1].entries.size();
+    rec->collisions=reinterpret_cast<CollisionTreeNode**>(tables[2].publish(p.groups[2]));rec->collisionCount=p.groups[2].entries.size();
+    return true;
+}
+bool WideBuildEnemyDat(EnemyFile* rec,UINT id,const UINT* flags,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!rec||!flags||rec->textureKeys||rec->models)return false;
+    MapPlan p;if(!enemy_dat_plan(bytes,size,id,p))return false;
+    auto& t=p.groups[0].entries;auto& m=p.groups[1].entries;
+    std::vector<std::unique_ptr<ModelNodes>> built(m.size());
+    std::vector<std::unique_ptr<CModel>> models(m.size());
+    for(size_t i=0;i<m.size();++i)if(m[i].data){
+        built[i].reset(new ModelNodes(m[i].data,m[i].size));if(!built[i]||!built[i]->nodes)return false;
+    }
+    if(id==12&&(m.size()<=5||!built[5]))return false;
+    std::unique_ptr<DWORD,RawDelete> tt(static_cast<DWORD*>(operator new(t.size()*sizeof(DWORD))));
+    std::unique_ptr<CModel*,RawDelete> mt(static_cast<CModel**>(operator new(m.size()*sizeof(CModel*))));
+    if((t.size()&&!tt)||(m.size()&&!mt))return false;
+    TextureRefs refs;refs.keys.reserve(t.size());
+    for(size_t i=0;i<t.size();++i){
+        DWORD key=0xFFFFFFFF;if(t[i].data&&!refs.acquire(t[i].data,t[i].size,key))return false;tt.get()[i]=key;
+    }
+    for(size_t i=0;i<m.size();++i)if(built[i]){
+        models[i].reset(WideMakeEnemyModel(flags[i],built[i]->nodes));
+        if(!models[i])return false;
+    }
+    for(size_t i=0;i<m.size();++i)mt.get()[i]=models[i].release();
+    rec->models=mt.release();rec->modelCount=m.size();rec->textureKeys=tt.release();rec->textureCount=t.size();refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+namespace {
+struct EffectBinding {
+    OwnedKeys keys;
+    OwnedMotion motion;
+    bool hasKeys=false,hasMotion=false;
+};
+std::map<ParticleParams*,EffectBinding> effectBindings;
+bool effectDatPending[25]{};
+bool effect_record_ids(int id,std::vector<int>& ids){
+    if(id<0||id>=25||!g_effectRecordIds[id])return false;
+    constexpr unsigned limits[]={14,14,30,18,4,14,38,4,6,7,4,4,6,6,10,3,3,6,9,6,7,7,11,8,3};
+    for(unsigned i=0;i<limits[id];++i){
+        int index=g_effectRecordIds[id][i];if(index<0)return !ids.empty();
+        if(index>=137||std::find(ids.begin(),ids.end(),index)!=ids.end())return false;
+        ids.push_back(index);
+    }
+    return false;
+}
+struct StagedEffects {
+    std::vector<std::unique_ptr<ParticleParams>> params;
+    std::vector<std::unique_ptr<CModel>> models;
+};
+}
+bool WideEffectPending(int id){return id>=0&&id<25&&effectDatPending[id];}
+void WideClearEffectPending(int id){if(id>=0&&id<25)effectDatPending[id]=false;}
+void WideReleaseEffectBinding(ParticleParams* p){effectBindings.erase(p);}
+
+// Event records are independent of g_effectSharedRecords. Own each list until
+// the complete DAT section has passed validation and model construction.
+bool WideBuildEventEffects(EffectRecordList** lists,UINT* count,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!lists||!count||*lists||*count)return false;
+    std::vector<EffectRecordPlan> plan;std::vector<EffectBinRecordPlan> unused;
+    if(!event_effect_plan(bytes,size,false,0,plan,unused))return false;
+    TextureRefs refs;std::vector<StagedEffects> staged(plan.size());
+    for(size_t i=0;i<plan.size();++i){
+        auto& dst=staged[i];auto& r=plan[i];dst.params.resize(r.params.size());dst.models.resize(r.params.size());
+        for(size_t j=0;j<r.params.size();++j){
+            dst.params[j].reset(new ParticleParams);auto p=dst.params[j].get();
+            if(!p||!effect_params_native(r.params[j],p))return false;
+            if(p->textureIndex<r.textures.size()){
+                auto t=r.textures[p->textureIndex];if(!t.data||!refs.acquire(t.data,t.size,p->textureKey))return false;
+            }
+            if(p->meshIndex<r.models.size()){
+                auto m=r.models[p->meshIndex];if(!m.data)return false;
+                ModelNodes nodes(m.data,m.size);if(!nodes.nodes)return false;
+                dst.models[j].reset(new CModel);p->mesh=dst.models[j].get();if(!p->mesh)return false;
+                auto model=p->mesh;model->stage1Transform.x=model->stage1Transform.y=0.25f;
+                model->stage1Transform.z=model->stage1Transform.w=0.0f;model->flags|=2;
+                if(p->stage1Textured){
+                    if(p->secondBuffer==1)model->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    else model->Create(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    model->stage1Key=TextureKeyForKind(0);
+                    if(model->wholeMesh){model->drawMode=4;model->shaderIndex=1;}else model->drawMode=1;
+                }else{
+                    model->Create(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    if(model->wholeMesh){model->drawMode=3;model->shaderIndex=1;}else model->drawMode=0;
+                }
+            }
+        }
+    }
+
+    if(plan.empty())return true;
+    auto out=static_cast<EffectRecordList*>(operator new(plan.size()*sizeof(EffectRecordList)));if(!out)return false;
+    memset(out,0,plan.size()*sizeof(EffectRecordList));
+    for(size_t i=0;i<plan.size();++i){
+        auto& d=staged[i];ParticleParams* head=nullptr;
+        for(size_t j=d.params.size();j>0;--j){
+            auto p=d.params[j-1].release();p->mesh=d.models[j-1].release();p->next=head;head=p;
+        }
+        out[i].records=head;
+    }
+    refs.committed=true;*lists=out;*count=static_cast<UINT>(plan.size());return true;
+}
+bool WideBindEventEffects(EffectRecordList* lists,UINT count,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(count&&!lists)return false;
+    std::vector<EffectRecordPlan> unused;std::vector<EffectBinRecordPlan> plan;
+    if(!event_effect_plan(bytes,size,true,count,unused,plan))return false;
+    std::map<ParticleParams*,EffectBinding> staged;
+    for(size_t i=0;i<count;++i){
+        auto& r=plan[i];if(!lists[i].records)return false;
+        for(auto p=lists[i].records;p;p=p->next)if(p->mesh){
+            auto& bind=staged[p];
+            if(p->meshIndex<r.keys.size()){
+                auto k=r.keys[p->meshIndex];bind.hasKeys=true;
+                if(k.data){bind.keys.reset(copy_player_part_keys(k.data,k.size));if(!bind.keys)return false;}
+            }
+            if(p->meshIndex<r.motions.size()){
+                auto m=r.motions[p->meshIndex];bind.hasMotion=true;
+                if(m.data){bind.motion.reset(WideLoadMotionCopy(m.data,m.size));if(!bind.motion)return false;}
+            }
+        }
+    }
+    for(auto& it:staged){
+        auto p=it.first;auto& prior=effectBindings[p];auto& fresh=it.second;
+        if(fresh.hasKeys){prior.keys=std::move(fresh.keys);p->mesh->partTextures=prior.keys.get();}
+        if(fresh.hasMotion){prior.motion=std::move(fresh.motion);p->meshFrames=prior.motion.get();}
+    }
+    return true;
+}
+
+bool WideLoadEffects(int id,void** buffer,size_t size){
+    using namespace jet2::xbox360::disc;
+    static_assert(sizeof(ParticleParams)==0x66C);
+    if(!buffer||!*buffer||id<0||id>=25)return false;
+    if(g_effectFileStates[id].loaded||effectDatPending[id]){VirtualFree(*buffer,0,MEM_RELEASE);*buffer=NULL;return true;}
+    std::vector<int> ids;if(!effect_record_ids(id,ids))return false;
+    EffectDatPlan plan;if(!effect_dat_plan(*buffer,size,id<=5,ids.size(),plan))return false;
+    TextureRefs refs;DWORD stage[2]{};
+    for(size_t i=0;i<plan.stageTextures.size();++i){
+        auto t=plan.stageTextures[i];if(!t.data||!refs.acquire(t.data,t.size,stage[i]))return false;
+    }
+    std::vector<StagedEffects> staged(ids.size());
+    for(size_t i=0;i<ids.size();++i){
+        auto index=ids[i];if(g_effectSharedRecords[index].records)continue;
+        auto& dst=staged[i];auto& r=plan.records[i];dst.params.resize(r.params.size());dst.models.resize(r.params.size());
+        for(size_t j=0;j<r.params.size();++j){
+            dst.params[j].reset(new ParticleParams);auto p=dst.params[j].get();
+            if(!p||!effect_params_native(r.params[j],p))return false;
+            if(p->textureIndex<r.textures.size()){
+                auto t=r.textures[p->textureIndex];if(!t.data||!refs.acquire(t.data,t.size,p->textureKey))return false;
+            }
+            if(p->meshIndex<r.models.size()){
+                auto m=r.models[p->meshIndex];if(!m.data)return false;
+                ModelNodes nodes(m.data,m.size);if(!nodes.nodes)return false;
+                dst.models[j].reset(new CModel);p->mesh=dst.models[j].get();if(!p->mesh)return false;
+                auto model=p->mesh;model->stage1Transform.x=model->stage1Transform.y=0.25f;
+                model->stage1Transform.z=model->stage1Transform.w=0.0f;model->flags|=2;
+                if(p->stage1Textured){
+                    if(p->secondBuffer==1)model->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    else model->Create(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    model->stage1Key=TextureKeyForKind(0);
+                    if(model->wholeMesh){model->drawMode=4;model->shaderIndex=1;}else model->drawMode=1;
+                }else{
+                    model->Create(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    if(model->wholeMesh){model->drawMode=3;model->shaderIndex=1;}else model->drawMode=0;
+                }
+            }
+        }
+    }
+    // Pubblicazione atomica: nessun riferimento condiviso toccato prima del preflight.
+    if(id<=5)memcpy(g_effectFileStates[id].textures,stage,sizeof(stage));
+    for(size_t i=0;i<ids.size();++i){
+        auto index=ids[i];auto& dst=staged[i];auto& shared=g_effectSharedRecords[index];
+        if(!shared.records){
+            ParticleParams* head=nullptr;
+            for(size_t j=dst.params.size();j>0;--j){
+                auto p=dst.params[j-1].release();p->mesh=dst.models[j-1].release();p->next=head;head=p;
+            }
+            shared.records=head;
+            for(unsigned j=0;j<133;++j){
+                if(g_effectKinds[j].recordIndex==index){
+                    g_effectKinds[j].settings=head;
+                    if(head->stage1Textured==1)for(auto p=head;p;p=p->next)if(p->mesh){
+                        p->mesh->stage1Key=TextureKeyForKind(g_effectKinds[j].kind);
+                        p->mesh->stage1Transform.x=p->mesh->stage1Transform.y=g_effectKinds[j].scale;
+                        p->mesh->stage1Transform.z=p->mesh->stage1Transform.w=0.0f;
+                    }
+                }
+                if(g_effectKinds[j].secondRecordIndex==index)g_effectKinds[j].endSettings=head;
+            }
+        }
+        ++shared.references;
+    }
+    refs.committed=true;effectDatPending[id]=true;VirtualFree(*buffer,0,MEM_RELEASE);*buffer=NULL;return true;
+}
+bool WideRetainEffectBin(int id,void** buffer,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!buffer||!*buffer||id<0||id>=25)return false;
+    if(g_effectFileStates[id].loaded){VirtualFree(*buffer,0,MEM_RELEASE);*buffer=NULL;return true;}
+    if(!effectDatPending[id])return false;
+    std::vector<int> ids;if(!effect_record_ids(id,ids))return false;
+    std::vector<EffectBinRecordPlan> plan;
+    if(!effect_bin_plan(*buffer,size,ids.size(),plan))return false;
+    std::map<ParticleParams*,EffectBinding> staged;
+    for(size_t i=0;i<ids.size();++i){
+        auto& r=plan[i];auto records=g_effectSharedRecords[ids[i]].records;if(!records)return false;
+        for(auto p=records;p;p=p->next)if(p->mesh){
+            // Le copie appartengono al ParticleParams condiviso, non al BIN
+            // del singolo file che può essere liberato mentre altri lo usano.
+            auto& bind=staged[p];
+            if(p->meshIndex<r.keys.size()){
+                auto k=r.keys[p->meshIndex];bind.hasKeys=true;
+                if(k.data){bind.keys.reset(copy_player_part_keys(k.data,k.size));if(!bind.keys)return false;}
+            }
+            if(p->meshIndex<r.motions.size()){
+                auto m=r.motions[p->meshIndex];bind.hasMotion=true;
+                if(m.data){bind.motion.reset(WideLoadMotionCopy(m.data,m.size));if(!bind.motion)return false;}
+            }
+        }
+    }
+    for(auto& it:staged){
+        auto p=it.first;auto& prior=effectBindings[p];auto& fresh=it.second;
+        if(fresh.hasKeys){prior.keys=std::move(fresh.keys);p->mesh->partTextures=prior.keys.get();}
+        if(fresh.hasMotion){prior.motion=std::move(fresh.motion);p->meshFrames=prior.motion.get();}
+    }
+    g_effectFileStates[id].file=*buffer;*buffer=NULL;g_effectFileStates[id].loaded=TRUE;effectDatPending[id]=false;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideBuildMiscDat(MiscFiles* misc,const void* data,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!misc||misc->textureCount||misc->gizaModels[0]||misc->shadowModels[0])return false;
+    for(unsigned i=0;i<18;++i)if(misc->models[i]||misc->partTextures[i])return false;
+    MiscDatPlan p;if(!misc_dat_plan(data,size,p))return false;
+    OwnedKeys keys[18],gizaKey,shadowKey;
+    std::unique_ptr<ModelNodes> built[18],gizaBuilt,shadowBuilt;
+    std::unique_ptr<CModel> models[18];std::unique_ptr<CGizaModel> giza;std::unique_ptr<CShadowModel> shadow;
+    for(size_t i=0;i<p.groups[2].size();++i)if(p.groups[2][i].data){
+        auto r=p.groups[2][i];keys[i].reset(copy_player_part_keys(r.data,r.size));if(!keys[i])return false;
+    }
+    for(size_t i=0;i<p.groups[3].size();++i)if(p.groups[3][i].data){
+        auto r=p.groups[3][i];built[i].reset(new ModelNodes(r.data,r.size));if(!built[i]||!built[i]->nodes)return false;
+    }
+    auto oneKey=[&](unsigned group,OwnedKeys& ptr){
+        if(p.groups[group].empty()||!p.groups[group][0].data)return true;
+        auto r=p.groups[group][0];ptr.reset(copy_player_part_keys(r.data,r.size));return ptr!=nullptr;
+    };
+    auto oneBuilt=[&](unsigned group,std::unique_ptr<ModelNodes>& ptr){
+        if(p.groups[group].empty()||!p.groups[group][0].data)return true;
+        auto r=p.groups[group][0];ptr.reset(new ModelNodes(r.data,r.size));return ptr&&ptr->nodes;
+    };
+    if(!oneKey(4,gizaKey)||!oneBuilt(5,gizaBuilt)||!oneKey(6,shadowKey)||!oneBuilt(7,shadowBuilt))return false;
+    TextureRefs refs;DWORD tex1[3]{},tex2[10]{};
+    for(size_t i=0;i<p.groups[0].size();++i){auto r=p.groups[0][i];if(r.data&&!refs.acquire(r.data,r.size,tex1[i]))return false;}
+    for(size_t i=0;i<p.groups[1].size();++i){auto r=p.groups[1][i];if(r.data&&!refs.acquire(r.data,r.size,tex2[i]))return false;}
+    for(unsigned i=0;i<18;++i)if(built[i]){
+        models[i].reset(new CModel);auto m=models[i].get();if(!m)return false;
+        m->flags|=8;m->stage1Key=TextureKeyForKind(0);m->partTextures=keys[i].get();
+        if(misc_model_skin(i))m->flags|=2;
+        if(i==0x11)m->flags|=0x40;
+        if(misc_model_outline(i))m->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+        else m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+        auto mode=misc_model_mode(i);if(mode>=0)m->drawMode=mode;
+    }
+    if(gizaBuilt){
+        giza.reset(new CGizaModel);if(!giza)return false;
+        giza->Create(g_pMGameGLInterface,g_drawFactory,gizaBuilt->nodes);giza->partTextures=gizaKey.get();giza->stage1Key=TextureKeyForKind(0);
+        if(models[0])models[0]->flags|=8;
+    }
+    if(shadowBuilt){
+        shadow.reset(new CShadowModel);if(!shadow)return false;
+        shadow->flags|=2;shadow->Create(g_pMGameGLInterface,g_drawFactory,shadowBuilt->nodes);shadow->partTextures=shadowKey.get();
+        if(models[0])models[0]->flags|=8;
+    }
+    for(unsigned i=0;i<18;++i){misc->models[i]=models[i].release();misc->partTextures[i]=keys[i].release();}
+    misc->gizaModels[0]=giza.release();misc->gizaPartTextures[0]=gizaKey.release();
+    misc->shadowModels[0]=shadow.release();misc->shadowPartTextures[0]=shadowKey.release();
+    memcpy(misc->textureKeysFirst,tex1,sizeof(tex1));memcpy(misc->textures,tex2,sizeof(tex2));
+    misc->textureCount=p.groups[1].size();refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+namespace {
+using namespace jet2::xbox360::disc;
+CGraffitiMenu* markMenu(){return static_cast<CGraffitiMenu*>(g_lpActMan->GetAction(eACTID_GRAFFITIMENU));}
+template<size_t N>
+bool markKeys(const void* data,size_t size,UINT* (&out)[N]){
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Keys,N,p))return false;
+    std::vector<OwnedKeys> keys(p.records.size());
+    for(size_t i=0;i<keys.size();++i)if(p.records[i].data){
+        auto r=p.records[i];keys[i].reset(copy_player_part_keys(r.data,r.size));if(!keys[i])return false;
+    }
+    for(size_t i=0;i<N;++i){
+        out[i]=i<keys.size()?keys[i].release():nullptr;
+        if(out[i])WideOwn(p.records[i].data,out[i]);
+    }
+    return true;
+}
+template<size_t N>
+bool markModels(const void* data,size_t size,unsigned group,CModel* (&out)[N],UINT* (&keys)[N],CModel** second=nullptr){
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Model,N,p))return false;
+    std::vector<std::unique_ptr<ModelNodes>> built(p.records.size());
+    std::vector<std::unique_ptr<CModel>> models(p.records.size()),extras(p.records.size());
+    for(size_t i=0;i<built.size();++i)if(p.records[i].data){
+        auto r=p.records[i];built[i].reset(new ModelNodes(r.data,r.size));if(!built[i]||!built[i]->nodes)return false;
+    }
+    for(size_t i=0;i<built.size();++i)if(built[i]){
+        models[i].reset(new CModel);auto m=models[i].get();if(!m)return false;
+        if(second){
+            m->flags|=0x10;m->outlineWidth=0.04f;m->outlineDepth=0.08f;
+            m->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+            extras[i].reset(new CModel);if(!extras[i])return false;
+            extras[i]->flags|=0x40;extras[i]->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+            m->flags&=~1;
+        }else{
+            if(mark_flat(group,i)){m->flags|=0x40;m->alphaOverride=1.0f;}
+            m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+        }
+        m->partTextures=keys[i];
+    }
+    for(size_t i=0;i<N;++i){
+        out[i]=i<models.size()?models[i].release():nullptr;
+        if(second)second[i]=i<extras.size()?extras[i].release():nullptr;
+    }
+    return true;
+}
+}
+bool WideBuildMarkKeys(unsigned group,const void* data,size_t size){
+    auto menu=markMenu();if(!menu)return false;
+    switch(group){
+    case 0:return markKeys(data,size,menu->listKeys);
+    case 1:return markKeys(data,size,menu->modelKeys);
+    case 2:return markKeys(data,size,menu->wallKeys);
+    case 3:return markKeys(data,size,menu->keyboardKeysA);
+    case 4:return markKeys(data,size,menu->keyboardKeysB);
+    case 5:return markKeys(data,size,menu->font1Keys);
+    default:return false;
+    }
+}
+bool WideBuildMarkModels(unsigned group,const void* data,size_t size){
+    auto menu=markMenu();if(!menu)return false;
+    switch(group){
+    case 0:return markModels(data,size,0,menu->listModels,menu->listKeys);
+    case 1:return markModels(data,size,1,menu->models,menu->modelKeys);
+    case 2:return markModels(data,size,2,menu->wallModels,menu->wallKeys);
+    case 3:return markModels(data,size,3,menu->keyboard,menu->keyboardKeysA);
+    case 5:return markModels(data,size,5,menu->font1Models,menu->font1Keys,menu->font1Models2);
+    default:return false;
+    }
+}
+bool WideBuildMarkTextures(const void* data,size_t size){
+    auto menu=markMenu();if(!menu)return false;
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Texture,65536,p)||!mark_texture_counts(p))return false;
+    DWORD stage[4],t1[80],t2[80],t5[80];std::fill_n(stage,4,0xFFFFFFFFu);
+    std::fill_n(t1,80,0xFFFFFFFFu);std::fill_n(t2,80,0xFFFFFFFFu);std::fill_n(t5,80,0xFFFFFFFFu);
+    TextureRefs refs;unsigned counts[7]{};
+    for(size_t i=0;i<p.records.size();++i)if(p.records[i].data){
+        auto r=p.records[i];DWORD key=0;if(!refs.acquire(r.data,r.size,key))return false;
+        auto bucket=mark_texture_bucket(i);
+        if(bucket<4)stage[bucket]=key;else if(bucket==4)t2[counts[4]++]=key;else if(bucket==5)t1[counts[5]++]=key;else t5[counts[6]++]=key;
+    }
+    memcpy(menu->backgroundTextures,stage,sizeof(stage));memcpy(menu->textures1,t1,sizeof(t1));memcpy(menu->textures2,t2,sizeof(t2));memcpy(menu->textures5,t5,sizeof(t5));
+    std::fill_n(menu->textures3,14,0xFFFFFFFFu);refs.committed=true;return true;
+}
+bool WideBuildMarkMotions(const void* data,size_t size){
+    auto menu=markMenu();if(!menu)return false;
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Motion,5,p))return false;
+    std::vector<OwnedMotion> motions(p.records.size());
+    for(size_t i=0;i<motions.size();++i)if(p.records[i].data){
+        auto r=p.records[i];motions[i].reset(WideLoadMotionCopy(r.data,r.size));if(!motions[i])return false;
+    }
+    for(unsigned i=0;i<5;++i){
+        menu->motionDat[i]=i<motions.size()?motions[i].release():nullptr;
+        if(menu->motionDat[i])WideOwn(p.records[i].data,menu->motionDat[i]);
+    }
+    return true;
+}
+bool WideBuildMarkCamera(const void* data,size_t size){
+    static_assert(sizeof(CameraBlock)==0x40);
+    auto menu=markMenu();if(!menu)return false;
+    MarkPlan p;if(!mark_plan(data,size,MarkPayload::Camera,2,p))return false;
+    RawBlock fixed;std::unique_ptr<CameraAnim,RawDelete> anim;
+    if(!p.records.empty()&&p.records[0].data){
+        auto r=p.records[0];fixed.reset(copy_object_records(r.data+8,0x40,0x40,0x40));if(!fixed)return false;
+        auto cam=reinterpret_cast<CameraBlock*>(fixed.get());
+        cam->position.z=-cam->position.z;cam->target.z=-cam->target.z;cam->nearZ=-cam->nearZ;cam->farZ=-cam->farZ;
+    }
+    if(p.records.size()>1&&p.records[1].data){
+        auto r=p.records[1];anim.reset(build_camera_copy<CameraAnim,CameraPath,CameraKeyVector,CameraKeyValue>(r.data+8,r.size-8));if(!anim)return false;
+    }
+    menu->cameraDat0=reinterpret_cast<CameraBlock*>(fixed.release());menu->cameraDat1=anim.release();
+    if(menu->cameraDat0)WideOwn(p.records[0].data,menu->cameraDat0);
+    if(menu->cameraDat1)WideOwn(p.records[1].data,menu->cameraDat1);
     return true;
 }
 #endif

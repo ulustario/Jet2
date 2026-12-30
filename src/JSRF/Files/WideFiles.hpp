@@ -392,6 +392,8 @@ bool WideBuildStageObjBin(StageObjFile* file,const void* data,size_t size);
 bool WideBuildCarBin(CarObject* file,const void* data,size_t size);
 bool WideBuildStageObjDat(StageObjFile* file,const void* data,size_t size);
 bool WideBuildCarDat(CarObject* file,const void* data,size_t size);
+struct MiscFiles;
+bool WideBuildMiscDat(MiscFiles* misc,const void* data,size_t size);
 struct ParticleParams;
 bool WideLoadEffects(int id,void** data,size_t size);
 bool WideRetainEffectBin(int id,void** data,size_t size);

@@ -2,6 +2,7 @@
 #include "Xbox360Motion.hpp"
 #include "Xbox360Camera.hpp"
 #include "Xbox360MiscBin.hpp"
+#include "Xbox360MiscDat.hpp"
 #include "Xbox360PlayerBin.hpp"
 #include "Xbox360Model.hpp"
 #include "Xbox360PlayerTexture.hpp"
@@ -1924,5 +1925,59 @@ bool WideRetainEffectBin(int id,void** buffer,size_t size){
         if(fresh.hasMotion){prior.motion=std::move(fresh.motion);p->meshFrames=prior.motion.get();}
     }
     g_effectFileStates[id].file=*buffer;*buffer=NULL;g_effectFileStates[id].loaded=TRUE;effectDatPending[id]=false;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideBuildMiscDat(MiscFiles* misc,const void* data,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!misc||misc->textureCount||misc->gizaModels[0]||misc->shadowModels[0])return false;
+    for(unsigned i=0;i<18;++i)if(misc->models[i]||misc->partTextures[i])return false;
+    MiscDatPlan p;if(!misc_dat_plan(data,size,p))return false;
+    OwnedKeys keys[18],gizaKey,shadowKey;
+    std::unique_ptr<ModelNodes> built[18],gizaBuilt,shadowBuilt;
+    std::unique_ptr<CModel> models[18];std::unique_ptr<CGizaModel> giza;std::unique_ptr<CShadowModel> shadow;
+    for(size_t i=0;i<p.groups[2].size();++i)if(p.groups[2][i].data){
+        auto r=p.groups[2][i];keys[i].reset(copy_player_part_keys(r.data,r.size));if(!keys[i])return false;
+    }
+    for(size_t i=0;i<p.groups[3].size();++i)if(p.groups[3][i].data){
+        auto r=p.groups[3][i];built[i].reset(new ModelNodes(r.data,r.size));if(!built[i]||!built[i]->nodes)return false;
+    }
+    auto oneKey=[&](unsigned group,OwnedKeys& ptr){
+        if(p.groups[group].empty()||!p.groups[group][0].data)return true;
+        auto r=p.groups[group][0];ptr.reset(copy_player_part_keys(r.data,r.size));return ptr!=nullptr;
+    };
+    auto oneBuilt=[&](unsigned group,std::unique_ptr<ModelNodes>& ptr){
+        if(p.groups[group].empty()||!p.groups[group][0].data)return true;
+        auto r=p.groups[group][0];ptr.reset(new ModelNodes(r.data,r.size));return ptr&&ptr->nodes;
+    };
+    if(!oneKey(4,gizaKey)||!oneBuilt(5,gizaBuilt)||!oneKey(6,shadowKey)||!oneBuilt(7,shadowBuilt))return false;
+    TextureRefs refs;DWORD tex1[3]{},tex2[10]{};
+    for(size_t i=0;i<p.groups[0].size();++i){auto r=p.groups[0][i];if(r.data&&!refs.acquire(r.data,r.size,tex1[i]))return false;}
+    for(size_t i=0;i<p.groups[1].size();++i){auto r=p.groups[1][i];if(r.data&&!refs.acquire(r.data,r.size,tex2[i]))return false;}
+    for(unsigned i=0;i<18;++i)if(built[i]){
+        models[i].reset(new CModel);auto m=models[i].get();if(!m)return false;
+        m->flags|=8;m->stage1Key=TextureKeyForKind(0);m->partTextures=keys[i].get();
+        if(misc_model_skin(i))m->flags|=2;
+        if(i==0x11)m->flags|=0x40;
+        if(misc_model_outline(i))m->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+        else m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+        auto mode=misc_model_mode(i);if(mode>=0)m->drawMode=mode;
+    }
+    if(gizaBuilt){
+        giza.reset(new CGizaModel);if(!giza)return false;
+        giza->Create(g_pMGameGLInterface,g_drawFactory,gizaBuilt->nodes);giza->partTextures=gizaKey.get();giza->stage1Key=TextureKeyForKind(0);
+        if(models[0])models[0]->flags|=8;
+    }
+    if(shadowBuilt){
+        shadow.reset(new CShadowModel);if(!shadow)return false;
+        shadow->flags|=2;shadow->Create(g_pMGameGLInterface,g_drawFactory,shadowBuilt->nodes);shadow->partTextures=shadowKey.get();
+        if(models[0])models[0]->flags|=8;
+    }
+    for(unsigned i=0;i<18;++i){misc->models[i]=models[i].release();misc->partTextures[i]=keys[i].release();}
+    misc->gizaModels[0]=giza.release();misc->gizaPartTextures[0]=gizaKey.release();
+    misc->shadowModels[0]=shadow.release();misc->shadowPartTextures[0]=shadowKey.release();
+    memcpy(misc->textureKeysFirst,tex1,sizeof(tex1));memcpy(misc->textures,tex2,sizeof(tex2));
+    misc->textureCount=p.groups[1].size();refs.committed=true;return true;
 }
 #endif

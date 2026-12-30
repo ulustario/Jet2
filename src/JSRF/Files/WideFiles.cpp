@@ -1831,6 +1831,82 @@ struct StagedEffects {
 bool WideEffectPending(int id){return id>=0&&id<25&&effectDatPending[id];}
 void WideClearEffectPending(int id){if(id>=0&&id<25)effectDatPending[id]=false;}
 void WideReleaseEffectBinding(ParticleParams* p){effectBindings.erase(p);}
+
+// Event records are independent of g_effectSharedRecords. Own each list until
+// the complete DAT section has passed validation and model construction.
+bool WideBuildEventEffects(EffectRecordList** lists,UINT* count,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!lists||!count||*lists||*count)return false;
+    std::vector<EffectRecordPlan> plan;std::vector<EffectBinRecordPlan> unused;
+    if(!event_effect_plan(bytes,size,false,0,plan,unused))return false;
+    TextureRefs refs;std::vector<StagedEffects> staged(plan.size());
+    for(size_t i=0;i<plan.size();++i){
+        auto& dst=staged[i];auto& r=plan[i];dst.params.resize(r.params.size());dst.models.resize(r.params.size());
+        for(size_t j=0;j<r.params.size();++j){
+            dst.params[j].reset(new ParticleParams);auto p=dst.params[j].get();
+            if(!p||!effect_params_native(r.params[j],p))return false;
+            if(p->textureIndex<r.textures.size()){
+                auto t=r.textures[p->textureIndex];if(!t.data||!refs.acquire(t.data,t.size,p->textureKey))return false;
+            }
+            if(p->meshIndex<r.models.size()){
+                auto m=r.models[p->meshIndex];if(!m.data)return false;
+                ModelNodes nodes(m.data,m.size);if(!nodes.nodes)return false;
+                dst.models[j].reset(new CModel);p->mesh=dst.models[j].get();if(!p->mesh)return false;
+                auto model=p->mesh;model->stage1Transform.x=model->stage1Transform.y=0.25f;
+                model->stage1Transform.z=model->stage1Transform.w=0.0f;model->flags|=2;
+                if(p->stage1Textured){
+                    if(p->secondBuffer==1)model->CreateWithOutline(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    else model->Create(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    model->stage1Key=TextureKeyForKind(0);
+                    if(model->wholeMesh){model->drawMode=4;model->shaderIndex=1;}else model->drawMode=1;
+                }else{
+                    model->Create(g_pMGameGLInterface,g_drawFactory,nodes.nodes);
+                    if(model->wholeMesh){model->drawMode=3;model->shaderIndex=1;}else model->drawMode=0;
+                }
+            }
+        }
+    }
+
+    if(plan.empty())return true;
+    auto out=static_cast<EffectRecordList*>(operator new(plan.size()*sizeof(EffectRecordList)));if(!out)return false;
+    memset(out,0,plan.size()*sizeof(EffectRecordList));
+    for(size_t i=0;i<plan.size();++i){
+        auto& d=staged[i];ParticleParams* head=nullptr;
+        for(size_t j=d.params.size();j>0;--j){
+            auto p=d.params[j-1].release();p->mesh=d.models[j-1].release();p->next=head;head=p;
+        }
+        out[i].records=head;
+    }
+    refs.committed=true;*lists=out;*count=static_cast<UINT>(plan.size());return true;
+}
+bool WideBindEventEffects(EffectRecordList* lists,UINT count,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(count&&!lists)return false;
+    std::vector<EffectRecordPlan> unused;std::vector<EffectBinRecordPlan> plan;
+    if(!event_effect_plan(bytes,size,true,count,unused,plan))return false;
+    std::map<ParticleParams*,EffectBinding> staged;
+    for(size_t i=0;i<count;++i){
+        auto& r=plan[i];if(!lists[i].records)return false;
+        for(auto p=lists[i].records;p;p=p->next)if(p->mesh){
+            auto& bind=staged[p];
+            if(p->meshIndex<r.keys.size()){
+                auto k=r.keys[p->meshIndex];bind.hasKeys=true;
+                if(k.data){bind.keys.reset(copy_player_part_keys(k.data,k.size));if(!bind.keys)return false;}
+            }
+            if(p->meshIndex<r.motions.size()){
+                auto m=r.motions[p->meshIndex];bind.hasMotion=true;
+                if(m.data){bind.motion.reset(WideLoadMotionCopy(m.data,m.size));if(!bind.motion)return false;}
+            }
+        }
+    }
+    for(auto& it:staged){
+        auto p=it.first;auto& prior=effectBindings[p];auto& fresh=it.second;
+        if(fresh.hasKeys){prior.keys=std::move(fresh.keys);p->mesh->partTextures=prior.keys.get();}
+        if(fresh.hasMotion){prior.motion=std::move(fresh.motion);p->meshFrames=prior.motion.get();}
+    }
+    return true;
+}
+
 bool WideLoadEffects(int id,void** buffer,size_t size){
     using namespace jet2::xbox360::disc;
     static_assert(sizeof(ParticleParams)==0x66C);

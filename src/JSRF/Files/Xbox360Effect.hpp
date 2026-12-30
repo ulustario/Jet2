@@ -86,4 +86,30 @@ inline bool effect_params_native(MapSpan r,void* dest){
     // I quattro handle/puntatori vengono creati dal loader, non dal file.
     std::memset(static_cast<std::uint8_t*>(dest)+0x658,0,12);std::memset(static_cast<std::uint8_t*>(dest)+0x668,0,4);return true;
 }
+
+// Event DAT/BIN outer effect group has one nested 3/2-section record per entry.
+// Parse all records before publishing; do not attach them to global shared effects.
+inline bool event_effect_plan(const void* data,std::size_t size,bool bin,std::size_t expected,
+                              std::vector<EffectRecordPlan>& dat,std::vector<EffectBinRecordPlan>& bindings){
+    View v(data,size);std::uint32_t count=0;
+    if(size>64*1024*1024||!v.fits(0,16)||!v.le32(4,count)||count>4096||
+       (bin&&count!=expected))return false;
+    std::vector<EffectRecordPlan> d;std::vector<EffectBinRecordPlan> b;
+    std::size_t at=16,next=0;MapSpan payload{};
+    for(std::uint32_t i=0;i<count;++i){
+        if(!effect_outer(data,size,at,i+1==count,payload,next))return false;
+        // Nested NEXT_ENTRY base is the nested section, not the event root.
+        if(bin){
+            std::vector<EffectBinRecordPlan> p;
+            if(!effect_bin_plan(payload.data,payload.size,1,p))return false;
+            b.push_back(std::move(p.front()));
+        }else{
+            EffectDatPlan p;
+            if(!effect_dat_plan(payload.data,payload.size,false,1,p))return false;
+            d.push_back(std::move(p.records.front()));
+        }
+        at=next;
+    }
+    dat=std::move(d);bindings=std::move(b);return true;
+}
 } // namespace jet2::xbox360::disc

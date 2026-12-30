@@ -23,5 +23,18 @@ int main(){
     assert(bw.integer(20,Order::Little,std::uint32_t(48)));
     std::vector<EffectBinRecordPlan> bp;assert(effect_bin_plan(br,80,1,bp)&&bp.size()==1);
     assert(!effect_bin_plan(br,79,1,bp));
+    // Event group wraps the same record inside an additional inline section.
+    std::array<std::uint8_t,total+33> ev{};auto er=ev.data()+1;Writer ew(er,total+32);
+    assert(ew.integer(4,Order::Little,std::uint32_t(1)));a=before;
+    std::memcpy(er+32,raw,total);
+    std::vector<EffectRecordPlan> ed;std::vector<EffectBinRecordPlan> eb;
+    assert(event_effect_plan(er,total+32,false,0,ed,eb)&&ed.size()==1&&ed[0].params.size()==1);
+    assert(!event_effect_plan(er,total+31,false,0,ed,eb));assert(ed.size()==1);
+    std::array<std::uint8_t,113> evbin{};auto ebr=evbin.data()+1;Writer ebw(ebr,112);
+    assert(ebw.integer(4,Order::Little,std::uint32_t(1)));
+    std::memcpy(ebr+32,br,80);
+    assert(event_effect_plan(ebr,112,true,1,ed,eb)&&eb.size()==1);
+    assert(!event_effect_plan(ebr,112,true,2,ed,eb));
+    assert(!event_effect_plan(ebr,111,true,1,ed,eb));
     std::puts("Xbox360 particle data inline sections and typed/raw params PASS");
 }

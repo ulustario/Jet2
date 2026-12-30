@@ -19,7 +19,10 @@ inline std::uint8_t* copy_player_stats(const void* data,std::size_t size) {
     std::uint32_t parts=0,count=0;
     if (!v.le32(0xB40,parts) || !v.le32(0xB44,count)) return nullptr;
     // ColliderSpherePart: sette float e due UINT (0x24 byte).
-    if ((count && !parts) || (parts && (parts<player_stats_size || parts%4 || !v.array(parts,count,0x24)))) return nullptr;
+    // CPlayer::SetupSphereQuery indicizza g_sphereColliderPartIds[12]
+    // con partCnt del PlayerStatsBlock. Non estendere questo limite
+    // agli altri formati di collider, che hanno contratti diversi.
+    if (count>12 || (count && !parts) || (parts && (parts<player_stats_size || parts%4 || !v.array(parts,count,0x24)))) return nullptr;
     auto out=static_cast<std::uint8_t*>(::operator new(size));
     if (!out) return nullptr;
     std::memcpy(out,data,size);

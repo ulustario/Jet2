@@ -24,6 +24,12 @@
 #endif
 #include "stage_frame_oracle.hpp"
 #endif
+#if defined(JET2_SYNTHETIC_STAGE_FLOOR)
+#if !defined(JET2_SYNTHETIC_STAGE_VISIBILITY) || defined(JET2_SYNTHETIC_STAGE_FRAME) || defined(JET2_SYNTHETIC_CHARACTER_SCRIPT)
+#error Stage floor requires stage visibility and its own distinct fixture
+#endif
+#include "stage_floor_oracle.hpp"
+#endif
 #if defined(JET2_SYNTHETIC_STAGE_VISIBILITY)
 #include "JSRF/Mission/MissionObjectManager.hpp"
 #endif
@@ -78,6 +84,15 @@ bool fixture_ready() {
     ok=frameGot==sizeof(frameMarker)-1&&!std::memcmp(frameData,frameMarker,sizeof(frameMarker)-1)&&!std::ferror(ff);
     std::fclose(ff);
 #endif
+#if defined(JET2_SYNTHETIC_STAGE_FLOOR)
+    if(!ok)return false;
+    constexpr char floorMarker[]="JET2_STAGE_FLOOR_FIXTURE_V1\n";
+    FILE* fl=std::fopen("game:/fixture/synthetic_stage_floor.id","rb");if(!fl)return false;
+    char floorData[sizeof floorMarker]{};
+    const auto floorGot=std::fread(floorData,1,sizeof floorData,fl);
+    ok=floorGot==sizeof(floorMarker)-1&&!std::memcmp(floorData,floorMarker,sizeof(floorMarker)-1)&&!std::ferror(fl);
+    std::fclose(fl);
+#endif
     return ok && !setenv("JSRF_DATA","game:/fixture",1) && !setenv("JSRF_SAVE","game:/fixture/save",1);
 }
 
@@ -103,6 +118,8 @@ int finish(int code,const char* why) {
     if(!code)jet2_core_log("JET2_SYNTHETIC_CHARACTER_SCRIPT PASS: stock mission script, real character resources, wait/free and clean shutdown");
 #elif defined(JET2_SYNTHETIC_STAGE_FRAME)
     if(!code)jet2_core_log("JET2_SYNTHETIC_STAGE_FRAME PASS: real setup3 CStage phase0, two loaded textured models, original swapDefault/capture, visibility, clean shutdown");
+#elif defined(JET2_SYNTHETIC_STAGE_FLOOR)
+    if(!code)jet2_core_log("JET2_SYNTHETIC_STAGE_FLOOR PASS: real CStage registered floor, QueryStage/TraceSegment/NearestContact, clean shutdown");
 #else
     if(!code)jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY PASS: real setupProgress3, CStage tick, visibility, clean shutdown");
 #endif
@@ -253,6 +270,11 @@ int main() {
 #elif defined(JET2_SYNTHETIC_STAGE_FRAME)
             if(!Jet2CheckStageFrame(m,stage))
                 return finish(21,"JET2_SYNTHETIC_STAGE_FRAME FAIL: stock stage draw/capture or pixel oracle");
+#elif defined(JET2_SYNTHETIC_STAGE_FLOOR)
+            jet2_core_log("JET2_SYNTHETIC_STAGE_FLOOR ENTRY: actual CStage registered collision floor");
+            if(!Jet2CheckLoadedStageFloor(stage))
+                return finish(22,"JET2_SYNTHETIC_STAGE_FLOOR FAIL: actual collision query or ray oracle");
+            jet2_core_log("JET2_SYNTHETIC_STAGE_FLOOR RAYS: two real floor hits, outside/backface/mask misses");
 #else
             // Non eseguire il prossimo stato missione e non renderizzare.
 #endif

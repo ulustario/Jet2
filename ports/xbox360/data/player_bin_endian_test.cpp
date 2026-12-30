@@ -74,5 +74,14 @@ int main() {
     u(ta+0x904,0xFFFFFFFC);assert(!load()&&!owned);raw=snapshot;
     u(ca+12,0xFFFFFFFF);assert(!load()&&!owned&&!motions[0]&&!stats);raw=snapshot;
     u(s3+24,player_tables_size-1);assert(!load()&&!owned);raw=snapshot;
+    // La dimensione contiene davvero 13 parti: deve fallire il limite
+    // del consumatore, non il range-check preesistente.
+    std::array<std::uint8_t,player_stats_size+13*0x24> many{};
+    Writer mw(many.data(),many.size());
+    assert(mw.integer(0xB40,Order::Little,std::uint32_t(player_stats_size)));
+    assert(mw.integer(0xB44,Order::Little,std::uint32_t(12)));
+    auto* accepted=copy_player_stats(many.data(),many.size());assert(accepted);::operator delete(accepted);
+    assert(mw.integer(0xB44,Order::Little,std::uint32_t(13)));
+    assert(!copy_player_stats(many.data(),many.size()));
     std::puts("Xbox360 Player.bin stats/tables/animations PASS");
 }

@@ -123,3 +123,43 @@ Dal report batch_host_report.json:
 - Le cinque unità regioni dipendono da IsInVolume e, per piano/route,
   MakeSegment, MakeTriangle, IsInTriangle, IsPointBetween,
   IntersectLinePlane e vDot. Sono confini precisi di integrazione motore.
+
+## ABI comune e secondo passaggio batch
+
+Il gruppo non ha più un xtl.h limitato a FRNG: il nuovo xtl_abi.hpp
+dichiara tipi numerici, interi a 64 bit con LowPart/HighPart nell'ordine
+nativo, GUID/IID e IUnknown/IClassFactory. I GUID standard sono definiti
+in guid.cpp con i valori delle unità originali XDK/Uuid e ampiezza
+garantita anche su host LP64. Questo non significa compatibilità binaria
+con vtable MSVC: i componenti del port devono condividere l'ABI GCC
+nativo. Il test ABI esercita anche QueryInterface/AddRef/Release con un
+oggetto C++ nativo di prova.
+
+Le dichiarazioni D3D8, DSound e xgraphics vengono copiate esattamente dalle
+intestazioni legacy già presenti in Jet2 (digest nel manifest) e non
+introducono implementazioni GPU o audio. I simboli operativi memoria sono
+KernelVirtualAlloc/Free come nel backend nativo del port; le altre API
+sono soltanto dichiarate e devono essere collegate ai rispettivi backend.
+Nessun servizio fittizio di successo. I metodi inline non usati negli
+header legacy sono eliminati mediante sezioni per funzione e GC al link.
+
+Nuovo risultato host: 19/25 oggetti del batch, 6 bloccati, **18 unità
+originali ammesse** e un supporto GUID; archivio di 19 oggetti,
+link ed esecuzione dei quattro marker PASS inclusa la nuova prova
+JET2_XTL_ABI PASS: integers, GUID, COM. Le sette unità aggiunte sono
+CFileLoader, ProgressFileLoaders, AnimationMachine, MissionMap,
+MissionPlayerState, RacePathManager e PlayerParams. Compilazione
+oggetto verificata, non avvio o comportamento completo delle nuove
+unità: richiedono ancora i servizi veri e la chiusura del grafo di link.
+Cinque overlay compilano ma rimangono in audit (SaveData, CLastStage,
+MissionMachine, NoiseTankGroup, TrickName); MatrixAngles è del gruppo
+matematico. Il report per tutte le unità è batch_abi_host_report.json.
+
+Blocchi rimanenti: FileTypeReaders e MissionClock convertono puntatori
+in UINT (diagnostica host LP64, da verificare su PPC32); GameHelpers
+definisce operator new(unsigned int) invece di size_t (non introdurre
+un secondo allocatore prima della chiusura del servizio memoria);
+KeyframeAnimation e HalfpipeSkateState dichiarano fmin/fmax/rint in
+conflitto con la libreria C++ (coordinare con il nuovo modulo MMath);
+InputStateTables usa interlocked (backend atomiche/thread).
+Rimane necessario il gate PowerPC/Xenia con macro JET2_XBOX360_TARGET.

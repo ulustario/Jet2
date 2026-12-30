@@ -1,0 +1,187 @@
+{
+  "blocked": 6,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "flags": [],
+  "passed": 19,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysBoxRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysChallengeRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysRouteSectionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/ExitNameRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/PlaneRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/CFileLoader.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/FileTypeReaders.cpp:28:34: error: cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/FileTypeReaders.cpp:29:32: error: cast from ‘FileSection*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Files/FileTypeReaders.cpp:94:25: error: ‘CloseHandle’ was not declared in this scope",
+        "JSRF/Files/FileTypeReaders.cpp:101:75: error: ‘GENERIC_WRITE’ was not declared in this scope",
+        "JSRF/Files/FileTypeReaders.cpp:101:99: error: ‘CREATE_ALWAYS’ was not declared in this scope"
+      ],
+      "path": "JSRF/Files/FileTypeReaders.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/ProgressFileLoaders.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Files/SaveData.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/CLastStage.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/GameHelpers.cpp:125:16: error: ‘operator new’ takes type ‘size_t’ (‘long unsigned int’) as first parameter [-fpermissive]"
+      ],
+      "path": "JSRF/Core/GameHelpers.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Core/AnimationMachine.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/../Player/../Mission/RacePathManager.hpp:529:36: error: ‘float fmin(float, float)’ conflicts with a previous declaration",
+        "JSRF/Core/../Player/../Mission/RacePathManager.hpp:530:36: error: ‘float fmax(float, float)’ conflicts with a previous declaration",
+        "JSRF/Core/../Player/../Mission/RacePathManager.hpp:531:17: error: ‘int rint(float)’ conflicts with a previous declaration",
+        "JSRF/Core/KeyframeAnimation.cpp:16:16: error: ‘operator new’ takes type ‘size_t’ (‘long unsigned int’) as first parameter [-fpermissive]",
+        "JSRF/Core/KeyframeAnimation.cpp:418:41: error: call of overloaded ‘rint(float)’ is ambiguous"
+      ],
+      "path": "JSRF/Core/KeyframeAnimation.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/MissionClock.cpp:39:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ],
+      "path": "JSRF/Mission/MissionClock.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/MissionMachine.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/MissionMap.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/MissionPlayerState.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/RacePathManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Mission/NoiseTankGroup.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Hud/ScoreLabels.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Hud/TrickName.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Player/PlayerParams.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "/usr/include/c++/14/cmath:2409:28: error: ‘constexpr float std::fmax(float, float)’ conflicts with a previous declaration",
+        "/usr/include/c++/14/cmath:2419:28: error: ‘constexpr float std::fmin(float, float)’ conflicts with a previous declaration",
+        "/usr/include/c++/14/cmath:2669:17: error: ‘constexpr float std::rint(float)’ conflicts with a previous declaration",
+        "/usr/include/c++/14/math.h:89:12: error: ‘constexpr float std::fmax(float, float)’ conflicts with a previous declaration",
+        "/usr/include/c++/14/math.h:90:12: error: ‘constexpr float std::fmin(float, float)’ conflicts with a previous declaration"
+      ],
+      "path": "JSRF/Player/HalfpipeSkateState.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "MUSASHI/CMGameInput8.hpp:75:51: error: ‘_InterlockedIncrement’ was not declared in this scope",
+        "MUSASHI/CMGameInput8.hpp:77:21: error: ‘_InterlockedDecrement’ was not declared in this scope",
+        "MUSASHI/CInputDevice.hpp:21:53: error: ‘_InterlockedIncrement’ was not declared in this scope",
+        "MUSASHI/ControllerItemTypes.hpp:68:51: error: ‘_InterlockedIncrement’ was not declared in this scope",
+        "MUSASHI/CController.hpp:18:53: error: ‘_InterlockedIncrement’ was not declared in this scope"
+      ],
+      "path": "MUSASHI/InputStateTables.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "MUSASHI/MatrixAngles.cpp",
+      "role": "batch-audit"
+    }
+  ],
+  "baseline": "Local main 9ea1d332666be08a989380941bb0b6c55d6e8a11 + Jet2Decomp c4180434eeacf7bfb69ad82a97c52793a5bdaa8d, merged source preparation; target PPC pending"
+}

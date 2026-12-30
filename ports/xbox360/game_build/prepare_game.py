@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 UNITS = ("JSRF/", "MUSASHI/", "CRI/", "XDK/Uuid/")
+LEGACY_DECLARATIONS = ("xtl_d3d8.h", "xtl_dsound.h", "xgraphics.h")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
 CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp",
@@ -18,7 +19,14 @@ CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp",
         "JSRF/Stage/CSysRouteSectionManager.cpp",
         "JSRF/Stage/ExitNameRegionManager.cpp",
         "JSRF/Stage/PlaneRegionManager.cpp",
-        "JSRF/Hud/ScoreLabels.cpp")
+        "JSRF/Hud/ScoreLabels.cpp",
+        "JSRF/Files/CFileLoader.cpp",
+        "JSRF/Files/ProgressFileLoaders.cpp",
+        "JSRF/Core/AnimationMachine.cpp",
+        "JSRF/Mission/MissionMap.cpp",
+        "JSRF/Mission/MissionPlayerState.cpp",
+        "JSRF/Mission/RacePathManager.cpp",
+        "JSRF/Player/PlayerParams.cpp")
 # Candidati del prossimo gruppo: ciascuno viene compilato indipendentemente da audit_batch.py.
 BATCH = (
     "JSRF/Stage/CSysBoxRegionManager.cpp",
@@ -80,7 +88,7 @@ def inventory(repo):
     for rel in set(CORE + BATCH):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 2, "profile": "native32-candidate",
+    result = {"schema": 3, "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources
@@ -110,6 +118,13 @@ def main():
         p = dst / "src" / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
+    legacy = dst / "compat/jet2_legacy"
+    legacy.mkdir(parents=True)
+    for name in LEGACY_DECLARATIONS:
+        data = (repo / "x64/include" / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != manifest["legacy_headers"][name]:
+            raise ValueError("Dichiarazioni legacy modificate durante preparazione")
+        (legacy / name).write_bytes(data)
     (dst / "manifest.json").write_text(serialize(manifest), encoding="utf-8")
     # La lista CMake viene derivata dallo stesso inventario: niente doppia allowlist.
     core = [r["path"] for r in manifest["files"] if r["role"] == "core"]

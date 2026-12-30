@@ -18,6 +18,24 @@ extern "C" int wxCiTell(void*);
 extern "C" int wxCiSeek(void*,int,int);
 extern "C" void wxCiStopTr(void*);
 extern "C" void wxCiClose(void*);
+extern "C" void cvFsInit();
+extern "C" void cvFsFinish();
+extern "C" void cvFsAddDev(const char*,void*(*)(void),void*);
+extern "C" void cvFsSetDefDev(char*);
+extern "C" void cvFsEntryErrFunc(void(*)(void*,const char*),void*);
+extern "C" int cvFsGetFileSize(const char*);
+extern "C" void *cvFsOpen(const char*,int,int);
+extern "C" int cvFsReqRd(void*,int,void*);
+extern "C" int cvFsGetStat(void*);
+extern "C" void cvFsExecServer();
+extern "C" void wxFicInit();
+extern "C" void wxFicFinish();
+struct ErrorAudit { int count; bool message; };
+static void observe_error(void *context,const char *msg) {
+    auto *audit=static_cast<ErrorAudit*>(context);
+    ++audit->count;
+    if(msg && std::strstr(msg,"missing.dat"))audit->message=true;
+}
 extern "C" void HostLogLine(const char *s) {xsdk_log_write("%s",s);}
 void HostLog(const char *fmt,...) {
     char buf[512]; va_list ap;va_start(ap,fmt);vsnprintf(buf,sizeof buf,fmt,ap);va_end(ap);
@@ -32,10 +50,12 @@ static int run() {
     const wchar_t root[]=L"game:/jet2_wxci_probe";
     const wchar_t file[]=L"game:/jet2_wxci_probe/sector.dat";
     if(!CreateDirectoryW(root,nullptr))return 1;
-    bool created=false;
+    bool created=false, cvfs=false;
     void *slot=nullptr;
+    ErrorAudit audit{};
     auto end=[&](int result) {
         if(slot)wxCiClose(slot);
+        if(cvfs){ cvFsFinish();wxFicFinish();cvfs=false; }
         bool ok=true;
         if(created)ok=DeleteFileW(file);
         ok=RemoveDirectoryW(root)&&ok;
@@ -73,6 +93,29 @@ static int run() {
     wxCiStopTr(slot);
     wxCiExecServer();
     if(wxCiGetStat(slot)!=0||wxCiTell(slot)!=0)return end(14);
+    wxCiClose(slot);slot=nullptr;
+    // Seconda fase: vero dispatcher CVFS, cache WXFC vuota come per i file
+    // locali Media. Un miss della cache non e' un errore del disco.
+    char device[]="WX";
+    cvFsInit();cvfs=true;wxFicInit();
+    cvFsEntryErrFunc(observe_error,&audit);
+    cvFsAddDev(device,wxCiGetInterface,nullptr);
+    cvFsSetDefDev(device);
+    if(cvFsGetFileSize("D:\\sector.dat")!=2051||audit.count)return end(15);
+    void *fileSlot=cvFsOpen("D:\\sector.dat",0,0);
+    if(!fileSlot||audit.count)return end(16);
+    memset(buf,0x7d,sizeof buf);
+    if(cvFsReqRd(fileSlot,1,buf)!=1)return end(17);
+    cvFsExecServer();
+    if(cvFsGetStat(fileSlot)!=1||memcmp(buf,data,2048)||audit.count)return end(18);
+    // Nessuna Close manuale: il teardown reale deve chiudere il device slot.
+    if(cvFsOpen("D:\\missing.dat",0,0)!=nullptr||!audit.count||!audit.message)
+        return end(19);
+    cvFsFinish();wxFicFinish();cvfs=false;
+    cvFsInit();cvfs=true;wxFicInit();
+    cvFsAddDev(device,wxCiGetInterface,nullptr);
+    cvFsSetDefDev(device);
+    if(!cvFsOpen("D:\\sector.dat",0,0))return end(20);
     return end(0);
 }
 int main() {

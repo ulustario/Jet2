@@ -57,6 +57,34 @@ def transform(name, s):
     if name in ("mw_rna.c","adx_fs.c","adx_tsvr.c"):
         s=re.sub(r"^extern void NoOp\([^\n]*\);\n","",s,flags=re.M)
         s=re.sub(r"\bNoOp\([^\n]*\);","(void)0; /* corpo vuoto originale */",s)
+    # CVFS riceve il vero puntatore buffer e inoltra il messaggio WXCI/MFCI
+    # (l'originale ricostruito chiamava il callback utente col solo contesto).
+    if name == "cri_cvfs.c":
+        s=replace(s,"void (*entryerr)(void (*func)(void *), void *obj);","void (*entryerr)(void (*func)(void *, const char *, const void *), void *obj);")
+        s=replace(s,"Sint32 (*reqrd)(void *obj, Sint32 a, Sint32 b);","Sint32 (*reqrd)(void *obj, Sint32 a, void *b);")
+        s=replace(s,"Sint32 cvFsReqRd(CVFS_HANDLE *h, Sint32 a, Sint32 b)","Sint32 cvFsReqRd(CVFS_HANDLE *h, Sint32 a, void *b)")
+        s=replace(s,"void cvFsCallUsrErrFn(void *p)\n{\n\tif (cvfs_errfn != 0)\n\t\tcvfs_errfn(cvfs_errobj);\n}","void cvFsCallUsrErrFn(void *p, const char *msg, const void *code)\n{\n\t(void)p; (void)code;\n\tif (cvfs_errfn != 0) cvfs_errfn(cvfs_errobj, msg);\n}")
+        s=replace(s,"cvfs_errfn(cvfs_errobj, msg, 0);","cvfs_errfn(cvfs_errobj, msg);")
+        s=replace(s,"extern void (*cvfs_errfn)();","extern void (*cvfs_errfn)(void *, const char *);")
+        s=replace(s,"void (*cvfs_errfn)() = 0;","void (*cvfs_errfn)(void *, const char *) = 0;")
+        s=replace(s,"void cvFsEntryErrFunc(void (*func)(), void *obj)","void cvFsEntryErrFunc(void (*func)(void *, const char *), void *obj)")
+        s=replace(s,"void cvFsFinish(void)\n{\n\tCVFS_HANDLE *h;","void cvFsInit(void) { if (cvfs_init_cnt < INT_MAX) ++cvfs_init_cnt; }\n\nvoid cvFsFinish(void)\n{\n\tif (cvfs_init_cnt <= 0) return;\n\tCVFS_HANDLE *h;")
+        s=replace(s,'for (i = 0; i < 32; i++)\n\t\t\tcvfs_tbl[i].name[0] = 0;','for (i = 0; i < 32; i++) {\n\t\t\tcvfs_tbl[i].name[0] = 0;\n\t\t\tcvfs_tbl[i].dev = 0;\n\t\t}\n\t\tcvfs_errfn = 0; cvfs_errobj = 0;')
+        s='#include <limits.h>\n'+s
+    if name == "adx_tlk2.c":
+        s=replace(s,"void adxxb_err_dvd(void *obj, Char8 *msg)","void adxxb_err_dvd(void *obj, const char *msg)")
+        s=replace(s,"cvFsEntryErrFunc(adxxb_err_dvd, 0);","cvFsInit();\n\tcvFsEntryErrFunc(adxxb_err_dvd, 0);")
+        s=replace(s,"ADXFIC_Finish();\n\tcvFsFinish();","cvFsFinish();\n\tADXFIC_Finish();")
+    if name == "adx_errs.c":
+        s='#include <stdio.h>\n'+s
+        s=replace(s,"extern void SVM_CallErr(const char *msg);","extern void SVM_CallErr(const char *msg, ...);")
+        s=replace(s,"strncpy(adxerr_msg, msg, 0xff);","snprintf(adxerr_msg, sizeof(adxerr_msg), \"%s\", msg);",2)
+        s=replace(s,"strncat(adxerr_msg, path, 0xff);","strncat(adxerr_msg, path, sizeof(adxerr_msg) - strlen(adxerr_msg) - 1);")
+        s=replace(s,"SVM_CallErr(adxerr_msg);","SVM_CallErr(\"%s\", adxerr_msg);",2)
+    if name == "svm.c":
+        s='#include <stdio.h>\n'+s
+        s=replace(s,"vsprintf(svmerr_msg, fmt, args);","vsnprintf(svmerr_msg, sizeof(svmerr_msg), fmt, args);")
+        s=replace(s,"strncpy(svmerr_msg, msg, 255);","snprintf(svmerr_msg, sizeof(svmerr_msg), \"%s\", msg);")
     # I prototipi CRT x86 (unsigned int) sono ridondanti: usa quelli C standard.
     s=re.sub(r"^extern [^\n]*\b(memcpy|memset|memcmp|strlen|strncpy|strncat|strncmp|malloc|free|realloc)\([^\n]*\);\n","",s,flags=re.M)
     return s
@@ -85,6 +113,7 @@ static inline Uint16 cri_read_le16(const void *p) {
 
 def native_ext(s):
     s=replace(s,"extern void *memset(void *, int, unsigned int);","#include <string.h>")
+    s=replace(s,"extern void cvFsEntryErrFunc(void (*func)(void *obj, Char8 *msg), void *obj);","extern void cvFsInit(void);\nextern void cvFsEntryErrFunc(void (*func)(void *obj, const char *msg), void *obj);")
     s=replace(s,"extern Sint32 cvFsAddDev(const char *name, void (*func)(), void *arg);","extern void cvFsAddDev(const char *name, void *(*func)(void), void *arg);")
     s=replace(s,"extern void cvFsSetDefDev(const char *name);","extern void cvFsSetDefDev(char *name);")
     s=replace(s,"extern void mfCiGetInterface();","extern void *mfCiGetInterface(void);")

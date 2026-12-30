@@ -285,3 +285,6 @@ static_assert(sizeof(FILETIME)==8 && sizeof(WIN32_FIND_DATAA)==320 && offsetof(W
 extern "C" HANDLE FindFirstFileA(const char*,WIN32_FIND_DATAA*);
 extern "C" BOOL FindClose(HANDLE);
 #define FindFirstFile FindFirstFileA
+
+inline constexpr HRESULT CLASS_E_CLASSNOTAVAILABLE=static_cast<HRESULT>(0x80040111u);
+inline constexpr HRESULT CLASS_E_NOAGGREGATION=static_cast<HRESULT>(0x80040110u);

@@ -19,6 +19,8 @@ int run_filesystem_probe();
 int run_storage_probe();
 int run_save_codec_probe();
 int run_diagnostics_probe();
+int run_thread_reap_probe();
+int run_file_descriptor_probe();
 namespace {
 const unsigned char static_bytes[16]={1,2,3};
 int integer_alias() {
@@ -91,6 +93,8 @@ int main(){
     if(const int r=run_filesystem_probe())return 40+r;
     if(const int r=run_save_codec_probe())return 60+r;
     if(const int r=run_storage_probe())return 100+r;
+    if(const int r=run_thread_reap_probe())return 140+r;
+    if(const int r=run_file_descriptor_probe())return 160+r;
     std::puts("XENON_NATIVE_SERVICES PASS: linked real archive (memory, ownership, runtime, storage, saves, diagnostics)");
     return 0;
 }

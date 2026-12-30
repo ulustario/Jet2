@@ -49,6 +49,16 @@ def apply_unit_fixups(rel, data, replace_asm_functions, functions):
         return data
     src = data.decode("latin-1").replace("\r\n", "\n")
     src = replace_asm_functions(rel, src)
+    if rel == "MUSASHI/MMath.cpp":
+        # x87 FISTP (ASin/ACos/ATan): un risultato NaN/infinito o
+        # non rappresentabile restituisce l'indefinito integer 0x80000000
+        # con le eccezioni mascherate. Il cast C++ diretto era UB su PPC.
+        src = one(src,
+            "int r = (int)nearbyint(x);\n\t*(int *)&g_floatResults[0] = r;",
+            """const double rounded=nearbyint(x);
+    const int32_t r=(rounded>=-2147483648.0&&rounded<2147483648.0)?
+        static_cast<int32_t>(rounded):INT32_MIN;
+    memcpy(&g_floatResults[0],&r,sizeof r);""")
     if rel == "MUSASHI/MeshLists.cpp":
         # Il sostitutore perde lo static originale; DrawObjects ha un
         # CopyRows pubblico distinto che altrimenti produce doppio simbolo.

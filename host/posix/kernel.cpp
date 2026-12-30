@@ -63,6 +63,10 @@ sys::Condition & Changed() {
 }
 std::vector<Object *> s_handles;   // a handle is 4 * (index + 1)
 std::vector<Thread *> s_ended;     // threads to join and stacks to free
+#ifdef JET2_XBOX360_TARGET
+unsigned s_joining = 0; // join in corso, sempre protetto da s_lock
+unsigned s_liveThreads = 0; // thread creati dall'ABI, non terminati
+#endif
 std::atomic<DWORD> s_nextThreadId { 1000 };
 thread_local Thread * t_self;
 
@@ -128,9 +132,25 @@ struct Timer : Object {
 	uint64_t due = 0;   // in sys::Nanoseconds time
 };
 
+#ifdef JET2_XBOX360_TARGET
+std::atomic<unsigned> s_fileDescriptors{0}; // solo fd posseduti da File, non stdio raw
+std::atomic<unsigned> s_fileCloseErrors{0};
+#endif
 struct File : Object {
-	File() : Object(FILE) {}
-	~File() override { if (fd >= 0) close(fd); }
+    File() : Object(FILE) {}
+    ~File() override {
+        if(fd>=0) {
+#ifdef JET2_XBOX360_TARGET
+            if(close(fd)!=0)++s_fileCloseErrors;
+            --s_fileDescriptors;
+#else
+            close(fd);
+#endif
+        }
+    }
+#ifdef JET2_XBOX360_TARGET
+    sys::Lock io; // xsdk read/write/lseek mutano la posizione nello stesso FileSlot
+#endif
 	int fd = -1;
 	// for a file inside the app's package: its offset in fd, its size (-1 if fd is the file itself), its position
 	int64_t base = 0, size = -1, at = 0;
@@ -370,6 +390,9 @@ DWORD ErrorOf(int error) {
 	switch (error) {
 		case ENOENT: return ERROR_FILE_NOT_FOUND;
 		case ENOTDIR: return ERROR_PATH_NOT_FOUND;
+#ifdef JET2_XBOX360_TARGET
+		case EMFILE: return ERROR_TOO_MANY_OPEN_FILES;
+#endif
 		case EEXIST: return ERROR_ALREADY_EXISTS;
 		case EACCES: case EPERM: return ERROR_ACCESS_DENIED;
 		case ENOMEM: return ERROR_NOT_ENOUGH_MEMORY;
@@ -503,19 +526,77 @@ void KernelOtherThreads(void (*each)(void * thread, unsigned id, int suspended))
 	for (Seen & one : seen) each(one.handle, one.id, one.suspended);
 }
 
+#ifdef JET2_XBOX360_TARGET
+// Un thread gia terminato conserva il pthread nativo fino al join. Preleva
+// l'intera lista una sola volta, poi attendi fuori dal lock HANDLE. Il
+// record Thread rimane vivo anche se l'ultimo riferimento si chiude mentre
+// attendiamo (Release verifica joined).
+static void ReapEndedNativeThreads() {
+    std::vector<Thread*> ended;
+    {
+        Locked locked;
+        ended.swap(s_ended);
+        s_joining += (unsigned)ended.size();
+    }
+    for(auto* thread:ended){
+        sys::JoinThread(thread);
+        if(thread->stack)KernelVirtualFree(thread->stack,0,MEM_RELEASE);
+        Locked locked;
+        thread->joined=true;
+        --s_joining;
+        if(thread->references<=0)delete thread;
+    }
+}
+extern "C" void KernelDrainEndedThreads() { ReapEndedNativeThreads(); }
+extern "C" unsigned KernelPendingThreadJoins() {
+    Locked locked;
+    return (unsigned)s_ended.size()+s_joining;
+}
+extern "C" unsigned KernelActiveThreads() { Locked locked; return s_liveThreads; }
+extern "C" void KernelFileHandleStats(unsigned* handles,unsigned* descriptors,unsigned* closeErrors) {
+    Locked locked;
+    unsigned count=0;
+    for(const auto* o:s_handles)if(o&&o->kind==Object::FILE)++count;
+    if(handles)*handles=count;
+    if(descriptors)*descriptors=s_fileDescriptors.load();
+    if(closeErrors)*closeErrors=s_fileCloseErrors.load();
+}
+#endif
+
 extern "C" {
 
 BOOL CloseHandle(HANDLE handle) {
+#ifdef JET2_XBOX360_TARGET
+    bool reap=false;
+    {
+        Locked locked;
+        uintptr_t value=(uintptr_t)handle;
+        if(!value||value%4||value/4>s_handles.size()||!s_handles[value/4-1])return FALSE;
+        Object* object=s_handles[value/4-1];
+        if(object->kind==Object::THREAD){
+            auto* thread=static_cast<Thread*>(object);
+            reap=thread->ours&&thread->done&&!thread->joined;
+        }
+        s_handles[value/4-1]=nullptr;
+        Release(object);
+    }
+    if(reap)ReapEndedNativeThreads();
+    return TRUE;
+#else
 	Locked locked;
 	uintptr_t value = (uintptr_t)handle;
 	if (!value || value % 4 || value / 4 > s_handles.size() || !s_handles[value / 4 - 1]) return FALSE;
 	Release(s_handles[value / 4 - 1]);
 	s_handles[value / 4 - 1] = nullptr;
 	return TRUE;
+#endif
 }
 
 BOOL DuplicateHandle(HANDLE, HANDLE from, HANDLE, HANDLE * to, DWORD, BOOL, DWORD) {
 	Locked locked;
+#ifdef JET2_XBOX360_TARGET
+	if (!to) { locked.self->lastError=ERROR_INVALID_PARAMETER; return FALSE; }
+#endif
 	Object * object = Find(from);
 	if (!object) return FALSE;
 	object->references++;
@@ -529,6 +610,9 @@ void SetLastError(DWORD error) { Self()->lastError = error; }
 // Stacks come from the arena (memory.cpp) because the game keeps pointers into them
 HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE routine, void * parameter, DWORD flags, DWORD * id) {
 	const size_t STACK_BYTES = 1 << 20;
+#if defined(JET2_XBOX360_TARGET)
+	ReapEndedNativeThreads();
+#else
 	std::vector<Thread *> ended;
 	{
 		Locked locked;
@@ -546,6 +630,7 @@ HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE 
 		thread->joined = true;
 		if (thread->references <= 0) delete thread;
 	}
+#endif
 	Thread * thread = new Thread;
 	thread->routine = routine;
 	thread->parameter = parameter;
@@ -563,6 +648,9 @@ HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE 
 	{
 		Locked locked;
 		handle = NewHandle(thread);
+#ifdef JET2_XBOX360_TARGET
+		++s_liveThreads;
+#endif
 	}
 	if (id) *id = thread->id;
 	if (!sys::StartThread(thread, ThreadMain, thread, thread->stack, STACK_BYTES)) HostFatal("could not start a thread (%d)", errno);
@@ -575,7 +663,12 @@ void ExitThread(DWORD code) {
 		Locked locked;
 		self->exitCode = code;
 		self->done = true;
-		if (self->ours) s_ended.push_back(self);
+		if (self->ours) {
+#ifdef JET2_XBOX360_TARGET
+			--s_liveThreads;
+#endif
+			s_ended.push_back(self);
+		}
 		Changed().WakeAll();
 	}
 	sys::EndThread();
@@ -585,6 +678,9 @@ BOOL GetExitCodeThread(HANDLE handle, DWORD * code) {
 	Locked locked;
 	Thread * thread = FindKind<Thread>(handle, Object::THREAD);
 	if (!thread) return FALSE;
+#ifdef JET2_XBOX360_TARGET
+	if (!code) { locked.self->lastError=ERROR_INVALID_PARAMETER; return FALSE; }
+#endif
 	*code = thread->exitCode;
 	return TRUE;
 }
@@ -636,6 +732,9 @@ DWORD ResumeThread(HANDLE handle) {
 	Locked locked;
 	Thread * thread = FindKind<Thread>(handle, Object::THREAD);
 	if (!thread) return (DWORD)-1;
+#ifdef JET2_XBOX360_TARGET
+	if (thread->done) return (DWORD)-1;
+#endif
 	int before = thread->suspended;
 	if (before > 0 && --thread->suspended == 0 && !thread->done) sys::Go(thread);
 	return (DWORD)before;
@@ -646,7 +745,7 @@ BOOL SetThreadPriority(HANDLE handle, int priority) {
 	Thread * thread = FindKind<Thread>(handle, Object::THREAD);
 #if defined(JET2_XBOX360_TARGET)
 	int effective = 0;
-	if (!thread || !sys::TryPriority(thread, priority, effective)) return FALSE;
+	if (!thread || thread->done || !sys::TryPriority(thread, priority, effective)) return FALSE;
 	thread->priority = effective;
 	return TRUE;
 #else
@@ -919,6 +1018,9 @@ HANDLE CreateFileW(const wchar_t * name, DWORD access, DWORD, SECURITY_ATTRIBUTE
 	}
 	File * file = new File;
 	file->fd = fd;
+#ifdef JET2_XBOX360_TARGET
+    ++s_fileDescriptors;
+#endif
 	Locked locked;
 	return NewHandle(file);
 }
@@ -939,14 +1041,19 @@ HANDLE HostHandleOfFd(int fd) {
 // non tenere s_lock durante un read/write/seek potenzialmente bloccante.
 struct FileLease {
 	File * file = nullptr;
-	explicit FileLease(HANDLE handle) {
-		Locked locked;
-		file = FindKind<File>(handle,Object::FILE);
-		if (file) ++file->references;
-	}
-	~FileLease() {
-		if (file) { Locked locked; Release(file); }
-	}
+    explicit FileLease(HANDLE handle) {
+        {
+            Locked locked;
+            file = FindKind<File>(handle,Object::FILE);
+            if(file)++file->references;
+        }
+        // Un dup condivide lo stesso cursore xsdk. Serializzare la completa
+        // syscall per File, mai con il lock globale ancora preso.
+        if(file)file->io.Take();
+    }
+    ~FileLease() {
+        if(file){file->io.Give(); Locked locked; Release(file);}
+    }
 	FileLease(const FileLease&) = delete;
 	FileLease& operator=(const FileLease&) = delete;
 	int fd() const { return file ? file->fd : -1; }

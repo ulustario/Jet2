@@ -65,6 +65,15 @@ extern "C" int jet2_mmath_regression(){
     assert(bits(signedZero.x)==0x80000000 && bits(signedZero.y)==0 && signedZero.z==-1);
     near(Hypot(3,4),5);near(FSat(10,0,1),1);near(FSat(-2,0,1),0);
     assert(DegreesToAngle(90)==16384);
+    // FISTP x87: dominio valido conserva l'unità angolare a 16 bit;
+    // un risultato non rappresentabile deve essere indefinite 0x80000000,
+    // non un cast C++ indefinito. Il risultato scratch conserva gli stessi bit.
+    assert(ASin(0)==0&&ASin(1)==0x4000&&ASin(-1)==-0x4000);
+    assert(ACos(1)==0&&ACos(0)==0x4000&&ACos(-1)==0x8000);
+    assert(ATan(1,0)==0x4000&&ATan(-1,0)==-0x4000&&ATan(0,1)==0);
+    assert(ASin(2.0f)==INT32_MIN&&bits(g_floatResults[0])==0x80000000);
+    assert(ACos(-2.0f)==INT32_MIN&&bits(g_floatResults[0])==0x80000000);
+    assert(ATan(NAN,0.0f)==INT32_MIN&&bits(g_floatResults[0])==0x80000000);
     near(Sin(0x4000),1);near(Cos(0x4000),0);near(Sin(-0x4000),-1);
     float v[3]={1,2,0},rot[3];RotateVectorY(rot,v,0x4000);near(rot[0],0);near(rot[1],2);near(rot[2],-1);
     IdentityMatrix();Translate(5,6,7);RotateY(0x4000);

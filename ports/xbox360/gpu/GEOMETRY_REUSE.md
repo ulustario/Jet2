@@ -1,0 +1,9 @@
+# Riuso geometria, sicurezza prima del batching
+
+La cache desktop raw è disabilitata sul target, per evitare letture di memoria guest non validate. Questo cache parte un livello dopo, dall'esatto stream denso già decodificato e dai suoi indici. Indirizzo sorgente e indice hash non sono identità; sempre confronto byte per byte. Snapshot posseduto, nessuna dipendenza dal ciclo vita del buffer originale. Native hardware mantiene VB/IB; Xenia mantiene espansione CPU già verificata. Nessuna cache di asset o dati su disco.
+
+Cap 24 MiB totali (snapshot più dimensione allocazione GPU arrotondata conservativamente a 64 KiB), 2 MiB per voce, 128 bucket × 8 vie con LRU locale e globale se supera il budget. Il limite è sulla memoria trattenuta; i buffer temporanei del draw rimangono separati. Header e strutture fisse sono circa 100 KiB. La cache si svuota al teardown. Eviction avviene soltanto dopo submit sincrono completato con vkQueueWaitIdle: non esiste oggetto cache in-flight. Il percorso di errore non ammette risorsa. Questa scelta non è ancora una coda asincrona né una rimozione delle attese.
+
+Gate esteso Device Draw conserva l'oracolo originale e aggiunge 4 × 4096 pixel: cambio indirizzo ma contenuto uguale, modifica vertici allo stesso indirizzo, modifica indici allo stesso indirizzo, ripristino contenuto. Verifica contatori 2 hit, 3 miss, 3 voci e cap. Test host test_xenos_geometry_cache.cpp controlla collisione del tag campionato e LRU. Da compilare/eseguire con C++17.
+
+Il precedente [runtime MIT indipendente](https://github.com/EduDicaseGameplay/JetSetRadioFuture-X360/blob/321acc481740a962aa0849fab8aebe274299c786/x360/runtime/gpu/xenos.cpp) descrive ~650–700 draw/frame e ~94% hit di geometria; sono misure dichiarate dall'autore, non nostre. Nessuna prestazione hardware dedotta prima di un test sulla 360. Prossimo gate: descriptor/constant ring e command submission batch, con lifetime dimostrato e oracoli invariati.

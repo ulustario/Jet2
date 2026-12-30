@@ -11,7 +11,7 @@ else()
 endif()
 add_executable(jet2_360_native_services_test
     native_services_probe.cpp ../diagnostics_probe.cpp ../filesystem_probe.cpp
-    ../save_codec_probe.cpp ../storage_probe.cpp)
+    ../save_codec_probe.cpp ../storage_probe.cpp ../thread_reap_probe.cpp ../file_descriptor_probe.cpp)
 target_link_libraries(jet2_360_native_services_test PRIVATE jet2_360_native_services)
 target_include_directories(jet2_360_native_services_test PRIVATE "${ROOT}/host/posix" "${ROOT}/host")
 target_compile_definitions(jet2_360_native_services_test PRIVATE JET2_XBOX360_TARGET=1 JET2_INTEGRATED_PROBE=1

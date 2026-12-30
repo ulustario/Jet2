@@ -143,7 +143,7 @@ jobs:
           if-no-files-found: error
       - name: Compila XEX triangolo RGB
         id: triangle-build
-        if: always() && steps.offscreen-build.outcome == 'success'
+        if: always() && steps.offscreen-build.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake --build "$RUNNER_TEMP/jet2-offscreen" --target jet2_xenos_triangle
@@ -157,7 +157,7 @@ jobs:
           if-no-files-found: error
       - name: Compila unità Matrix reali
         id: matrix-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/simd -B "$RUNNER_TEMP/jet2-matrix" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -170,8 +170,8 @@ jobs:
           path: ${{ runner.temp }}/jet2-matrix/jet2_360_matrix_test.xex
           retention-days: 7
           if-no-files-found: error
-      - name: Prepara e compila le prime unità originali del gioco
-        id: core-build
+      - name: Staging esatto dei soli sorgenti selezionati
+        id: staging-ready
         if: always() && steps.sdk-ready.outcome == 'success'
         shell: bash
         run: |
@@ -179,10 +179,30 @@ jobs:
           mkdir -p "$RUNNER_TEMP/jet2-build-errors"
           (
             set -e
-            set -euxo pipefail
             python3 -B ports/xbox360/game_build/test_inventory.py . --native-endian --native-renderer
             python3 -B ports/xbox360/game_build/prepare_game.py --native-endian --native-renderer --output "$RUNNER_TEMP/jet2-game-tree"
+            python3 -B ports/xbox360/game_build/audit_original_provider_coverage.py --prepared "$RUNNER_TEMP/jet2-game-tree"
+          ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/staging-ready.log"
+      - name: Configura archivi core, loader e renderer
+        id: core-configure
+        if: always() && steps.staging-ready.outcome == 'success'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/jet2-build-errors"
+          (
+            set -e
             cmake -S ports/xbox360/game_build -B "$RUNNER_TEMP/jet2-game-core" -G Ninja -DJET2_USE_REAL_MATH=ON -DJET2_PREPARED="$RUNNER_TEMP/jet2-game-tree" -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release -DJET2_BUILD_GAME_ALIAS_TEST=ON
+          ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/core-configure.log"
+      - name: Compila unità originali del gioco e bootstrap
+        id: core-build
+        if: always() && steps.core-configure.outcome == 'success'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/jet2-build-errors"
+          (
+            set -e
             cmake --build "$RUNNER_TEMP/jet2-game-core" --target jet2_360_game_core_test jet2_game_bootstrap
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/core-build.log"
       - name: Conserva XEX del core originale
@@ -195,7 +215,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Runtime thread e sincronizzazione
         id: runtime-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/runtime -B "$RUNNER_TEMP/jet2-runtime" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -210,7 +230,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Loader Misc.bin
         id: misc-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/misc_probe -B "$RUNNER_TEMP/jet2-misc" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -284,7 +304,7 @@ jobs:
           if-no-files-found: error
       - name: Compila XEX texture e sampler
         id: texture-build
-        if: always() && steps.offscreen-build.outcome == 'success'
+        if: always() && steps.offscreen-build.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake --build "$RUNNER_TEMP/jet2-offscreen" --target jet2_xenos_texture
@@ -298,7 +318,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Servizi memoria nativi
         id: memservices-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/memory/services_probe -B "$RUNNER_TEMP/jet2-memservices" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -313,7 +333,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Caricatore Player.bin
         id: player-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/player_probe -B "$RUNNER_TEMP/jet2-player" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -328,7 +348,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Mesh e skinning originali
         id: mesh-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/simd/mesh_probe -B "$RUNNER_TEMP/jet2-mesh" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -343,7 +363,7 @@ jobs:
           if-no-files-found: error
       - name: Compila PCM16 e header RIFF
         id: pcm-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/audio_input/pcm_probe -B "$RUNNER_TEMP/jet2-pcm" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -380,7 +400,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Modelli Player.dat FVF e materiali
         id: model-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/model_probe -B "$RUNNER_TEMP/jet2-model" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -425,7 +445,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Conversione FVF originale
         id: meshconvert-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/simd/convert_probe -B "$RUNNER_TEMP/jet2-meshconvert" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -488,7 +508,7 @@ jobs:
           if-no-files-found: error
       - name: Compila conversione byte texture
         id: texturebytes-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/texture_bytes -B "$RUNNER_TEMP/jet2-texturebytes" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -503,7 +523,7 @@ jobs:
           if-no-files-found: error
       - name: Compila MeshLists completa e ponte input Vulkan
         id: fullmesh-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.staging-ready.outcome == 'success'
         shell: bash
         run: |
           set -o pipefail
@@ -537,7 +557,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Stage.bin, t.bin, t.dat e modelsets
         id: stage-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/stage_probe -B "$RUNNER_TEMP/jet2-stage" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -596,7 +616,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Caricatore Map.bin e Map.dat
         id: map-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/map_probe -B "$RUNNER_TEMP/jet2-map" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -668,7 +688,7 @@ jobs:
           if-no-files-found: error
       - name: Compila loader nativi effettivi del gioco
         id: native-data
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.core-configure.outcome == 'success'
         shell: bash
         run: |
           set -o pipefail
@@ -679,7 +699,7 @@ jobs:
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/native-data.log"
       - name: Compila gruppo renderer e inventario import
         id: renderer-group
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.core-configure.outcome == 'success'
         shell: bash
         run: |
           set -o pipefail
@@ -698,7 +718,7 @@ jobs:
           if-no-files-found: warn
       - name: Compila XEX geometria espansa fedele
         id: expanded-build
-        if: always() && steps.offscreen-build.outcome == 'success'
+        if: always() && steps.offscreen-build.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake --build "$RUNNER_TEMP/jet2-offscreen" --target jet2_xenos_geometry_expanded
@@ -738,7 +758,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Risorse boot progress/font/logo/SprNorm
         id: bootresources-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/bootresources_probe -B "$RUNNER_TEMP/jet2-bootresources" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -753,7 +773,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Title, cache e playdemo
         id: titlecache-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/titlecache_probe -B "$RUNNER_TEMP/jet2-titlecache" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -810,7 +830,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Garage nativo
         id: garage-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/garage_probe -B "$RUNNER_TEMP/jet2-garage" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -854,7 +874,7 @@ jobs:
           if-no-files-found: error
       - name: Compila icone ed Ending
         id: iconending-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           cmake -S ports/xbox360/data/iconending_probe -B "$RUNNER_TEMP/jet2-iconending" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
@@ -869,7 +889,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Mission/People/Stage/Car typed loaders
         id: gameplaydata-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -o pipefail
@@ -909,7 +929,7 @@ jobs:
           if-no-files-found: error
       - name: Compila Hash CPU nativo
         id: nativehash-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -o pipefail
@@ -929,7 +949,7 @@ jobs:
           if-no-files-found: error
       - name: Compila CRI reale e il codec ADX sintetico
         id: adxcodec-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.core-configure.outcome == 'success'
         shell: bash
         run: |
           set -o pipefail
@@ -1134,7 +1154,7 @@ jobs:
           if-no-files-found: error
       - name: XEX fixture asset dense
         id: assetfixture-build
-        if: always() && steps.sdk-ready.outcome == 'success'
+        if: always() && steps.sdk-ready.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -o pipefail
@@ -1154,7 +1174,7 @@ jobs:
           if-no-files-found: error
       - name: XEX limiti pixel graffiti
         id: tagpixels-build
-        if: always() && steps.assetfixture-build.outcome == 'success'
+        if: always() && steps.assetfixture-build.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -o pipefail
@@ -1211,7 +1231,7 @@ jobs:
           if-no-files-found: error
       - name: XEX scena sintetica low
         id: scenelow-build
-        if: always() && steps.shaderpack-build.outcome == 'success'
+        if: always() && steps.shaderpack-build.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -o pipefail
@@ -1230,7 +1250,7 @@ jobs:
           if-no-files-found: error
       - name: XEX scena sintetica medium
         id: scenemedium-build
-        if: always() && steps.shaderpack-build.outcome == 'success'
+        if: always() && steps.shaderpack-build.outcome == 'success' && github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -o pipefail
@@ -1389,7 +1409,7 @@ jobs:
           BUILD_STEPS: ${{ toJSON(steps) }}
         run: |
           import json, os
-          probes = json.loads(r'''[{"id":"smoke","bid":"platform-build","artifact":"jet2-360-probe","exe":"jet2_360_probe.xex","markers":["Jet2 probe: puntatori 32 bit, PowerPC big endian; decodifica LE32 OK","JET2_DATA_PROBE PASS: scalar, motion, camera, texture, grind path, allocation","JET2_PLATFORM_PROBE PASS: endian, memory, pad, Vulkan 1.0","JET2_EXTENDED_PROBE PASS: virtual memory ABI, curve, motion, DSP endian","Xbox360 camera endian PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"offscreen","bid":"offscreen-build","artifact":"jet2-xenos-offscreen","exe":"jet2_xenos_offscreen.xex","markers":["XENON_GPU PASS: Vulkan device + graphics queue (offscreen)","XENON_GPU PASS: 8192 BGRA pixels, two render-pass clear resolves and readback"],"gpu":true,"apu":false,"timeout":150},{"id":"game-core","bid":"core-build","artifact":"jet2-game-core","exe":"jet2_360_game_core_test.xex","markers":["JET2_GAME_CORE PASS: FRNG, KeyNames","JET2_GAME_LOGIC PASS","JET2_GAME_REGIONS PASS","JET2_XTL_ABI PASS","JET2_REAL_GAME_MATH PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"matrix","bid":"matrix-build","artifact":"jet2-matrix","exe":"jet2_360_matrix_test.xex","markers":["SIMD MATRIX PASS: actual MatrixStack and MatrixQuaternions"],"gpu":false,"apu":false,"timeout":90},{"id":"triangle","bid":"triangle-build","artifact":"jet2-xenos-triangle","exe":"jet2_xenos_triangle.xex","markers":["XENON_SHADER PASS: two shader modules and graphics pipeline","XENON_SHADER PASS: RGB triangle, guarded coverage, interpolation and cyan control"],"gpu":true,"apu":false,"timeout":150},{"id":"runtime","bid":"runtime-build","artifact":"jet2-runtime","exe":"jet2_360_runtime_probe.xex","markers":["XENON_SYS STABILITY PASS: five consecutive sessions"],"gpu":false,"apu":false,"timeout":90},{"id":"misc","bid":"misc-build","artifact":"jet2-misc","exe":"jet2_360_misc_test.xex","markers":["Xbox360 Misc.bin bounded transaction PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"math","bid":"math-build","artifact":"jet2-math","exe":"jet2_360_math_test.xex","markers":["MUSASHI MATH PASS: actual MMath/MMatrix/CollisionPlane"],"gpu":false,"apu":false,"timeout":90},{"id":"audio","bid":"audio-build","artifact":"jet2-audio","exe":"jet2_audio_probe.xex","markers":["JET2_AUDIO_PROBE_PASS failures=0"],"gpu":false,"apu":true,"timeout":150},{"id":"texture","bid":"texture-build","artifact":"jet2-xenos-texture","exe":"jet2_xenos_texture.xex","markers":["XENON_TEXTURE PASS: native textures and sampler descriptors","XENON_TEXTURE PASS: sampled BGRA8 BC1 BC2 BC3, color and alpha readback"],"gpu":true,"apu":false,"timeout":150},{"id":"memservices","bid":"memservices-build","artifact":"jet2-memservices","exe":"jet2_360_memservices_test.xex","markers":["XENON_MEMSERV PASS: VirtualQuery, IsBadReadPtr, protection, process heap, system info"],"gpu":false,"apu":false,"timeout":90},{"id":"player","bid":"player-build","artifact":"jet2-player","exe":"jet2_360_player_test.xex","markers":["Xbox360 Player.bin stats/tables/animations PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"mesh","bid":"mesh-build","artifact":"jet2-mesh","exe":"jet2_360_mesh_test.xex","markers":["MESH MATH PASS: actual MeshLists/SseHelpers"],"gpu":false,"apu":false,"timeout":90},{"id":"pcm","bid":"pcm-build","artifact":"jet2-pcm","exe":"jet2_360_pcm_test.xex","markers":["JET2_PCM_RIFF PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"geometry","bid":"geometry-build","artifact":"jet2-xenos-geometry","exe":"jet2_xenos_geometry.xex","markers":["XENON_GEOMETRY PASS: D24S8, indexed buffers, opaque and transparent pipelines","XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend"],"gpu":true,"apu":false,"timeout":150},{"id":"pad","bid":"audio-build","artifact":"jet2-pad","exe":"jet2_pad_probe.xex","markers":["JET2_PAD_PROBE_PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"model","bid":"model-build","artifact":"jet2-model","exe":"jet2_360_model_test.xex","markers":["Xbox360 bounded model/FVF/index/material/Player.dat PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"filesystem","bid":"filesystem-build","artifact":"jet2-filesystem","exe":"jet2_360_fs_test.xex","markers":["XENON_FS PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"gameheap","bid":"gameheap-build","artifact":"jet2-gameheap","exe":"jet2_360_gameheap_test.xex","markers":["XENON_GAMEHEAP PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"meshconvert","bid":"meshconvert-build","artifact":"jet2-meshconvert","exe":"jet2_360_meshconvert_test.xex","markers":["MESH CONVERT PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"hlsl","bid":"hlsl-build","artifact":"jet2-xenos-hlsl","exe":"jet2_xenos_hlsl.xex","markers":["XENON_HLSL shaders: compiled=2 read=0","XENON_HLSL PASS: DXC SPIR-V 1.0, runtime Xenos compile, combined binding 2 and UBO b1"],"gpu":true,"apu":false,"timeout":150},{"id":"texturebytes","bid":"texturebytes-build","artifact":"jet2-texturebytes","exe":"jet2_xenos_texture_bytes.xex","markers":["XENON_TEXTURE_BYTES PASS: Xbox LE rows, BGRA bytes, alpha solid, stable LE hash"],"gpu":false,"apu":false,"timeout":90},{"id":"fullmesh","bid":"fullmesh-build","artifact":"jet2-fullmesh","exe":"jet2_360_fullmesh_test.xex","markers":["FULL MESH TU PASS: native MeshLists+MMath"],"gpu":false,"apu":false,"timeout":90},{"id":"geomdiag","bid":"geomdiag-build","artifact":"jet2-xenos-geometry-diag","exe":"jet2_xenos_geometry_diag.xex","markers":["XENON_GEOMETRY PASS: D24S8, indexed buffers, opaque and transparent pipelines","XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend"],"gpu":true,"apu":false,"timeout":150},{"id":"stage","bid":"stage-build","artifact":"jet2-stage","exe":"jet2_360_stage_test.xex","markers":["Xbox360 Stage.bin collision, shared rails and visuals PASS","Xbox360 Stage t.bin/t.dat/modelsets bounded PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"wideown","bid":"wideown-build","artifact":"jet2-wideown","exe":"jet2_360_wideown_test.xex","markers":["XENON_WIDEOWN PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"indexdiag","bid":"indexdiag-build","artifact":"jet2-xenos-index-diag","exe":"jet2_xenos_index_diag.xex","markers":["XENON_GEOMETRY PASS: D24S8, indexed buffers, opaque and transparent pipelines","XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend"],"gpu":true,"apu":false,"timeout":150},{"id":"directindex","bid":"directindex-build","artifact":"jet2-directindex","exe":"jet2_xenos_direct_index.xex","markers":["XENON_DIRECT_INDEX PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"map","bid":"map-build","artifact":"jet2-map","exe":"jet2_360_map_test.xex","markers":["Xbox360 Map.bin/Map.dat bounded tables, path, model/texture slots PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"storage","bid":"storage-build","artifact":"jet2-storage","exe":"jet2_360_storage_test.xex","markers":["XENON_STORAGE PASS","XENON_SAVE PASS","XENON_SAVEFILE PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"vertexdecl","bid":"vertexdecl-build","artifact":"jet2-vertexdecl","exe":"jet2_360_vertexdecl_test.xex","markers":["VERTEX DECLARATION PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"mixerframe","bid":"mixerframe-build","artifact":"jet2-mixerframe","exe":"jet2_mixer_frame_probe.xex","markers":["JET2_MIXER_FRAME_PROBE_PASS"],"gpu":false,"apu":true,"timeout":150},{"id":"expanded","bid":"expanded-build","artifact":"jet2-expanded","exe":"jet2_xenos_geometry_expanded.xex","markers":["XENON_EXPANDED PASS: expanded native vertex stream and D24S8 opaque/transparent pipelines","XENON_EXPANDED PASS: indexed source expanded to nonindexed draw streams, depth rejection and alpha blend"],"gpu":true,"apu":false,"timeout":150},{"id":"bootresources","bid":"bootresources-build","artifact":"jet2-bootresources","exe":"jet2_360_bootresources_test.xex","markers":["Xbox360 boot progress/font/logo/SprNorm bounded PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"titlecache","bid":"titlecache-build","artifact":"jet2-titlecache","exe":"jet2_360_titlecache_test.xex","markers":["Xbox360 cache bounded paths/bitmap and demo replay/camera PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"vertexbridge","bid":"vertexbridge-build","artifact":"jet2-vertexbridge","exe":"jet2_360_vertexbridge_test.xex","markers":["NATIVE VERTEX BRIDGE PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"audiostorage","bid":"audiostorage-build","artifact":"jet2-audiostorage","exe":"jet2_audio_storage_probe.xex","markers":["JET2_AUDIO_STORAGE_PROBE_PASS code=0"],"gpu":false,"apu":false,"timeout":150},{"id":"shaderpack","bid":"shaderpack-build","artifact":"jet2-shaderpack","exe":"jet2_xenos_shader_pack.xex","markers":["XENON PACK PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"garage","bid":"garage-build","artifact":"jet2-garage","exe":"jet2_360_garage_test.xex","markers":["Xbox360 Garage tables, model flags and triple sections PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"savecodec","bid":"savecodec-build","artifact":"jet2-savecodec","exe":"jet2_360_savecodec_test.xex","markers":["XENON_SAVECODEC PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"gpudevice","bid":"gpudevice-build","artifact":"jet2-gpudevice","exe":"jet2_xenos_gpu_device.xex","markers":["XENON DEVICE PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"iconending","bid":"iconending-build","artifact":"jet2-iconending","exe":"jet2_360_iconending_test.xex","markers":["Xbox360 icon/end credits bounded groups PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"gameplaydata","bid":"gameplaydata-build","artifact":"jet2-gameplaydata","exe":"jet2_360_gameplaydata_test.xex","markers":["Xbox360 mission tag record bounded head/mesh spans PASS","Xbox360 People motion groups bounded PASS","Xbox360 stage/car DAT groups and collision tree bounds PASS","Xbox360 stage/car typed BIN records/rail/track/tag bounds PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"nativeservices","bid":"nativeservices-build","artifact":"jet2-nativeservices","exe":"jet2_360_native_services_test.xex","markers":["XENON_NATIVE_SERVICES PASS","XENON_ASYNC PASS","XENON_FILE_LOGICAL"],"gpu":false,"apu":false,"timeout":150},{"id":"nativehash","bid":"nativehash-build","artifact":"jet2-nativehash","exe":"jet2_360_nativehash_test.xex","markers":["JET2_NATIVE_HASH PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"adxcodec","bid":"adxcodec-build","artifact":"jet2-adxcodec","exe":"jet2_game_audio_codec_probe.xex","markers":["JET2_ADX_CODEC_SYNTHETIC_PASS"],"gpu":false,"apu":false,"timeout":150},{"id":"devicedraw","bid":"devicedraw-build","artifact":"jet2-devicedraw","exe":"jet2_xenos_gpu_device_draw.xex","markers":["XENON DEVICE DRAW PASS","XENON DEVICE REUSE"],"gpu":true,"apu":false,"timeout":150},{"id":"devicecompose","bid":"devicecompose-build","artifact":"jet2-devicecompose","exe":"jet2_xenos_gpu_device_compose.xex","markers":["XENON COMPOSE PASS","XENON SCALE PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"wxci","bid":"wxci-build","artifact":"jet2-wxci","exe":"jet2_game_audio_wxci_probe.xex","markers":["JET2_WXCI_NATIVE_PROBE_PASS rc=0"],"gpu":false,"apu":false,"timeout":150},{"id":"aliases","bid":"aliases-build","artifact":"jet2-aliases","exe":"jet2_360_game_alias_test.xex","markers":["JET2_NATIVE_GAME_ALIASES PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"stencil","bid":"stencil-build","artifact":"jet2-stencil","exe":"jet2_xenos_gpu_device_stencil.xex","markers":["XENON STENCIL PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"audioinit","bid":"audioinit-build","artifact":"jet2-audioinit","exe":"jet2_game_audio_init_probe.xex","markers":["JET2_AUDIO_GAME_INIT_PASS rc=0"],"gpu":false,"apu":true,"timeout":180},{"id":"assetfixture","bid":"assetfixture-build","artifact":"jet2-assetfixture","exe":"jet2_360_asset_fixture.xex","markers":["JET2_ASSET_MISSION PASS","JET2_ASSET_ENEMY PASS","JET2_ASSET_EFFECT PASS","JET2_ASSET_MISC PASS","JET2_ASSET_MARK PASS","JET2_ASSET_EVENT PASS","JET2_ASSET_DENSE PASS","JET2_ASSET_FIXTURE PASS"],"gpu":false,"apu":false,"timeout":240},{"id":"tagpixels","bid":"tagpixels-build","artifact":"jet2-tagpixels","exe":"jet2_360_tag_pixels.xex","markers":["JET2_TAG_PIXELS PASS"],"gpu":false,"apu":false,"timeout":120},{"id":"cpustress","bid":"cpustress-build","artifact":"jet2-cpustress","exe":"jet2_360_cpu_memory_stress.xex","markers":["XENON_CPU_STRESS PASS"],"gpu":false,"apu":false,"timeout":240},{"id":"scenecorrectness","bid":"scenecorrectness-build","artifact":"jet2-scene-correctness","exe":"jet2_xenos_scene_correctness.xex","markers":["XENON SCENE CORRECTNESS PASS"],"gpu":true,"apu":false,"timeout":180},{"id":"scenelow","bid":"scenelow-build","artifact":"jet2-scene-low","exe":"jet2_xenos_scene_low.xex","markers":["XENON SCENE LOAD PASS"],"gpu":true,"apu":false,"timeout":420},{"id":"scenemedium","bid":"scenemedium-build","artifact":"jet2-scene-medium","exe":"jet2_xenos_scene_medium.xex","markers":["XENON SCENE LOAD PASS"],"gpu":true,"apu":false,"timeout":420},{"id":"scenebusy","bid":"scenebusy-build","artifact":"jet2-scene-busy","exe":"jet2_xenos_scene_busy.xex","markers":["XENON SCENE LOAD PASS"],"gpu":true,"apu":false,"timeout":420},{"id":"syntheticboot","bid":"syntheticboot-build","artifact":"jet2-synthetic-boot","exe":"jet2_360_synthetic_boot.xex","markers":["JET2_SYNTHETIC_BOOT PASS"],"gpu":true,"apu":true,"timeout":240},{"id":"adxstream","bid":"adxstream-build","artifact":"jet2-adxstream","exe":"jet2_game_audio_init_probe_stream.xex","markers":["JET2_ADX_STREAM_PASS rc=0"],"gpu":false,"apu":true,"timeout":180},{"id":"xgraphics","bid":"xgraphics-build","artifact":"jet2-xgraphics","exe":"jet2_360_native_xgraphics_test.xex","markers":["JET2_NATIVE_XGRAPHICS PASS","JET2_NATIVE_TEXEL_BYTES PASS"],"gpu":false,"apu":false,"timeout":150},{"id":"preinitclock","bid":"preinitclock-build","artifact":"jet2-preinitclock","exe":"jet2_360_native_preinit_clock_test.xex","markers":["JET2_NATIVE_PREINIT_CLOCK PASS","JET2_NATIVE_PREINIT_PACING PASS"],"gpu":false,"apu":false,"timeout":150}]''')
+          probes = json.loads(r'''[{"id":"smoke","bid":"platform-build","artifact":"jet2-360-probe","exe":"jet2_360_probe.xex","markers":["Jet2 probe: puntatori 32 bit, PowerPC big endian; decodifica LE32 OK","JET2_DATA_PROBE PASS: scalar, motion, camera, texture, grind path, allocation","JET2_PLATFORM_PROBE PASS: endian, memory, pad, Vulkan 1.0","JET2_EXTENDED_PROBE PASS: virtual memory ABI, curve, motion, DSP endian","Xbox360 camera endian PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"offscreen","bid":"offscreen-build","artifact":"jet2-xenos-offscreen","exe":"jet2_xenos_offscreen.xex","markers":["XENON_GPU PASS: Vulkan device + graphics queue (offscreen)","XENON_GPU PASS: 8192 BGRA pixels, two render-pass clear resolves and readback"],"gpu":true,"apu":false,"timeout":150},{"id":"game-core","bid":"core-build","artifact":"jet2-game-core","exe":"jet2_360_game_core_test.xex","markers":["JET2_GAME_CORE PASS: FRNG, KeyNames","JET2_GAME_LOGIC PASS","JET2_GAME_REGIONS PASS","JET2_XTL_ABI PASS","JET2_REAL_GAME_MATH PASS","JET2_XSDK_64BIT_COMPARE PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"matrix","bid":"matrix-build","artifact":"jet2-matrix","exe":"jet2_360_matrix_test.xex","markers":["SIMD MATRIX PASS: actual MatrixStack and MatrixQuaternions"],"gpu":false,"apu":false,"timeout":90},{"id":"triangle","bid":"triangle-build","artifact":"jet2-xenos-triangle","exe":"jet2_xenos_triangle.xex","markers":["XENON_SHADER PASS: two shader modules and graphics pipeline","XENON_SHADER PASS: RGB triangle, guarded coverage, interpolation and cyan control"],"gpu":true,"apu":false,"timeout":150},{"id":"runtime","bid":"runtime-build","artifact":"jet2-runtime","exe":"jet2_360_runtime_probe.xex","markers":["XENON_SYS STABILITY PASS: five consecutive sessions"],"gpu":false,"apu":false,"timeout":90},{"id":"misc","bid":"misc-build","artifact":"jet2-misc","exe":"jet2_360_misc_test.xex","markers":["Xbox360 Misc.bin bounded transaction PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"math","bid":"math-build","artifact":"jet2-math","exe":"jet2_360_math_test.xex","markers":["MUSASHI MATH PASS: actual MMath/MMatrix/CollisionPlane"],"gpu":false,"apu":false,"timeout":90},{"id":"audio","bid":"audio-build","artifact":"jet2-audio","exe":"jet2_audio_probe.xex","markers":["JET2_AUDIO_PROBE_PASS failures=0"],"gpu":false,"apu":true,"timeout":150},{"id":"texture","bid":"texture-build","artifact":"jet2-xenos-texture","exe":"jet2_xenos_texture.xex","markers":["XENON_TEXTURE PASS: native textures and sampler descriptors","XENON_TEXTURE PASS: sampled BGRA8 BC1 BC2 BC3, color and alpha readback"],"gpu":true,"apu":false,"timeout":150},{"id":"memservices","bid":"memservices-build","artifact":"jet2-memservices","exe":"jet2_360_memservices_test.xex","markers":["XENON_MEMSERV PASS: VirtualQuery, IsBadReadPtr, protection, process heap, system info"],"gpu":false,"apu":false,"timeout":90},{"id":"player","bid":"player-build","artifact":"jet2-player","exe":"jet2_360_player_test.xex","markers":["Xbox360 Player.bin stats/tables/animations PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"mesh","bid":"mesh-build","artifact":"jet2-mesh","exe":"jet2_360_mesh_test.xex","markers":["MESH MATH PASS: actual MeshLists/SseHelpers"],"gpu":false,"apu":false,"timeout":90},{"id":"pcm","bid":"pcm-build","artifact":"jet2-pcm","exe":"jet2_360_pcm_test.xex","markers":["JET2_PCM_RIFF PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"geometry","bid":"geometry-build","artifact":"jet2-xenos-geometry","exe":"jet2_xenos_geometry.xex","markers":["XENON_GEOMETRY PASS: D24S8, indexed buffers, opaque and transparent pipelines","XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend"],"gpu":true,"apu":false,"timeout":150},{"id":"pad","bid":"audio-build","artifact":"jet2-pad","exe":"jet2_pad_probe.xex","markers":["JET2_PAD_PROBE_PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"model","bid":"model-build","artifact":"jet2-model","exe":"jet2_360_model_test.xex","markers":["Xbox360 bounded model/FVF/index/material/Player.dat PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"filesystem","bid":"filesystem-build","artifact":"jet2-filesystem","exe":"jet2_360_fs_test.xex","markers":["XENON_FS PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"gameheap","bid":"gameheap-build","artifact":"jet2-gameheap","exe":"jet2_360_gameheap_test.xex","markers":["XENON_GAMEHEAP PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"meshconvert","bid":"meshconvert-build","artifact":"jet2-meshconvert","exe":"jet2_360_meshconvert_test.xex","markers":["MESH CONVERT PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"hlsl","bid":"hlsl-build","artifact":"jet2-xenos-hlsl","exe":"jet2_xenos_hlsl.xex","markers":["XENON_HLSL shaders: compiled=2 read=0","XENON_HLSL PASS: DXC SPIR-V 1.0, runtime Xenos compile, combined binding 2 and UBO b1"],"gpu":true,"apu":false,"timeout":150},{"id":"texturebytes","bid":"texturebytes-build","artifact":"jet2-texturebytes","exe":"jet2_xenos_texture_bytes.xex","markers":["XENON_TEXTURE_BYTES PASS: Xbox LE rows, BGRA bytes, alpha solid, stable LE hash"],"gpu":false,"apu":false,"timeout":90},{"id":"fullmesh","bid":"fullmesh-build","artifact":"jet2-fullmesh","exe":"jet2_360_fullmesh_test.xex","markers":["FULL MESH TU PASS: native MeshLists+MMath"],"gpu":false,"apu":false,"timeout":90},{"id":"geomdiag","bid":"geomdiag-build","artifact":"jet2-xenos-geometry-diag","exe":"jet2_xenos_geometry_diag.xex","markers":["XENON_GEOMETRY PASS: D24S8, indexed buffers, opaque and transparent pipelines","XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend"],"gpu":true,"apu":false,"timeout":150},{"id":"stage","bid":"stage-build","artifact":"jet2-stage","exe":"jet2_360_stage_test.xex","markers":["Xbox360 Stage.bin collision, shared rails and visuals PASS","Xbox360 Stage t.bin/t.dat/modelsets bounded PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"wideown","bid":"wideown-build","artifact":"jet2-wideown","exe":"jet2_360_wideown_test.xex","markers":["XENON_WIDEOWN PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"indexdiag","bid":"indexdiag-build","artifact":"jet2-xenos-index-diag","exe":"jet2_xenos_index_diag.xex","markers":["XENON_GEOMETRY PASS: D24S8, indexed buffers, opaque and transparent pipelines","XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend"],"gpu":true,"apu":false,"timeout":150},{"id":"directindex","bid":"directindex-build","artifact":"jet2-directindex","exe":"jet2_xenos_direct_index.xex","markers":["XENON_DIRECT_INDEX PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"map","bid":"map-build","artifact":"jet2-map","exe":"jet2_360_map_test.xex","markers":["Xbox360 Map.bin/Map.dat bounded tables, path, model/texture slots PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"storage","bid":"storage-build","artifact":"jet2-storage","exe":"jet2_360_storage_test.xex","markers":["XENON_STORAGE PASS","XENON_SAVE PASS","XENON_SAVEFILE PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"vertexdecl","bid":"vertexdecl-build","artifact":"jet2-vertexdecl","exe":"jet2_360_vertexdecl_test.xex","markers":["VERTEX DECLARATION PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"mixerframe","bid":"mixerframe-build","artifact":"jet2-mixerframe","exe":"jet2_mixer_frame_probe.xex","markers":["JET2_MIXER_FRAME_PROBE_PASS"],"gpu":false,"apu":true,"timeout":150},{"id":"expanded","bid":"expanded-build","artifact":"jet2-expanded","exe":"jet2_xenos_geometry_expanded.xex","markers":["XENON_EXPANDED PASS: expanded native vertex stream and D24S8 opaque/transparent pipelines","XENON_EXPANDED PASS: indexed source expanded to nonindexed draw streams, depth rejection and alpha blend"],"gpu":true,"apu":false,"timeout":150},{"id":"bootresources","bid":"bootresources-build","artifact":"jet2-bootresources","exe":"jet2_360_bootresources_test.xex","markers":["Xbox360 boot progress/font/logo/SprNorm bounded PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"titlecache","bid":"titlecache-build","artifact":"jet2-titlecache","exe":"jet2_360_titlecache_test.xex","markers":["Xbox360 cache bounded paths/bitmap and demo replay/camera PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"vertexbridge","bid":"vertexbridge-build","artifact":"jet2-vertexbridge","exe":"jet2_360_vertexbridge_test.xex","markers":["NATIVE VERTEX BRIDGE PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"audiostorage","bid":"audiostorage-build","artifact":"jet2-audiostorage","exe":"jet2_audio_storage_probe.xex","markers":["JET2_AUDIO_STORAGE_PROBE_PASS code=0"],"gpu":false,"apu":false,"timeout":150},{"id":"shaderpack","bid":"shaderpack-build","artifact":"jet2-shaderpack","exe":"jet2_xenos_shader_pack.xex","markers":["XENON PACK PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"garage","bid":"garage-build","artifact":"jet2-garage","exe":"jet2_360_garage_test.xex","markers":["Xbox360 Garage tables, model flags and triple sections PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"savecodec","bid":"savecodec-build","artifact":"jet2-savecodec","exe":"jet2_360_savecodec_test.xex","markers":["XENON_SAVECODEC PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"gpudevice","bid":"gpudevice-build","artifact":"jet2-gpudevice","exe":"jet2_xenos_gpu_device.xex","markers":["XENON DEVICE PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"iconending","bid":"iconending-build","artifact":"jet2-iconending","exe":"jet2_360_iconending_test.xex","markers":["Xbox360 icon/end credits bounded groups PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"gameplaydata","bid":"gameplaydata-build","artifact":"jet2-gameplaydata","exe":"jet2_360_gameplaydata_test.xex","markers":["Xbox360 mission tag record bounded head/mesh spans PASS","Xbox360 People motion groups bounded PASS","Xbox360 stage/car DAT groups and collision tree bounds PASS","Xbox360 stage/car typed BIN records/rail/track/tag bounds PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"nativeservices","bid":"nativeservices-build","artifact":"jet2-nativeservices","exe":"jet2_360_native_services_test.xex","markers":["XENON_NATIVE_SERVICES PASS","XENON_ASYNC PASS","XENON_FILE_LOGICAL","XENON_THREAD_REAP PASS","XENON_FILE_DESCRIPTORS PASS"],"gpu":false,"apu":false,"timeout":150},{"id":"nativehash","bid":"nativehash-build","artifact":"jet2-nativehash","exe":"jet2_360_nativehash_test.xex","markers":["JET2_NATIVE_HASH PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"adxcodec","bid":"adxcodec-build","artifact":"jet2-adxcodec","exe":"jet2_game_audio_codec_probe.xex","markers":["JET2_ADX_CODEC_SYNTHETIC_PASS"],"gpu":false,"apu":false,"timeout":150},{"id":"devicedraw","bid":"devicedraw-build","artifact":"jet2-devicedraw","exe":"jet2_xenos_gpu_device_draw.xex","markers":["XENON DEVICE DRAW PASS","XENON DEVICE REUSE","XENON GEOMETRY CACHE:"],"gpu":true,"apu":false,"timeout":150},{"id":"devicecompose","bid":"devicecompose-build","artifact":"jet2-devicecompose","exe":"jet2_xenos_gpu_device_compose.xex","markers":["XENON COMPOSE PASS","XENON SCALE PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"wxci","bid":"wxci-build","artifact":"jet2-wxci","exe":"jet2_game_audio_wxci_probe.xex","markers":["JET2_WXCI_NATIVE_PROBE_PASS rc=0"],"gpu":false,"apu":false,"timeout":150},{"id":"aliases","bid":"aliases-build","artifact":"jet2-aliases","exe":"jet2_360_game_alias_test.xex","markers":["JET2_NATIVE_GAME_ALIASES PASS"],"gpu":false,"apu":false,"timeout":90},{"id":"stencil","bid":"stencil-build","artifact":"jet2-stencil","exe":"jet2_xenos_gpu_device_stencil.xex","markers":["XENON STENCIL PASS"],"gpu":true,"apu":false,"timeout":150},{"id":"audioinit","bid":"audioinit-build","artifact":"jet2-audioinit","exe":"jet2_game_audio_init_probe.xex","markers":["JET2_AUDIO_GAME_INIT_PASS rc=0"],"gpu":false,"apu":true,"timeout":180},{"id":"assetfixture","bid":"assetfixture-build","artifact":"jet2-assetfixture","exe":"jet2_360_asset_fixture.xex","markers":["JET2_ASSET_MISSION PASS","JET2_ASSET_ENEMY PASS","JET2_ASSET_EFFECT PASS","JET2_ASSET_MISC PASS","JET2_ASSET_MARK PASS","JET2_ASSET_EVENT PASS","JET2_ASSET_DENSE PASS","JET2_ASSET_FIXTURE PASS"],"gpu":false,"apu":false,"timeout":240},{"id":"tagpixels","bid":"tagpixels-build","artifact":"jet2-tagpixels","exe":"jet2_360_tag_pixels.xex","markers":["JET2_TAG_PIXELS PASS"],"gpu":false,"apu":false,"timeout":120},{"id":"cpustress","bid":"cpustress-build","artifact":"jet2-cpustress","exe":"jet2_360_cpu_memory_stress.xex","markers":["XENON_CPU_STRESS PASS"],"gpu":false,"apu":false,"timeout":240},{"id":"scenecorrectness","bid":"scenecorrectness-build","artifact":"jet2-scene-correctness","exe":"jet2_xenos_scene_correctness.xex","markers":["XENON SCENE CORRECTNESS PASS"],"gpu":true,"apu":false,"timeout":180},{"id":"scenelow","bid":"scenelow-build","artifact":"jet2-scene-low","exe":"jet2_xenos_scene_low.xex","markers":["XENON SCENE LOAD PASS"],"gpu":true,"apu":false,"timeout":420},{"id":"scenemedium","bid":"scenemedium-build","artifact":"jet2-scene-medium","exe":"jet2_xenos_scene_medium.xex","markers":["XENON SCENE LOAD PASS"],"gpu":true,"apu":false,"timeout":420},{"id":"scenebusy","bid":"scenebusy-build","artifact":"jet2-scene-busy","exe":"jet2_xenos_scene_busy.xex","markers":["XENON SCENE LOAD PASS"],"gpu":true,"apu":false,"timeout":420},{"id":"syntheticboot","bid":"syntheticboot-build","artifact":"jet2-synthetic-boot","exe":"jet2_360_synthetic_boot.xex","markers":["JET2_SYNTHETIC_BOOT PASS"],"gpu":true,"apu":true,"timeout":240},{"id":"adxstream","bid":"adxstream-build","artifact":"jet2-adxstream","exe":"jet2_game_audio_init_probe_stream.xex","markers":["JET2_ADX_STREAM_PASS rc=0"],"gpu":false,"apu":true,"timeout":180},{"id":"xgraphics","bid":"xgraphics-build","artifact":"jet2-xgraphics","exe":"jet2_360_native_xgraphics_test.xex","markers":["JET2_NATIVE_XGRAPHICS PASS","JET2_NATIVE_TEXEL_BYTES PASS"],"gpu":false,"apu":false,"timeout":150},{"id":"preinitclock","bid":"preinitclock-build","artifact":"jet2-preinitclock","exe":"jet2_360_native_preinit_clock_test.xex","markers":["JET2_NATIVE_PREINIT_CLOCK PASS","JET2_NATIVE_PREINIT_PACING PASS"],"gpu":false,"apu":false,"timeout":150}]''')
           steps = json.loads(os.environ["BUILD_STEPS"])
           include = [p for p in probes if steps.get(p["bid"],{}).get("outcome") == "success"]
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:

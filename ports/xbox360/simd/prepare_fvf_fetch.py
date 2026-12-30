@@ -18,11 +18,20 @@ def extract():
         structs.append(match.group(0))
     wanted=("TypeSize","LayoutFromFvf","FetchAttribute","ParseDeclaration")
     funcs={}
-    for name,a,b in build.functions(src):
-        if name in wanted:
-            if name in funcs: raise RuntimeError("funzione host duplicata: "+name)
-            funcs[name]=src[a:b]
-    if set(funcs)!=set(wanted): raise RuntimeError("fetch/layout host incompleto")
+    # Il file completo ora contiene rami preprocessor desktop/360 con
+    # graffe mutualmente esclusive: il parser top-level, che non esegue
+    # il preprocessore, può inglobare TypeSize/ParseDeclaration ecc.
+    # Isolare ciascuna definizione originale tramite firma ancorata e
+    # chiusura top-level, poi verificarla ancora col parser condiviso.
+    for name in wanted:
+        matches=list(re.finditer(r"^static (?:UINT|void) "+re.escape(name)+r"\([^\n]*\) \{[\s\S]*?^\}",src,re.M))
+        if len(matches)!=1:
+            raise RuntimeError(f"fetch/layout host: {name}, definizioni trovate {len(matches)}")
+        body=matches[0].group()
+        parsed=build.functions(body)
+        if parsed!=[(name,0,len(body))]:
+            raise RuntimeError(f"fetch/layout host: definizione incompleta {name}")
+        funcs[name]=body
     # Fetch originale, ma PPC richiede accessi non allineati sicuri e
     # sign-extension esplicita: signed left shift su packed11/11/10 è UB.
     fetch=funcs["FetchAttribute"]

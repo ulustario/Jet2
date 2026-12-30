@@ -389,7 +389,7 @@ FINAL_PPC_ONLY = (
     "JSRF/Event/PlayerCameraModes.cpp",
     "JSRF/Hud/CTextRenderer.cpp",
 )
-NATIVE_REVERT = frozenset(ACTOR_ORIGINAL + PLAY_ORIGINAL + PPC_NATIVE_ONLY + FINAL_GAME_ORIGINAL + ("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
+NATIVE_REVERT = frozenset(ACTOR_ORIGINAL + PLAY_ORIGINAL + PPC_NATIVE_ONLY + FINAL_GAME_ORIGINAL + ("JSRF/Player/PlayerHelpers.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
                            "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp", "JSRF/Files/CPlayDemo.cpp"))
 BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp")
 NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
@@ -400,7 +400,13 @@ NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
                "JSRF/Files/CacheCarEndingFiles.cpp", "JSRF/Files/CCacheBuilder.cpp",
                "JSRF/Files/FontGarageFiles.cpp", "JSRF/Files/IconAndSprNormLoaders.cpp",
                "JSRF/Mission/CModel.cpp", "JSRF/Files/SaveData.cpp", "JSRF/Stage/StageObjectHelpers.cpp",
-               "JSRF/Files/EffectAndStageObjFiles.cpp", "JSRF/Files/PeopleFiles.cpp") + PPC_NATIVE_ONLY + FINAL_PPC_ONLY
+               "JSRF/Files/EffectAndStageObjFiles.cpp", "JSRF/Files/PeopleFiles.cpp",
+               # Provider del giocatore originale e del runtime MUSASHI:
+               # layout e puntatori a 32 bit, nessun servizio fittizio.
+               "JSRF/Player/PlayerHelpers.cpp",
+               "MUSASHI/AsyncFile.cpp", "MUSASHI/CAlertableThread.cpp",
+               "MUSASHI/CMFile2.cpp", "MUSASHI/CPositionNotifier.cpp",
+               "MUSASHI/Thread.cpp", "MUSASHI/ThreadEntryPoints.cpp", "MUSASHI/ThreadFactory.cpp") + PPC_NATIVE_ONLY + FINAL_PPC_ONLY
 LEGACY_DECLARATIONS = ("xtl_d3d8.h", "xtl_dsound.h", "xgraphics.h")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
@@ -862,6 +868,12 @@ def inventory(repo, native_endian=False, native_renderer=False):
             rel = path.relative_to(base).as_posix()
             if origin == "overlay" and rel in NATIVE_REVERT:
                 continue
+            # Selezionare prima di trasformare: il raw che sarà sostituito non
+            # deve soddisfare gli anchor specifici dell'overlay effettivo.
+            replacement=overlay/rel
+            if (origin == "submodule" and rel not in NATIVE_REVERT and
+                    replacement.is_file() and not replacement.is_symlink()):
+                continue
             raw = path.read_bytes()
             data = endian.apply_native32_endian(rel, raw, repo) if endian else raw
             if native_save:
@@ -900,7 +912,7 @@ def inventory(repo, native_endian=False, native_renderer=False):
             records[rel] = dict(path=rel, role=role, origin=origin, tags=tags,
                                 sha256=hashlib.sha256(data).hexdigest(),
                                 input_sha256=hashlib.sha256(raw).hexdigest(), patched=(data != raw),
-                                replaces_original=rel in records, reverted_overlay=(rel in NATIVE_REVERT and (overlay/rel).is_file()))
+                                replaces_original=(origin == "overlay" and (original/rel).is_file()), reverted_overlay=(rel in NATIVE_REVERT and (overlay/rel).is_file()))
             sources[rel] = data
     if native_renderer:
         alias_path = repo / "ports/xbox360/game_build/native32_render_aliases.py"

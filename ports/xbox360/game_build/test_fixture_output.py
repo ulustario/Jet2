@@ -11,6 +11,8 @@ scripts=["generate_boot_font.py","generate_boot_sequence.py"]
 # La fixture missione deriva dalla stessa funzione di sequence.
 if (root/"generate_boot_mission.py").exists():
     scripts.append("generate_boot_mission.py")
+if (root/"generate_boot_stage_visibility.py").exists():
+    scripts.append("generate_boot_stage_visibility.py")
 
 def run(script, destination):
     return subprocess.run([sys.executable,"-B",str(root/script),"--out",str(destination)],

@@ -74,15 +74,18 @@ extern "C" double HostLoadMenuSeconds(void){
     }
     return up;
 }
+// Snapshot sul medesimo render/game thread, senza I/O né modifiche ai tick.
+// Valori logici, non indirizzi; leggibili anche prima dell'init.
+void HostWhere(int* chapter,int* mission,int* character){
+    if(chapter)*chapter=g_lpActMan?int(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER)):0;
+    if(mission)*mission=g_lpActMan?int(g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34)):0;
+    if(character)*character=g_lpActMan?int(g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1)):0;
+}
 void HostLogWhere(){
     static int lastFlow=-2,lastChapter=-1,lastMission=-1,lastCharacter=-1;
     const int flow=HostFlowState();
-    int chapter=0,mission=0,character=0;
-    if(g_lpActMan) {
-        chapter=int(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER));
-        mission=int(g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34));
-        character=int(g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1));
-    }
+    int chapter,mission,character;
+    HostWhere(&chapter,&mission,&character);
     if(flow==lastFlow&&chapter==lastChapter&&mission==lastMission&&character==lastCharacter)return;
     lastFlow=flow;lastChapter=chapter;lastMission=mission;lastCharacter=character;
     HostLog("where: step %d, %s; chapter %d mission %d character %d",

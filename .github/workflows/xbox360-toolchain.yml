@@ -183,6 +183,8 @@ jobs:
             python3 -B ports/xbox360/game_build/test_fixture_output.py
             python3 -B ports/xbox360/game_build/test_adx_stm_eof.py --source Jet2Decomp/src/CRI/adx_stmc.c
             python3 -B ports/xbox360/game_build/test_mission_abort.py Jet2Decomp/src
+            python3 -B ports/xbox360/game_build/test_carried_ball_shutdown.py Jet2Decomp/src
+            python3 -B ports/xbox360/test_pixel_shader_blob.py
             python3 -B ports/xbox360/game_build/prepare_game.py --native-endian --native-renderer --output "$RUNNER_TEMP/jet2-game-tree"
             python3 -B ports/xbox360/game_build/audit_original_provider_coverage.py --prepared "$RUNNER_TEMP/jet2-game-tree"
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/staging-ready.log"

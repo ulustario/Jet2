@@ -2,7 +2,7 @@
 from native32_math import one
 
 def apply_core_fixups(rel, data):
-    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp","JSRF/Mission/CModel.cpp","JSRF/Actor/ThrownPickup.cpp","JSRF/Stage/CStageObjectSet.cpp","JSRF/Player/PlayerHelpers.cpp"):
+    if rel not in ("JSRF/Core/GameHelpers.cpp","JSRF/Core/KeyframeAnimation.cpp","JSRF/Jet2.cpp","JSRF/Musashi.cpp","JSRF/Files/FileManager.cpp","JSRF/Event/ActMan.cpp","JSRF/Stage/CSysTagManager.cpp","JSRF/Mission/CModel.cpp","JSRF/Actor/ThrownPickup.cpp","JSRF/Stage/CStageObjectSet.cpp","JSRF/Player/PlayerHelpers.cpp","JSRF/Player/CCarriedBall.cpp"):
         return data
     text=data.decode("latin-1").replace("\r\n","\n")
     if rel == "JSRF/Core/GameHelpers.cpp":
@@ -11,6 +11,13 @@ def apply_core_fixups(rel, data):
         # della normale semantica C++ di operator new.
         text=one(text,"void * __cdecl operator new(unsigned int size) {\n\treturn malloc(size);\n}","// operator new fornito dal CRT nativo")
         text=one(text,"void __cdecl operator delete(void * ptr) {\n\tfree(ptr);\n}","// operator delete fornito dal CRT nativo")
+    elif rel == "JSRF/Player/CCarriedBall.cpp":
+        # Il globale g_CarriedBall viene distrutto dal CRT dopo main.
+        # CActMan è già stato distrutto (oppure il probe preinit non lo crea).
+        # Come nel costruttore e Reset originali, accedi all'azione solo
+        # quando il manager esiste; conserva il rilascio originale se vivo.
+        text=one(text,"inline CCarriedBall::~CCarriedBall() {\n\tCActBase * action = g_lpActMan->GetAction(eACTID_BALL);",
+            "inline CCarriedBall::~CCarriedBall() {\n\tif (g_lpActMan == NULL) return;\n\tCActBase * action = g_lpActMan->GetAction(eACTID_BALL);")
     elif rel == "JSRF/Player/PlayerHelpers.cpp":
         # VC7 emetteva i simboli inline anche se definiti soltanto in questa
         # unità. GCC non deve eliminarli: le dichiarazioni nel CPlayer.hpp

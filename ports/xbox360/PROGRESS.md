@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 17:25 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 17:30 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -62,6 +62,9 @@ Ultima campagna [52789979872](https://github.com/ulustario/Jet2/actions/runs/527
 - [Commit integrato 649ff313](https://github.com/ulustario/Jet2/commit/649ff31355bc7e43da6a3dfd626dd93724d25479): [correzioni audio](https://github.com/ulustario/Jet2/commit/ae8fc8c4e86a4b91befb35644aa78e4ab544ff56), dichiarazione del clock effettivo in header comune, iteratori standard con sentinella della lista al posto di accessi privati VC7. Verifiche di staging e sintassi host completate (RiffReader rigorosa; stream con permissività soltanto per ABI LP64 host preesistente, nessuna modifica dei flag PPC). Esito PowerPC da verificare.
 - [Correzione CI](https://github.com/ulustario/Jet2/commit/4632d450209a025a82f38d10416fb91322bcc533): il collegamento hardware era condizionato erroneamente a un cambiamento GPU. Ora dipende direttamente dal pacchetto shader verificato ripristinato, senza duplicare i test grafici non interessati. YAML e condizioni downstream validate. Nessun XEX del gioco confermato.
  
+## Prossimo gate di inizializzazione (ramo isolato)
+- [d210bff3](https://github.com/ulustario/Jet2/commit/d210bff3633727599ffd8889f4a83dd794651680) aggiunge un percorso distinto dal test del costruttore: fixture sintetiche per Progress, font e SYS bank 8, `CActMan::Init` e sequenza reale fino a `CTextRenderer` e prima di `StartBuildCache`. Decoder originali verificati con ASan/UBSan, incluse fixture troncate; sintassi TU host riuscita, gate PowerPC/Xenia ancora da provare. [Dossier](https://github.com/ulustario/Jet2/blob/d210bff3633727599ffd8889f4a83dd794651680/ports/xbox360/game_build/SYNTHETIC_SEQUENCE.md). Non è un titolo completo né una prova di asset reali.
+
 ## Errori aperti e prossima campagna
 - Integrare l'adattatore API controller/input legacy sul provider XAM esistente e le costanti di sincronizzazione; testare e ritentare il gate hardware. Analizzare soltanto errori effettivi rimanenti. Test host e guest distinti.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.

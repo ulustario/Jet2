@@ -746,6 +746,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Ripristina pacchetto shader generato e verificato
+        id: shaderpack-ready
         if: always() && needs.shader-audit.result == 'success'
         uses: actions/download-artifact@v4
         with:
@@ -1118,7 +1119,9 @@ jobs:
           if-no-files-found: error
       - name: Configura link integrato del gioco originale per hardware
         id: main-configure
-        if: always() && steps.core-build.outcome == 'success' && steps.audio-build.outcome == 'success' && steps.shaderpack-build.outcome == 'success'
+        # Il pacchetto shader auditato è una dipendenza del gioco; la fixture GPU
+        # opzionale non deve impedire un link dopo correzioni a CPU/audio/loader.
+        if: always() && steps.core-build.outcome == 'success' && steps.audio-build.outcome == 'success' && steps.shaderpack-ready.outcome == 'success'
         shell: bash
         run: |
           set -o pipefail

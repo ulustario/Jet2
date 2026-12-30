@@ -47,3 +47,31 @@ target_compile_options(jet2_xenos_geometry PRIVATE -Wall -Wextra -Werror)
 target_include_directories(jet2_xenos_geometry PRIVATE "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
 target_link_libraries(jet2_xenos_geometry PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
 xsdk_add_xex(jet2_xenos_geometry NAME "Jet2 Xenos geometry")
+
+# Il compiler DXC host è esplicito e pin verificato dal workflow.
+# Nessun download automatico o alternativa silenziosa al GLSL.
+set(XENOS_DXC "" CACHE FILEPATH "DXC host pinned")
+set(XENOS_SPIRV_VAL "" CACHE FILEPATH "spirv-val host")
+if(XENOS_DXC AND XENOS_SPIRV_VAL)
+    set(HLSL_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/hlsl_texture_shaders.c")
+    set(HLSL_MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/hlsl_texture_manifest.json")
+    add_custom_command(OUTPUT "${HLSL_SHADERS}" "${HLSL_MANIFEST}"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/compile_hlsl_xenos.py"
+            --dxc "${XENOS_DXC}" --spirv-val "${XENOS_SPIRV_VAL}" --expect-fixture
+            --vert "${CMAKE_CURRENT_SOURCE_DIR}/hlsl_texture.vert.hlsl"
+            --frag "${CMAKE_CURRENT_SOURCE_DIR}/hlsl_texture.frag.hlsl"
+            --output "${HLSL_SHADERS}" --manifest "${HLSL_MANIFEST}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/compile_hlsl_xenos.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/hlsl_texture.vert.hlsl" "${CMAKE_CURRENT_SOURCE_DIR}/hlsl_texture.frag.hlsl"
+            "${XENOS_DXC}" "${XENOS_SPIRV_VAL}"
+        VERBATIM)
+    add_executable(jet2_xenos_hlsl xenos_offscreen_probe.cpp "${HLSL_SHADERS}")
+    set_target_properties(jet2_xenos_hlsl PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+    target_compile_definitions(jet2_xenos_hlsl PRIVATE JET2_XENOS_TEXTURE_PROBE JET2_XENOS_HLSL_PROBE)
+    target_compile_options(jet2_xenos_hlsl PRIVATE -Wall -Wextra -Werror)
+    target_include_directories(jet2_xenos_hlsl PRIVATE "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
+    target_link_libraries(jet2_xenos_hlsl PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
+    xsdk_add_xex(jet2_xenos_hlsl NAME "Jet2 Xenos HLSL")
+elseif(XENOS_DXC OR XENOS_SPIRV_VAL)
+    message(FATAL_ERROR "Per gate HLSL servono sia XENOS_DXC sia XENOS_SPIRV_VAL")
+endif()

@@ -45,7 +45,7 @@ constexpr auto texture_fixture() {
     return data;
 }
 struct TextureVerdict { unsigned interior=0, exterior=0, errors=0; };
-constexpr TextureVerdict check_texture(unsigned format,const std::uint8_t* bytes,std::size_t n) {
+constexpr TextureVerdict check_texture(unsigned format,const std::uint8_t* bytes,std::size_t n,bool scaled=false) {
     TextureVerdict v{};
     if(format>=texture_count||!bytes||n!=frame_side*frame_side*4){v.errors=1;return v;}
     for(unsigned y=0;y<frame_side;++y) for(unsigned x=0;x<frame_side;++x) {
@@ -55,6 +55,11 @@ constexpr TextureVerdict check_texture(unsigned format,const std::uint8_t* bytes
         const bool outside=x<6||x>=58||y<6||y>=58;
         if(inside) {
             expected=texture_colour(format,(y>=32?2:0)+(x>=32?1:0));++v.interior;
+            if(scaled) {
+                // UBO b1 del gate HLSL: RGB scale (0.5,1,0.25), alpha invariato.
+                expected[0]=std::uint8_t((expected[0]+2)/4);
+                expected[2]=std::uint8_t((expected[2]+1)/2);
+            }
         } else if(outside) {
             expected={0,0,0,255};++v.exterior;
         } else continue;

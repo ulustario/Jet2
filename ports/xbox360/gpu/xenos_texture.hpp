@@ -5,9 +5,17 @@
 #include "xenos_buffer.hpp"
 #include "texture_pixels.hpp"
 #include <cstring>
+#ifdef JET2_XENOS_HLSL_PROBE
+#include <vulkan4xenon.h>
+#endif
 extern "C" {
+#ifdef JET2_XENOS_HLSL_PROBE
+extern const std::uint32_t hlsl_texture_vert[],hlsl_texture_frag[];
+extern const std::size_t hlsl_texture_vert_bytes,hlsl_texture_frag_bytes;
+#else
 extern const std::uint32_t texture_vert_spirv[222];
 extern const std::uint32_t texture_frag_spirv[139];
+#endif
 }
 
 namespace jet2::xbox360::graphics {
@@ -15,6 +23,10 @@ constexpr VkFormat native_texture_formats[]={VK_FORMAT_B8G8R8A8_UNORM,VK_FORMAT_
 struct TexturePipeline {
     VkBuffer vertices=VK_NULL_HANDLE,staging=VK_NULL_HANDLE;
     VkDeviceMemory vertex_memory=VK_NULL_HANDLE,staging_memory=VK_NULL_HANDLE;
+#ifdef JET2_XENOS_HLSL_PROBE
+    VkBuffer constants=VK_NULL_HANDLE;
+    VkDeviceMemory constants_memory=VK_NULL_HANDLE;
+#endif
     VkImage images[texture_count]{};
     VkDeviceMemory memory[texture_count]{};
     VkImageView views[texture_count]{};
@@ -39,6 +51,10 @@ struct TexturePipeline {
         if(vertex_memory) vkFreeMemory(d,vertex_memory,nullptr);
         if(staging) vkDestroyBuffer(d,staging,nullptr);
         if(staging_memory) vkFreeMemory(d,staging_memory,nullptr);
+#ifdef JET2_XENOS_HLSL_PROBE
+        if(constants)vkDestroyBuffer(d,constants,nullptr);
+        if(constants_memory)vkFreeMemory(d,constants_memory,nullptr);
+#endif
         *this={};
     }
 };
@@ -55,16 +71,28 @@ inline VkResult check_texture_format(VkPhysicalDevice physical,VkFormat format) 
     return VK_SUCCESS;
 }
 inline VkResult create_textures(VkDevice d,VkPhysicalDevice physical,VkRenderPass pass,VkExtent2D extent,TexturePipeline& out) {
+#ifdef JET2_XENOS_HLSL_PROBE
+    constexpr float vertices[][8] = {
+        {-0.75f,-0.75f,0,1,0,0,0,0},{0.75f,-0.75f,0,1,1,0,0,0},{-0.75f,0.75f,0,1,0,1,0,0},
+        {0.75f,-0.75f,0,1,1,0,0,0},{0.75f,0.75f,0,1,1,1,0,0},{-0.75f,0.75f,0,1,0,1,0,0}
+    };
+#else
     constexpr float vertices[][6] = {
         {-0.75f,-0.75f,0,1,0,0},{0.75f,-0.75f,0,1,1,0},{-0.75f,0.75f,0,1,0,1},
         {0.75f,-0.75f,0,1,1,0},{0.75f,0.75f,0,1,1,1},{-0.75f,0.75f,0,1,0,1}
     };
+    #endif
     VkPhysicalDeviceMemoryProperties memories{};vkGetPhysicalDeviceMemoryProperties(physical,&memories);
     const auto fixture=texture_fixture();
     auto r=upload_buffer(d,memories,VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,vertices,sizeof(vertices),out.vertices,out.vertex_memory);
     if(r!=VK_SUCCESS)return r;
     r=upload_buffer(d,memories,VK_BUFFER_USAGE_TRANSFER_SRC_BIT,fixture.data(),fixture.size(),out.staging,out.staging_memory);
     if(r!=VK_SUCCESS)return r;
+#ifdef JET2_XENOS_HLSL_PROBE
+    constexpr float colour_scale[4]={0.5f,1,0.25f,1};
+    r=upload_buffer(d,memories,VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,colour_scale,sizeof(colour_scale),out.constants,out.constants_memory);
+    if(r!=VK_SUCCESS)return r;
+#endif
     for(unsigned i=0;i<texture_count;++i) {
         r=check_texture_format(physical,native_texture_formats[i]);if(r!=VK_SUCCESS)return r;
         VkImageCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;ci.imageType=VK_IMAGE_TYPE_2D;
@@ -87,13 +115,26 @@ inline VkResult create_textures(VkDevice d,VkPhysicalDevice physical,VkRenderPas
     si.magFilter=VK_FILTER_NEAREST;si.minFilter=VK_FILTER_NEAREST;si.mipmapMode=VK_SAMPLER_MIPMAP_MODE_NEAREST;
     si.addressModeU=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;si.addressModeV=si.addressModeU;si.addressModeW=si.addressModeU;
     r=vkCreateSampler(d,&si,nullptr,&out.sampler);if(r!=VK_SUCCESS)return r;
-    const VkDescriptorSetLayoutBinding binding_info{0,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr};
+#ifdef JET2_XENOS_HLSL_PROBE
+    constexpr unsigned texture_binding=2;
+    const VkDescriptorSetLayoutBinding binding_info[]={
+        {1,VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},
+        {texture_binding,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr}
+    };
+#else
+    constexpr unsigned texture_binding=0;
+    const VkDescriptorSetLayoutBinding binding_info[]={{texture_binding,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr}};
+#endif
     VkDescriptorSetLayoutCreateInfo di{};di.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    di.bindingCount=1;di.pBindings=&binding_info;
+    di.bindingCount=sizeof(binding_info)/sizeof(binding_info[0]);di.pBindings=binding_info;
     r=vkCreateDescriptorSetLayout(d,&di,nullptr,&out.set_layout);if(r!=VK_SUCCESS)return r;
-    const VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,texture_count};
+#ifdef JET2_XENOS_HLSL_PROBE
+    const VkDescriptorPoolSize ps[]={{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,texture_count},{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,texture_count}};
+#else
+    const VkDescriptorPoolSize ps[]={{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,texture_count}};
+#endif
     VkDescriptorPoolCreateInfo pc{};pc.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    pc.maxSets=texture_count;pc.poolSizeCount=1;pc.pPoolSizes=&ps;
+    pc.maxSets=texture_count;pc.poolSizeCount=sizeof(ps)/sizeof(ps[0]);pc.pPoolSizes=ps;
     r=vkCreateDescriptorPool(d,&pc,nullptr,&out.pool);if(r!=VK_SUCCESS)return r;
     VkDescriptorSetLayout layouts[texture_count];for(auto& l:layouts)l=out.set_layout;
     VkDescriptorSetAllocateInfo da{};da.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
@@ -102,16 +143,28 @@ inline VkResult create_textures(VkDevice d,VkPhysicalDevice physical,VkRenderPas
     for(unsigned i=0;i<texture_count;++i) {
         const VkDescriptorImageInfo image{out.sampler,out.views[i],VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
         VkWriteDescriptorSet write{};write.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        write.dstSet=out.sets[i];write.dstBinding=0;write.descriptorCount=1;
+        write.dstSet=out.sets[i];write.dstBinding=texture_binding;write.descriptorCount=1;
         write.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;write.pImageInfo=&image;
         vkUpdateDescriptorSets(d,1,&write,0,nullptr);
+#ifdef JET2_XENOS_HLSL_PROBE
+        const VkDescriptorBufferInfo ubo{out.constants,0,16};
+        VkWriteDescriptorSet constant{};constant.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        constant.dstSet=out.sets[i];constant.dstBinding=1;constant.descriptorCount=1;
+        constant.descriptorType=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;constant.pBufferInfo=&ubo;
+        vkUpdateDescriptorSets(d,1,&constant,0,nullptr);
+#endif
     }
     VkPipelineLayoutCreateInfo li{};li.sType=VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     li.setLayoutCount=1;li.pSetLayouts=&out.set_layout;
     r=vkCreatePipelineLayout(d,&li,nullptr,&out.layout);if(r!=VK_SUCCESS)return r;
     VkShaderModule modules[2]{};
+#ifdef JET2_XENOS_HLSL_PROBE
+    const std::uint32_t* words[]={hlsl_texture_vert,hlsl_texture_frag};
+    const std::size_t sizes[]={hlsl_texture_vert_bytes,hlsl_texture_frag_bytes};
+#else
     const std::uint32_t* words[]={texture_vert_spirv,texture_frag_spirv};
     const std::size_t sizes[]={sizeof(texture_vert_spirv),sizeof(texture_frag_spirv)};
+#endif
     for(unsigned i=0;i<2;++i) {
         VkShaderModuleCreateInfo si{}; si.sType=VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
         si.codeSize=sizes[i]; si.pCode=words[i];
@@ -127,8 +180,13 @@ inline VkResult create_textures(VkDevice d,VkPhysicalDevice physical,VkRenderPas
         stages[i].stage=i?VK_SHADER_STAGE_FRAGMENT_BIT:VK_SHADER_STAGE_VERTEX_BIT;
         stages[i].module=modules[i]; stages[i].pName="main";
     }
+#ifdef JET2_XENOS_HLSL_PROBE
+    const VkVertexInputBindingDescription binding{0,32,VK_VERTEX_INPUT_RATE_VERTEX};
+    const VkVertexInputAttributeDescription attributes[]={{0,0,VK_FORMAT_R32G32B32A32_SFLOAT,0},{1,0,VK_FORMAT_R32G32B32A32_SFLOAT,16}};
+#else
     const VkVertexInputBindingDescription binding{0,24,VK_VERTEX_INPUT_RATE_VERTEX};
     const VkVertexInputAttributeDescription attributes[]={{0,0,VK_FORMAT_R32G32B32A32_SFLOAT,0},{1,0,VK_FORMAT_R32G32_SFLOAT,16}};
+#endif
     VkPipelineVertexInputStateCreateInfo vi{}; vi.sType=VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vi.vertexBindingDescriptionCount=1; vi.pVertexBindingDescriptions=&binding;
     vi.vertexAttributeDescriptionCount=2; vi.pVertexAttributeDescriptions=attributes;

@@ -228,6 +228,13 @@ bool make_resources(Resources& s, VkPhysicalDevice physical) {
     }
     if(!ok("texture pipeline, images and descriptors",create_textures(d,physical,s.pass,{side,side},s.textures)))return false;
     xsdk_log_write("XENON_TEXTURE PASS: native textures and sampler descriptors");
+#ifdef JET2_XENOS_HLSL_PROBE
+    const auto counts=v4x_shader_counts();
+    xsdk_log_write("XENON_HLSL shaders: compiled=%u read=%u",counts.compiled,counts.read);
+    if(counts.compiled+counts.read<2){
+        xsdk_log_write("XENON_HLSL FAIL: shader compiler/cache not exercised");return false;
+    }
+#endif
 #endif
 #ifdef JET2_XENOS_GEOMETRY_PROBE
     if(!ok("indexed depth/blend pipelines",create_scene(d,physical,s.pass,{side,side},s.scene)))return false;
@@ -344,13 +351,21 @@ bool verify(Resources& s) {
     if(!bytes)return false;
     unsigned mismatches=0;
     for(unsigned f=0;f<texture_count;++f) {
+#ifdef JET2_XENOS_HLSL_PROBE
+        const auto v=check_texture(f,bytes+f*frame_bytes,frame_bytes,true);
+#else
         const auto v=check_texture(f,bytes+f*frame_bytes,frame_bytes);
+#endif
         mismatches+=v.errors;
         xsdk_log_write("XENON_TEXTURE %s: inside=%u outside=%u errors=%u",
             texture_names[f],v.interior,v.exterior,v.errors);
     }
     // Conserva sia RGB visualizzabile sia BGRA grezzo per verificare alpha.
+#ifdef JET2_XENOS_HLSL_PROBE
+    FILE* ppm=std::fopen("game:\\jet2_hlsl_readback.ppm","wb");
+#else
     FILE* ppm=std::fopen("game:\\jet2_texture_readback.ppm","wb");
+#endif
     bool written=false;
     if(ppm) {
         written=std::fprintf(ppm,"P6\n256 64\n255\n")>0;
@@ -365,14 +380,26 @@ bool verify(Resources& s) {
         }
         if(std::fclose(ppm)!=0)written=false;
     }
+#ifdef JET2_XENOS_HLSL_PROBE
+    xsdk_log_write(written?"XENON_HLSL IMAGE: jet2_hlsl_readback.ppm":"XENON_HLSL IMAGE FAIL");
+#else
     xsdk_log_write(written?"XENON_TEXTURE IMAGE: jet2_texture_readback.ppm":"XENON_TEXTURE IMAGE FAIL");
+#endif
+#ifdef JET2_XENOS_HLSL_PROBE
+    FILE* raw=std::fopen("game:\\jet2_hlsl_readback.bgra","wb");
+#else
     FILE* raw=std::fopen("game:\\jet2_texture_readback.bgra","wb");
+#endif
     written=false;
     if(raw) {
         written=std::fwrite(bytes,1,buffer_bytes,raw)==buffer_bytes;
         if(std::fclose(raw)!=0)written=false;
     }
+#ifdef JET2_XENOS_HLSL_PROBE
+    xsdk_log_write(written?"XENON_HLSL RAW: jet2_hlsl_readback.bgra":"XENON_HLSL RAW FAIL");
+#else
     xsdk_log_write(written?"XENON_TEXTURE RAW: jet2_texture_readback.bgra":"XENON_TEXTURE RAW FAIL");
+#endif
     vkUnmapMemory(s.device.handle,s.buffer_memory);
     return mismatches==0;
 #else
@@ -457,6 +484,9 @@ int run_xenos_offscreen_probe() {
     xsdk_log_write("XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend");
 #elif defined(JET2_XENOS_TEXTURE_PROBE)
     xsdk_log_write("XENON_TEXTURE PASS: sampled BGRA8 BC1 BC2 BC3, color and alpha readback");
+#ifdef JET2_XENOS_HLSL_PROBE
+    xsdk_log_write("XENON_HLSL PASS: DXC SPIR-V 1.0, runtime Xenos compile, combined binding 2 and UBO b1");
+#endif
 #elif defined(JET2_XENOS_TRIANGLE_PROBE)
     xsdk_log_write("XENON_SHADER PASS: RGB triangle, guarded coverage, interpolation and cyan control");
 #else

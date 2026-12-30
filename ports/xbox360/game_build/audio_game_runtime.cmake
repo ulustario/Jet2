@@ -52,7 +52,7 @@ function(jet2_add_game_audio_runtime target)
     "${GAME_AUDIO_REPO}/host/posix" "${GAME_AUDIO_PREPARED}/compat" "${src}/CRI")
   target_compile_definitions(${target}_cri PRIVATE JET2_XBOX360_TARGET=1)
   target_compile_options(${target}_cri PRIVATE -include xtl.h -ffunction-sections -fdata-sections -fno-strict-aliasing
-      -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-unknown-pragmas)
+      -Wno-error=int-conversion -Wno-error=incompatible-pointer-types -Wno-unknown-pragmas)
   # Probe target indipendente dal gioco: stessi oggetti CRI, solo numeri sintetici.
   add_executable(${target}_codec_probe "${GAME_AUDIO_REPO}/ports/xbox360/audio_input/adx_codec_test.c")
   target_include_directories(${target}_codec_probe PRIVATE "${src}/CRI")

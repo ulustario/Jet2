@@ -24,6 +24,41 @@ def transform(name, s):
         s=replace(s,"SWAP16(*(Uint16 *)(p + 0x12))","CRI_BE16(p + 0x12)",2)
     elif name == "adx_sjd.c":
         s=replace(s,'#define GET16(p) ((Uint16)((*(Uint16 *)(p) << 8) | (*(Uint16 *)(p) >> 8)))','#include "cri_be.h"\n#define GET16(p) CRI_BE16((const Uint8 *)(p))')
+    # Coerenza tra dichiarazioni di gioco e definizioni ricostruite.
+    if name == "adx_sjd.c":
+        s=replace(s,"void ADXSJD_Destroy(ADX_SJD *sjd)\n{","void ADXSJD_Destroy(ADXSJD handle)\n{\n\tADX_SJD *sjd=(ADX_SJD*)handle;")
+        s=replace(s,"extern ADX_SJD adxsjd_obj[16];","_Static_assert(sizeof(ADX_SJD)==156,\"CRI SJD stride\");\nextern ADX_SJD adxsjd_obj[16];")
+    if name == "adx_stmc.c":
+        s=replace(s,"void ADXSTM_Close(ADX_STM *stm)\n{","void ADXSTM_Close(ADXSTM handle)\n{\n\tADX_STM *stm=(ADX_STM*)handle;")
+    if name == "lsc.c":
+        s=replace(s,"void LSC_Destroy(LSC *lsc)\n{","void LSC_Destroy(void *handle)\n{\n\tLSC *lsc=(LSC*)handle;")
+        s=replace(s,"extern void LSC_EntryErrFunc(void *func, void *obj);","/* prototipo condiviso in cri_ext.h */")
+    if name == "adx_tsvr.c":
+        s=replace(s,"ADXRNA_GetNumRoom(rna)","ADXRNA_GetNumRoom()")
+        s=replace(s,"extern Sint32 ADXRNA_GetNumRoom(ADXRNA rna);","extern Sint32 ADXRNA_GetNumRoom(void);")
+    if name == "adx_xb.c":
+        s=replace(s,"mwRnaSetupSnd(0, ds);","mwRnaSetupSnd(0, (void*)(uintptr_t)(Uint32)ds);")
+        s=replace(s,"(void (*)(void *))ADXXB_ExecServerEx","ADXXB_ExecServerEx")
+        s=replace(s,"extern ADX_TALK adxt_obj[16];","_Static_assert(sizeof(ADX_TALK)==168,\"CRI ADX talk stride\");\nextern ADX_TALK adxt_obj[16];")
+    if name == "adx_tlk2.c":
+        s=replace(s,"wxCiSetRootDir(*sprmd);","wxCiSetRootDir((char*)(uintptr_t)(Uint32)*sprmd);")
+    if name == "cri_cvfs.c":
+        # Il callback restituisce un puntatore alla tabella di device.
+        # Mantieni le funzioni WXCI/MFCI void* senza cast funzionale incompatibile.
+        s=replace(s,"CVFS_DEVIF *(*func)(void)","void *(*func)(void)",2)
+    if name == "mw_rna.c":
+        s=replace(s,"extern MWRNA mwg_rna_obj[16];","_Static_assert(sizeof(MWRNA)==164,\"CRI RNA stride\");\nextern MWRNA mwg_rna_obj[16];")
+    if name == "mw_snd.c":
+        s=replace(s,"extern MWSND mwg_ds_obj[16];","_Static_assert(sizeof(MWSND)==48,\"CRI DS buffer stride\");\nextern MWSND mwg_ds_obj[16];")
+    if name == "lsc_ini.c":
+        s=replace(s,"extern LSC lsc_obj[16];","_Static_assert(sizeof(LSC)==1080,\"CRI LSC stride\");\nextern LSC lsc_obj[16];")
+    # Il simbolo NoOp originale è documentato corpo vuoto in docs/open.md.
+    # Non creare stub linker: elimina la chiamata senza effetti nei tre caller.
+    if name in ("mw_rna.c","adx_fs.c","adx_tsvr.c"):
+        s=re.sub(r"^extern void NoOp\([^\n]*\);\n","",s,flags=re.M)
+        s=re.sub(r"\bNoOp\([^\n]*\);","(void)0; /* corpo vuoto originale */",s)
+    # I prototipi CRT x86 (unsigned int) sono ridondanti: usa quelli C standard.
+    s=re.sub(r"^extern [^\n]*\b(memcpy|memset|memcmp|strlen|strncpy|strncat|strncmp|malloc|free|realloc)\([^\n]*\);\n","",s,flags=re.M)
     return s
 
 ENDIAN = """#ifndef CRI_BE_H
@@ -48,10 +83,29 @@ static inline Uint16 cri_read_le16(const void *p) {
 #endif
 """
 
+def native_ext(s):
+    s=replace(s,"extern void *memset(void *, int, unsigned int);","#include <string.h>")
+    s=replace(s,"extern Sint32 cvFsAddDev(const char *name, void (*func)(), void *arg);","extern void cvFsAddDev(const char *name, void *(*func)(void), void *arg);")
+    s=replace(s,"extern void cvFsSetDefDev(const char *name);","extern void cvFsSetDefDev(char *name);")
+    s=replace(s,"extern void mfCiGetInterface();","extern void *mfCiGetInterface(void);")
+    s=replace(s,"extern void wxCiGetInterface();","extern void *wxCiGetInterface(void);")
+    s=replace(s,"extern void wxCiSetRootDir(Sint32 buf);","extern void wxCiSetRootDir(char *buf);")
+    s=replace(s,"extern void mwRnaSetupSnd(Sint32 a, Sint32 b);","struct MWRNA_LIB_IF;\nextern void mwRnaSetupSnd(struct MWRNA_LIB_IF *, void *);")
+    s=replace(s,"extern Sint32 SVM_SetCbSvr(Sint32 id, void (*func)(void *obj), void *obj);","extern Sint32 SVM_SetCbSvr(Sint32 id, Sint32 (*func)(void *obj), void *obj);")
+    s=replace(s,"extern void LSC_Destroy(void *lsc);","extern void LSC_Destroy(void *lsc);\nextern void LSC_EntryErrFunc(void (*func)(void *, Char8 *), void *);\nextern void ADXSTM_Close(ADXSTM);\nextern Sint32 ADXRNA_GetNumRoom(void);\nextern Sint32 ADXT_GetNumChan(ADXT);")
+    return s
+
 def materialize(src, out, commons):
     out.mkdir(parents=True, exist_ok=True)
     for p in sorted(src.glob("*.c")):
         s=transform(p.name,p.read_text(encoding="latin1"))
+        (out/p.name).write_text(s,encoding="latin1")
+    # Quote include ricerca prima nella directory generata; copia anche gli header
+    # intermedi per evitare che cri_lsc/cri_adxb riaprano cri_ext originale.
+    for p in sorted(src.glob("*.h")):
+        if p.name.startswith("fold_") or p.name=="cri_be.h": continue
+        s=p.read_text(encoding="latin1")
+        if p.name=="cri_ext.h": s=native_ext(s)
         (out/p.name).write_text(s,encoding="latin1")
     (out/"cri_be.h").write_text(ENDIAN,encoding="utf-8")
     fields=re.findall(r"^COMM\s+NEAR\s+_(\w+):BYTE:(\d+)",commons.read_text(encoding="latin1"),re.M)

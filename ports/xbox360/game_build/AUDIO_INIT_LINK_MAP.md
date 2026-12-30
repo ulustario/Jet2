@@ -40,11 +40,13 @@ Il probe chiama lo stesso StartADX/ShutdownAdx/ADXT_Create/Destroy del gioco.
 - Run 52770368316: compilatore PowerPC CRI e XEX codec ADX riusciti; XEX WXCI
   reale link riuscito; archivio C++ audio/input non riuscito (step108);
   Frame mixer regressione compile fallita (step74) dopo precedente PASS.
-  Il job log completo non era ancora disponibile via connector (Transport
-  closed). Non dichiarare l'archivio gioco linkato prima dei log e fix.
-- Xenia esecuzione dei nuovi probe codec/WXCI e boot init non ancora
-  confermata in questo checkpoint. Le prove precedenti 48 kHz SDL, mixer
-  e mapping controller sintetico sono separate.
+  Codec numerico e WXCI reale sono poi entrambi PASS su Xenia (run
+  52770368316, marker JET2_ADX_CODEC_SYNTHETIC_PASS e JET2_WXCI_NATIVE_PROBE_PASS rc=0,
+  exit 0). Il job log completo non era ancora disponibile via connector
+  (Transport closed). Non dichiarare l'archivio gioco linkato prima dei log e fix.
+- Il boot init integrato non è ancora eseguito. Le prove precedenti 48 kHz
+  SDL, mixer e mapping controller sintetico sono separate. Le correzioni
+  successive del ciclo ADXT/ADXRNA richiedono un nuovo build e nuova prova.
 - La query compatibilità `XGetAudioFlags` in host/files e
   `IDirectSound_GetSpeakerConfig` in host/sound riportano ancora 0; in
   MUSASHI il primo è solo memorizzato in CMGameSound8.audioFlags, secondo

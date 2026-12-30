@@ -522,7 +522,12 @@ HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE 
 	}
 	for (Thread * thread : ended) {
 		sys::JoinThread(thread);
+#if defined(JET2_XBOX360_TARGET)
+		// Lo stack è stato allocato e rilasciato dal pthread nativo.
+		if (thread->stack) KernelVirtualFree(thread->stack, 0, MEM_RELEASE);
+#else
 		KernelVirtualFree(thread->stack, 0, MEM_RELEASE);
+#endif
 		Locked locked;
 		thread->joined = true;
 		if (thread->references <= 0) delete thread;
@@ -533,8 +538,13 @@ HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE 
 	thread->ours = true;
 	thread->id = s_nextThreadId++;
 	thread->suspended = flags & CREATE_SUSPENDED ? 1 : 0;
+#if defined(JET2_XBOX360_TARGET)
+	// xsdk non implementa pthread_attr_setstack: lasciare allo SDK il lifetime dello stack.
+	thread->stack = nullptr;
+#else
 	thread->stack = HostLowAlloc(nullptr, STACK_BYTES, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 	if (!thread->stack) HostFatal("no memory left for a thread stack");
+#endif
 	HANDLE handle;
 	{
 		Locked locked;
@@ -584,14 +594,25 @@ DWORD SuspendThread(HANDLE handle) {
 		Locked locked;
 		thread = FindKind<Thread>(handle, Object::THREAD);
 		if (!thread || thread->done) return (DWORD)-1;
+#if defined(JET2_XBOX360_TARGET)
+		// Il port può sospendersi da sé o incrementare il contatore di un thread già sospeso.
+		// Non riferire successo per una sospensione esterna asincrona, non implementata da xsdk.
+		if (thread != self && thread->suspended.load() == 0) {
+			self->lastError = 50; // ERROR_NOT_SUPPORTED
+			return (DWORD)-1;
+		}
+#endif
 		before = thread->suspended++;
 		thread->references++;
 	}
 	if (thread == self) {
 		sys::Park(self);
-	} else if (before == 0) {
+	}
+#if !defined(JET2_XBOX360_TARGET)
+	else if (before == 0) {
 		sys::Stop(thread);
 	}
+#endif
 	Locked locked;
 	Release(thread);
 	return (DWORD)before;
@@ -609,8 +630,15 @@ DWORD ResumeThread(HANDLE handle) {
 BOOL SetThreadPriority(HANDLE handle, int priority) {
 	Locked locked;
 	Thread * thread = FindKind<Thread>(handle, Object::THREAD);
+#if defined(JET2_XBOX360_TARGET)
+	int effective = 0;
+	if (!thread || !sys::TryPriority(thread, priority, effective)) return FALSE;
+	thread->priority = effective;
+	return TRUE;
+#else
 	if (thread) thread->priority = priority, sys::Priority(thread, priority);
 	return thread != nullptr;
+#endif
 }
 
 int GetThreadPriority(HANDLE handle) {
@@ -1350,3 +1378,4 @@ char * _gcvt(double value, int digits, char * text) {
 #endif
 
 }
+

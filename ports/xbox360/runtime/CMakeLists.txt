@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.25)
+project(jet2_xbox360_runtime CXX)
+add_executable(jet2_360_runtime_probe runtime_probe.cpp ../../../host/xbox360/sys_runtime.cpp)
+set_target_properties(jet2_360_runtime_probe PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_definitions(jet2_360_runtime_probe PRIVATE JET2_XBOX360_TARGET=1)
+target_compile_options(jet2_360_runtime_probe PRIVATE -Wall -Wextra -Werror)
+xsdk_add_xex(jet2_360_runtime_probe NAME "Jet2 360 platform runtime")

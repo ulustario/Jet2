@@ -1,0 +1,260 @@
+{
+  "blocked": 18,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "flags": [],
+  "passed": 7,
+  "units": [
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysBoxRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysChallengeRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/CSysRouteSectionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/ExitNameRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Stage/PlaneRegionManager.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Files/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type"
+      ],
+      "path": "JSRF/Files/CFileLoader.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Files/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Files/../Hud/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Files/../Hud/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Files/../Hud/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Files/FileTypeReaders.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Files/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Files/../Hud/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Files/../Hud/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Files/../Hud/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Files/ProgressFileLoaders.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Files/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Files/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Files/../Menu/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Files/../Menu/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Files/../Menu/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Files/SaveData.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/../Actor/../Mission/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Core/../Actor/../Mission/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Core/../Actor/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Core/../Actor/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Core/../Actor/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Core/CLastStage.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/../Mission/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Core/../Mission/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Core/../Mission/../../MUSASHI/CMGameGL.hpp:50:9: error: ‘D3DSurface’ does not name a type; did you mean ‘CSurface’?",
+        "JSRF/Core/../Mission/../../MUSASHI/CMGameGL.hpp:51:9: error: ‘D3DSurface’ does not name a type; did you mean ‘CSurface’?",
+        "JSRF/Core/../Mission/../../MUSASHI/CMGameGL.hpp:69:9: error: ‘RECT’ does not name a type"
+      ],
+      "path": "JSRF/Core/GameHelpers.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/../Actor/../Mission/../Player/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Core/../Actor/../Mission/../Player/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Core/../Actor/../Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Core/../Actor/../Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Core/../Actor/../Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Core/AnimationMachine.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Core/../Player/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Core/../Player/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Core/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Core/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Core/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Core/KeyframeAnimation.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/../Hud/../Menu/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Hud/../Menu/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Hud/../Menu/../Core/../../MUSASHI/CDrawFactory.hpp:20:14: error: ‘IID’ does not name a type",
+        "JSRF/Mission/../Hud/../Menu/../Core/../../MUSASHI/CDrawFactory.hpp:23:56: error: ‘IID’ does not name a type",
+        "JSRF/Mission/../Hud/../Menu/../Core/../../MUSASHI/CDrawFactory.hpp:24:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Mission/MissionClock.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/../Player/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Player/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Mission/MissionMachine.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/../Hud/../Effect/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Hud/../Effect/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Hud/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Mission/../Hud/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Mission/../Hud/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Mission/MissionMap.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/../Player/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Player/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Mission/../Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Mission/MissionPlayerState.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Mission/RacePathManager.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Mission/../Actor/../Mission/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Actor/../Mission/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Mission/../Actor/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Mission/../Actor/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Mission/../Actor/../Mission/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Mission/NoiseTankGroup.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "JSRF/Hud/ScoreLabels.cpp",
+      "role": "core"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/../../MUSASHI/MGameGL.hpp:22:10: fatal error: xgraphics.h: No such file or directory"
+      ],
+      "path": "JSRF/Hud/TrickName.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Player/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Player/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Player/PlayerParams.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Player/../Event/Action.hpp:456:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Player/../Event/Action.hpp:457:9: error: ‘LARGE_INTEGER’ does not name a type",
+        "JSRF/Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:18:56: error: ‘IID’ does not name a type",
+        "JSRF/Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:19:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?",
+        "JSRF/Player/../Effect/../../MUSASHI/CQuadBuffer.hpp:20:17: error: ‘ULONG’ does not name a type; did you mean ‘LONG’?"
+      ],
+      "path": "JSRF/Player/HalfpipeSkateState.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": false,
+      "diagnostics": [
+        "MUSASHI/DirectInputWrapper.hpp:19:41: error: expected initializer before ‘operator’",
+        "MUSASHI/DirectInputWrapper.hpp:20:39: error: expected initializer before ‘operator’",
+        "MUSASHI/dinput.h:81:29: error: variable ‘JET2_CORE_DECLSPEC_novtable IDirectInputEffect’ has initializer but incomplete type",
+        "MUSASHI/dinput.h:82:9: error: expected primary-expression before ‘virtual’",
+        "MUSASHI/dinput.h:82:9: error: expected ‘}’ before ‘virtual’"
+      ],
+      "path": "MUSASHI/InputStateTables.cpp",
+      "role": "batch-audit"
+    },
+    {
+      "compiled": true,
+      "diagnostics": [],
+      "path": "MUSASHI/MatrixAngles.cpp",
+      "role": "batch-audit"
+    }
+  ],
+  "baseline": "Host actual source tree prepared from local main 9ea1d332666be08a989380941bb0b6c55d6e8a11 + submodule c4180434eeacf7bfb69ad82a97c52793a5bdaa8d; rerun on integrated checkpoint to verify target"
+}

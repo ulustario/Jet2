@@ -8,6 +8,11 @@ using WORD = std::uint16_t;
 using BYTE = std::uint8_t;
 using BOOL = std::int32_t;
 using HRESULT = std::int32_t;
+inline constexpr BOOL FALSE = 0, TRUE = 1;
+using LONG = std::int32_t;
+using D3DCOLOR = DWORD;
+struct D3DRECT { LONG x1, y1, x2, y2; };
+static_assert(sizeof(D3DRECT) == 16, "ABI D3DRECT");
 struct D3DVECTOR { float x, y, z; };
 #define __fastcall
 #define __stdcall

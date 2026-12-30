@@ -3,6 +3,7 @@
 #include "HudLayout.hpp"
 #include "CharacterSoundTables.hpp"
 int test_graph();
+int test_regions();
 #include <cstdio>
 #include <cstring>
 #ifndef JET2_CORE_HOST
@@ -31,6 +32,12 @@ int main() {
         CharacterNameSoundIndex(23) != 0x18 || CharacterEndNameSoundIndex(24) != 0x19 ||
         FlagsLeftLine(7) != 5 || FlagsLeftLine(8) != 0xb) return 7;
     if (int status = test_graph()) return 20 + status;
+    if (int status = test_regions()) return 40 + status;
+#ifdef JET2_CORE_HOST
+    std::puts("JET2_GAME_REGIONS PASS: box, challenge, exit name");
+#else
+    xsdk_log_write("JET2_GAME_REGIONS PASS: box, challenge, exit name");
+#endif
 #ifdef JET2_CORE_HOST
     std::puts("JET2_GAME_LOGIC PASS: HUD, sound indices, GraphSearch");
 #else

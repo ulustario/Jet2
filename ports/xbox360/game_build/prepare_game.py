@@ -12,7 +12,41 @@ SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
 CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp",
         "JSRF/Hud/HudLayout.cpp", "JSRF/Sound/CharacterSoundTables.cpp",
-        "JSRF/Stage/GraphSearch.cpp")
+        "JSRF/Stage/GraphSearch.cpp",
+        "JSRF/Stage/CSysBoxRegionManager.cpp",
+        "JSRF/Stage/CSysChallengeRegionManager.cpp",
+        "JSRF/Stage/CSysRouteSectionManager.cpp",
+        "JSRF/Stage/ExitNameRegionManager.cpp",
+        "JSRF/Stage/PlaneRegionManager.cpp",
+        "JSRF/Hud/ScoreLabels.cpp")
+# Candidati del prossimo gruppo: ciascuno viene compilato indipendentemente da audit_batch.py.
+BATCH = (
+    "JSRF/Stage/CSysBoxRegionManager.cpp",
+    "JSRF/Stage/CSysChallengeRegionManager.cpp",
+    "JSRF/Stage/CSysRouteSectionManager.cpp",
+    "JSRF/Stage/ExitNameRegionManager.cpp",
+    "JSRF/Stage/PlaneRegionManager.cpp",
+    "JSRF/Files/CFileLoader.cpp",
+    "JSRF/Files/FileTypeReaders.cpp",
+    "JSRF/Files/ProgressFileLoaders.cpp",
+    "JSRF/Files/SaveData.cpp",
+    "JSRF/Core/CLastStage.cpp",
+    "JSRF/Core/GameHelpers.cpp",
+    "JSRF/Core/AnimationMachine.cpp",
+    "JSRF/Core/KeyframeAnimation.cpp",
+    "JSRF/Mission/MissionClock.cpp",
+    "JSRF/Mission/MissionMachine.cpp",
+    "JSRF/Mission/MissionMap.cpp",
+    "JSRF/Mission/MissionPlayerState.cpp",
+    "JSRF/Mission/RacePathManager.cpp",
+    "JSRF/Mission/NoiseTankGroup.cpp",
+    "JSRF/Hud/ScoreLabels.cpp",
+    "JSRF/Hud/TrickName.cpp",
+    "JSRF/Player/PlayerParams.cpp",
+    "JSRF/Player/HalfpipeSkateState.cpp",
+    "MUSASHI/InputStateTables.cpp",
+    "MUSASHI/MatrixAngles.cpp",
+)
 PATTERNS = {
     "x86": r"(?i)\b(?:__asm|_asm|__m128\w*|_mm_\w+|__rdtsc)\b",
     "msvc": r"\b(?:__fastcall|__stdcall|__declspec|__ptr32|__int64)\b",
@@ -36,17 +70,18 @@ def inventory(repo):
             tags = sorted(key for key, pattern in PATTERNS.items()
                           if re.search(pattern, data.decode("latin1")))
             unit = path.suffix in (".c", ".cpp") and rel.startswith(UNITS)
-            role = "core" if rel in CORE else "audit-unit" if unit else "support"
+            role = "core" if rel in CORE else "batch-audit" if rel in BATCH else "audit-unit" if unit else "support"
             if origin == "overlay":
                 tags.append("desktop-overlay")
             records[rel] = dict(path=rel, role=role, origin=origin, tags=tags,
                                 sha256=hashlib.sha256(data).hexdigest(),
                                 replaces_original=rel in records)
             sources[rel] = data
-    for rel in CORE:
-        if rel not in records or records[rel]["origin"] != "submodule":
-            raise ValueError("Unità core assente o sostituita: riesaminare " + rel)
-    result = {"schema": 1, "profile": "native32-candidate", "files": [records[k] for k in sorted(records)]}
+    for rel in set(CORE + BATCH):
+        if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
+            raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
+    result = {"schema": 2, "profile": "native32-candidate",
+              "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources
 
@@ -76,6 +111,10 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
     (dst / "manifest.json").write_text(serialize(manifest), encoding="utf-8")
+    # La lista CMake viene derivata dallo stesso inventario: niente doppia allowlist.
+    core = [r["path"] for r in manifest["files"] if r["role"] == "core"]
+    (dst / "core_sources.cmake").write_text(
+        "set(JET2_CORE_SOURCES\n" + "".join('  "${SOURCE}/' + p + '"\n' for p in core) + ")\n", encoding="utf-8")
     print(manifest["counts"])
 
 if __name__ == "__main__":

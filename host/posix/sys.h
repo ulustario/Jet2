@@ -9,6 +9,9 @@
 #ifndef _WIN32
 #include <pthread.h>
 #endif
+#if defined(JET2_XBOX360_TARGET)
+#include <cstdlib>
+#endif
 
 namespace sys {
 
@@ -21,8 +24,18 @@ struct Lock {
 	void Give();
 #else
 	pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+#if defined(JET2_XBOX360_TARGET)
+	// xsdk crea il critical section sottostante al primo lock e lo libera solo con destroy.
+	constexpr Lock() = default;
+	Lock(const Lock&) = delete;
+	Lock& operator=(const Lock&) = delete;
+	~Lock() { if (pthread_mutex_destroy(&mutex) != 0) std::abort(); }
+	void Take() { if (pthread_mutex_lock(&mutex) != 0) std::abort(); }
+	void Give() { if (pthread_mutex_unlock(&mutex) != 0) std::abort(); }
+#else
 	void Take() { pthread_mutex_lock(&mutex); }
 	void Give() { pthread_mutex_unlock(&mutex); }
+#endif
 #endif
 };
 
@@ -80,6 +93,10 @@ void Park(Stoppable * self);         // waits while suspended > 0
 void Stop(Stoppable * thread);       // returns once it has stopped
 void Go(Stoppable * thread);
 void Priority(Stoppable * thread, int priority);   // Windows' values, -15 to 15
+#if defined(JET2_XBOX360_TARGET)
+// Restituisce la priorità effettiva letta dal kernel, non la richiesta non verificata.
+bool TryPriority(Stoppable * thread, int priority, int & effective);
+#endif
 void SoundThread();                  // this thread mixes the sound and has to run on time
 // Return addresses on another thread's stack. Returns 0 where the system can't read them.
 int Frames(Stoppable * thread, void ** frames, int most);
@@ -131,3 +148,4 @@ bool DiscordWrite(const void * data, size_t bytes);
 int DiscordRead(void * data, size_t bytes);   // 0: nothing yet, -1: closed
 
 }
+

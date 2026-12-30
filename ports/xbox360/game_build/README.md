@@ -1,7 +1,7 @@
 # Target di unità di gioco native PPC32
 
-Non è il renderer né il port giocabile. Compila cinque unità **originali**
-del gioco: FRNG, KeyNames, HudLayout, CharacterSoundTables e GraphSearch.
+Non è il renderer né il port giocabile. Compila undici unità **originali**: FRNG, KeyNames, HudLayout,
+CharacterSoundTables, GraphSearch, cinque gestori di regioni e ScoreLabels.
 Le unità vivono nella libreria statica jet2_game_core; il test XEX è un
 consumatore di quella libreria, non una seconda implementazione del gioco.
 
@@ -17,7 +17,7 @@ cmake --build build/xbox360-game-ppc
 ```
 
 Eseguire jet2_360_game_core_test.xex con il job Xenia già validato e
-verificare entrambi i marker JET2_GAME_CORE PASS e JET2_GAME_LOGIC PASS,
+verificare i tre marker JET2_GAME_CORE PASS, JET2_GAME_LOGIC PASS e JET2_GAME_REGIONS PASS,
 oltre all'uscita con codice zero. Il test usa il generatore originale,
 le tabelle del gioco e l'algoritmo originale di ricerca della strada in
 GraphSearch: due archi, costo di percorso, confini delle regioni e percorso
@@ -32,8 +32,9 @@ matematico e SaveData. Non usare le fixture nel futuro eseguibile gioco.
 
 Per test host senza xsdk: configurare una directory distinta con
 -DJET2_CORE_HOST=ON e -DJET2_PREPARED=..., compilare e usare ctest.
-Compilazione, linking ed esecuzione host G++ C++17 delle cinque unità reali
-e del test passati il 30 dicembre; prova PPC/Xenia da avviare.
+Compilazione oggetto con G++ C++17, archivio statico di undici unità, link e
+runtime host confermati. CMake non era disponibile nell'ambiente locale;
+la configurazione PPC/Xenia richiede verifica sul runner.
 
 ## Selezione
 Il preparatore riprende la precedenza src/ sopra Jet2Decomp/src e le quattro
@@ -67,7 +68,7 @@ adattate alla nuova ABI e verificate al link (non sono comprese nel core).
   offline, lettori LE espliciti (a differenza del disco GameCube BE).
 
 ## Espansione
-1. Far passare le cinque unità su xsdk, link e Xenia.
+1. Far passare le undici unità su xsdk, link e Xenia.
 2. Integrare MMatrix, MMath e scratchpad reale: GraphSearch.cpp include
    direttamente SaveData.hpp e MMatrix.hpp, che ora compilano senza
    estese API XTL; le implementazioni restano da collegare.
@@ -80,3 +81,45 @@ adattate alla nuova ABI e verificate al link (non sono comprese nel core).
    input/audio reali e shader offline; collaudo su Xenia e su console.
 
 I target desktop restano intatti.
+
+## Batch logica: regioni, missioni, file, animazione e movimento
+
+```sh
+python3 -B ports/xbox360/game_build/audit_batch.py \
+  --prepared build/xbox360-game --compiler g++ --jobs 4 --output batch-host.json
+# Ripetere sul compilatore xsdk installato, aggiungendo i flag del toolchain:
+python3 -B ports/xbox360/game_build/audit_batch.py \
+  --prepared build/xbox360-game --compiler "$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-g++" \
+  --output batch-ppc.json
+```
+
+Il report compila oggetti veri indipendentemente, non si limita a cercare
+stringhe; l'output è JSON per unità, con diagnostiche del compilatore.
+Il programma restituisce 2 se una unità ammessa non compila; con
+--fail-on-blocked restituisce errore per tutti i candidati bloccati.
+Non confonde le unità ammesse con quelle collegabili al gioco completo.
+Gli oggetti temporanei dell'audit vengono rimossi automaticamente.
+Il manifest produce anche core_sources.cmake, unica fonte della lista CMake.
+
+Risultato host su checkout locale precedente al checkpoint:
+25 unità candidate, 7 oggetti riusciti, 18 bloccati. Sei nuovi oggetti
+ammessi (cinque gestori regioni più ScoreLabels), MatrixAngles è compilabile
+ma rimane separato per l'integrazione con MMath/MMatrix.
+11 oggetti totali composti in archivio statico, link dei test e tre marker
+di successo. I test delle regioni esercitano inserimento/rimozione e hit
+di Box, progresso di una Challenge e attivazione del nome dell'uscita.
+La fixture IsInVolume è limitata al test e non sostituisce GameHelpers.
+PlaneRegionManager e CSysRouteSectionManager compilano, ma non sono
+ancora testati a runtime: richiedono funzioni reali di CollisionPlane.
+Il link tramite ar/G++ è stato provato; CMake non era installato.
+
+Dal report batch_host_report.json:
+- 16 candidati bloccati inizialmente dal tipo LARGE_INTEGER in Action.hpp,
+  molti poi dallo stesso IID/COM e dai tipi D3D. Conviene un gruppo ABI
+  XTL comune, controllato e condiviso, non 16 modifiche identiche dei file.
+- TrickName richiede xgraphics.h del percorso grafico.
+- InputStateTables usa __cdecl prima dell'inclusione di xtl.h e richiede
+  il layer COM/DirectInput; non conviene fingere che sia portabile.
+- Le cinque unità regioni dipendono da IsInVolume e, per piano/route,
+  MakeSegment, MakeTriangle, IsInTriangle, IsPointBetween,
+  IntersectLinePlane e vDot. Sono confini precisi di integrazione motore.

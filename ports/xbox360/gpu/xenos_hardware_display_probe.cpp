@@ -1,0 +1,52 @@
+// XEX fisico, non un test di Xenia: osservare la vera uscita TV.
+#include "../../../host/xbox360/gpu_xenos.hpp"
+#include <cstdio>
+#include <vector>
+#include <cstdint>
+int main() {
+#ifdef JET2_XENOS_DISPLAY_SMOKE_EXPANDED
+    constexpr bool expanded=true;
+    const char* mode="expanded CPU";
+#else
+    constexpr bool expanded=false;
+    const char* mode="native indexed";
+#endif
+    std::printf("XENON HARDWARE DISPLAY: start %s, expected physical 1280x720 FIFO\n",mode);
+    auto* dev=gpu::CreateXenosDisplay(expanded);
+    if(!dev){std::puts("XENON HARDWARE DISPLAY FAIL: WSI/renderer init");return 1;}
+    std::printf("XENON HARDWARE DISPLAY: device %s\n",dev->Name());
+    constexpr unsigned width=320,height=180;
+    std::vector<std::uint8_t> pixels(width*height*4);
+    // BGRA. Quattro quadranti non simmetrici, croce bianca e una banda
+    // superiore gialla: riconoscibili se flip, swizzle o crop è errato.
+    for(unsigned y=0;y<height;++y)for(unsigned x=0;x<width;++x) {
+        auto* p=pixels.data()+(y*width+x)*4;
+        const bool right=x>=width/2,bottom=y>=height/2;
+        if(!right&&!bottom){p[0]=0;p[1]=0;p[2]=255;}       // alto sx rosso
+        else if(right&&!bottom){p[0]=0;p[1]=255;p[2]=0;}  // alto dx verde
+        else if(!right&&bottom){p[0]=255;p[1]=0;p[2]=0;}  // basso sx blu
+        else {p[0]=255;p[1]=0;p[2]=255;}                  // basso dx magenta
+        if(y<8){p[0]=0;p[1]=255;p[2]=255;}                // solo in alto giallo
+        if((x>=width/2-2&&x<width/2+2)||(y>=height/2-2&&y<height/2+2))
+            p[0]=p[1]=p[2]=255;
+        p[3]=255;
+    }
+    gpu::TextureDesc input{};input.width=width;input.height=height;
+    const gpu::SubData data{pixels.data(),width*4,width*height*4};
+    auto* texture=dev->CreateTexture(input,&data);
+    if(!texture){std::puts("XENON HARDWARE DISPLAY FAIL: pattern upload");delete dev;return 1;}
+    std::puts("XENON HARDWARE DISPLAY: pattern uploaded");
+    // Almeno cinque secondi a refresh 60 Hz. Prima pieno schermo, poi
+    // immagine centrata 960x540 su guard band nera. Non misuriamo FPS.
+    constexpr unsigned frames=360;
+    for(unsigned frame=0;frame<frames;++frame) {
+        const bool centred=frame>=frames/2;
+        dev->EndFrame(texture,centred?960:1280,centred?540:720);
+        dev->Present();
+        if(frame==0)std::puts("XENON HARDWARE DISPLAY: first acquire/fence/submit/present returned");
+        if(frame==frames/2)std::puts("XENON HARDWARE DISPLAY: centred acquire/fence/submit/present returned");
+    }
+    dev->Release(texture);delete dev;
+    std::printf("XENON HARDWARE DISPLAY PRESENT PASS: frames=%u path=%s; visual verification required\n",frames,mode);
+    return 0;
+}

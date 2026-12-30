@@ -390,7 +390,10 @@ FINAL_PPC_ONLY = (
     "JSRF/Hud/CTextRenderer.cpp",
 )
 NATIVE_REVERT = frozenset(ACTOR_ORIGINAL + PLAY_ORIGINAL + PPC_NATIVE_ONLY + FINAL_GAME_ORIGINAL + ("JSRF/Player/PlayerHelpers.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
-                           "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp", "JSRF/Files/CPlayDemo.cpp"))
+                           "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp", "JSRF/Files/CPlayDemo.cpp",
+                           # Il player originale esegue a 60 Hz: conservare anche la sua logica audio
+                           # invece di introdurre stato tick e suoni seguiti del port desktop.
+                           "JSRF/Sound/PlayerSounds.cpp"))
 BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp")
 NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
                "JSRF/Core/CTextureSlots.cpp", "JSRF/Files/WideFiles.cpp",

@@ -35,6 +35,19 @@ for record in manifest["files"]:
         assert record["role"] == "core" and record["origin"] == "submodule"
     if record["origin"] == "submodule":
         assert (not (repo / "src" / rel).is_file()) or record["reverted_overlay"]
+# Batch 24: i caller sono in altre TU; il provider definisce metodi esterni.
+player=sources["JSRF/Player/PlayerHelpers.cpp"].decode("latin1")
+for signature in (
+    "int CPlayer::Pitch(", "int CPlayer::Roll(", "int CPlayer::Yaw(",
+    "int CPlayer::Elevation(", "BOOL CPlayer::IsInPlay()",
+    "float CPlayer::StickMagnitude()", "UINT CPlayer::StickAngle()",
+    "UINT CPlayer::GetButtons()", "int CPlayer::CountHolders()",
+):
+    assert player.count(signature) == 1 and "inline "+signature not in player
+# Il player originale non usa lo stato PlayerTick del port desktop.
+player_sound="JSRF/Sound/PlayerSounds.cpp"
+assert sources[player_sound] == (repo/"Jet2Decomp/src"/player_sound).read_bytes()
+assert b"g_playerStep" not in sources[player_sound] and b"g_playerFrame" not in sources[player_sound]
 for name, digest in manifest["legacy_headers"].items():
     assert hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() == digest
 print("JET2_SOURCE_INVENTORY PASS", manifest["counts"])

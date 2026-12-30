@@ -556,6 +556,8 @@ WIDE = {
          '\t\tcase 1: return (void *)(size_t)file->textures2[z];'),
     ],
     'JSRF/Files/CacheCarEndingFiles.cpp': [
+        ("this->MakeEndingTextures(this->ending.texFile);",
+         "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideLoadEndingTextures(this->ending.texFile,this->fileSize,this->ending.textures)) return FALSE;\n#else\n\t\tthis->MakeEndingTextures(this->ending.texFile);\n#endif"),
         ("this->KeepEndingPlayDemo(this->endingDemo.file);",
          "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideLoadDemoSized(&this->endingDemo,this->endingDemo.file,this->fileSize)) return FALSE;\n#else\n\t\tthis->KeepEndingPlayDemo(this->endingDemo.file);\n#endif"),
         ('BOOL FileManager::readCacheTable() {\n\tchar pathBuf[260];\n',
@@ -1249,8 +1251,12 @@ WIDE = {
          '\t\t\tthis->iconReadState = 0;',
          '\tcase 0xB:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideBuildCharIcon(this->pendingIcon,this->iconFileBuf,this->fileSize)) return FALSE;\n'
+          '\t\t\tthis->iconReadState = 9;\n'
+          '#else\n'
           '\t\t\tthis->iconNextSection = &(this->iconFileBuf)->first;\n'
-          '\t\t\tthis->iconReadState = 0;'),
+          '\t\t\tthis->iconReadState = 0;\n#endif'),
         ('BOOL FileManager::readCurrentCharIcon() {\n'
          '\tchar path[256];\n'
          '\tFileSection * section;\n'
@@ -1415,8 +1421,12 @@ WIDE = {
          '\t\t\tthis->iconReadState = 0;',
          '\tcase 0xC:\n'
           '\t\tif (this->FinishRead()) {\n'
+          '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n'
+          '\t\t\tif (!WideBuildCharIcon(this->pendingIcon,this->iconFileBuf,this->fileSize)) return FALSE;\n'
+          '\t\t\tthis->iconReadState = 9;\n'
+          '#else\n'
           '\t\t\tthis->iconNextSection = &(this->iconFileBuf)->first;\n'
-          '\t\t\tthis->iconReadState = 0;'),
+          '\t\t\tthis->iconReadState = 0;\n#endif'),
         ('\tcase 2:\n'
          '\t\tif (this->FinishRead()) {\n'
          '\t\t\tRelocateSection(this->sprNormFileBuf);\n'

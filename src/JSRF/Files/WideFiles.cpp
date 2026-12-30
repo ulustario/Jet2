@@ -9,6 +9,7 @@
 #include "Xbox360StageExtras.hpp"
 #include "Xbox360Map.hpp"
 #include "Xbox360Garage.hpp"
+#include "Xbox360Icons.hpp"
 #include "Xbox360BootResources.hpp"
 #include "Xbox360Cache.hpp"
 #include "Xbox360Demo.hpp"
@@ -1334,5 +1335,38 @@ bool WideParseGarageDat(GarageRecord * map,const void * data,size_t size) {
 	map->textures2=textureTable2.release();map->textures2Count=textures2.size();
 	map->models=modelTable.release();map->modelCount=meshes.size();
 	refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideBuildCharIcon(CharIconRecord* icon,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!icon)return false;
+    for(unsigned i=0;i<2;++i)if(icon->textureKeys[i])return false;
+    for(unsigned i=0;i<3;++i)if(icon->partTextures[i]||icon->models[i])return false;
+    IconPlan p{};if(!icon_plan(bytes,size,p))return false;
+    OwnedKeys keys[3];std::unique_ptr<ModelNodes> built[3];std::unique_ptr<CModel> models[3];
+    for(unsigned i=0;i<3;++i){
+        if(p.keys[i].data){keys[i].reset(copy_player_part_keys(p.keys[i].data,p.keys[i].size));if(!keys[i])return false;}
+        if(p.models[i].data){built[i].reset(new ModelNodes(p.models[i].data,p.models[i].size));if(!built[i]||!built[i]->nodes)return false;}
+    }
+    TextureRefs refs;refs.keys.reserve(2);DWORD textureKeys[2]{};
+    for(unsigned i=0;i<2;++i)if(p.textures[i].data&&!refs.acquire(p.textures[i].data,p.textures[i].size,textureKeys[i]))return false;
+    for(unsigned i=0;i<3;++i)if(built[i]){
+        models[i].reset(new CModel);if(!models[i])return false;
+        models[i]->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+        models[i]->partTextures=keys[i].get();models[i]->flags&=~1;
+    }
+    // IconRecord possiede direttamente le copie, perché .dat viene liberato.
+    for(unsigned i=0;i<3;++i){icon->partTextures[i]=keys[i].release();icon->models[i]=models[i].release();}
+    memcpy(icon->textureKeys,textureKeys,sizeof(textureKeys));refs.committed=true;return true;
+}
+bool WideLoadEndingTextures(const void* data,size_t size,DWORD* dst){
+    using namespace jet2::xbox360::disc;
+    if(!dst)return false;
+    MapSpan spans[5]{};if(!ending_texture_plan(data,size,spans))return false;
+    TextureRefs refs;refs.keys.reserve(5);DWORD keys[5]{};
+    for(unsigned i=0;i<5;++i)if(spans[i].data&&!refs.acquire(spans[i].data,spans[i].size,keys[i]))return false;
+    memcpy(dst,keys,sizeof(keys));refs.committed=true;return true;
 }
 #endif

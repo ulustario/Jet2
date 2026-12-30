@@ -316,6 +316,8 @@ public:
     MissionBinPlanner(const void* data,std::size_t len):bytes(static_cast<const std::uint8_t*>(data)),size(len),v(data,len){}
     bool build(MissionBinPlan& out){
         if(size>64*1024*1024||!claim(0,0x220,1))return false;
+        // CMission::setupFromBin indicizza g_profKModeSettings[13].
+        std::uint32_t mode=0;if(!v.le32(0x20,mode)||mode>=13)return false;
         words(0,0x24);words(0x34,0x124-0x34);words(0x174,0x19C-0x174);words(0x21C,4);
         if(!resources()||!flat(0x3C,0x2C,21)||!tag()||!enemies()||!graph()||
            !flat(0x64,0x30,16)||!flat(0x6C,0x40,23)||!flat(0x74,0x60,24)||

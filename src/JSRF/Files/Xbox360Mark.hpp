@@ -42,7 +42,7 @@ inline bool mark_texture_counts(const MarkPlan& p){
     return true;
 }
 inline bool mark_fixed_texture_size(std::size_t size){
-    // 1024x1024 BC3 (0x206): 16 byte / blocco 4x4.
+    // 1024x1024 BC2/DXT3 (0x206 -> surfaceFormat 0xE): 16 byte / blocco 4x4.
     return size==1024u*1024u;
 }
 } // namespace jet2::xbox360::disc

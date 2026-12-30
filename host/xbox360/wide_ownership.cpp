@@ -25,3 +25,5 @@ void WideBlockFreed(void* block,std::size_t bytes) {
     };
     registry().release(block,bytes,destroy);
 }
+// Diagnostica del registro reale, utile anche in un report dei leak.
+std::size_t WideOwnershipTrackedCount() { return registry().count(); }

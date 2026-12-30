@@ -84,8 +84,10 @@ extern "C" int HostMusicSkip(void);   // host/input.cpp: Next song was pressed s
 // In the online world every music request becomes the radio (WORLD_RADIO): all songs shuffled whatever the Music
 // Shuffle setting, plus custom music by its setting. It restarts whenever the music ends, because scripts there stop
 // music without starting it again. A song picked in the garage (setMusicPicked) plays once, then the radio goes on.
+#ifndef JET2_XBOX360_TARGET
 extern "C" int HostNetState(void);    // host/online.cpp: 3 in the online world
 extern "C" int HostInStory(void);     // host/start.cpp: a game is being played, not the title
+#endif
 double HostGameSeconds();             // host/device.cpp
 void HostGameEvent(const char * format, ...);   // host/log.cpp
 extern "C" void HostScreen(const char * format, ...);   // host/script.cpp: what a test waits on
@@ -861,17 +863,20 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 		s_nextAsked = FALSE;
 		return;
 	}
+#ifndef JET2_XBOX360_TARGET
 	if (skip && InWorld() && HostInStory() && this->currentSongId == -1 && this->otherMusicStarting == 0 && s_silentRequest < 0) {
 		MusicSays("Next song: the radio begins");   // between songs, start the radio now
 		setMusic(WORLD_RADIO, 0);
 		return;
 	}
+#endif
 	if (stat == 0 || stat == 5) {
 		this->musicState = 0;
 		this->currentSongId = -1;
 	}
 	// The online world always has music. The radio starts two seconds after it ends, unless a jingle plays or custom
 	// music is Only with no songs.
+#ifndef JET2_XBOX360_TARGET
 	if (InWorld() && HostInStory() && this->currentSongId == -1 && this->otherMusicStarting == 0 && this->jingleState == 0 &&
 	    this->streamFading[0] == 0 && this->streamFading[1] == 0 && s_silentRequest < 0) {
 		double now = HostGameSeconds();
@@ -883,6 +888,7 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 	} else {
 		s_quietSince = -1.0;
 	}
+#endif
 	if (this->voiceLine1State == 1) {
 		if ((UINT)ADXT_GetNumSmplObuf(this->handles[2], 0) >= 0x2000) {
 			this->voiceLine1State = 2;

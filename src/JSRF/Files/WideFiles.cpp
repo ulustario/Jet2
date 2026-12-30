@@ -10,6 +10,9 @@
 #include "Xbox360Map.hpp"
 #include "Xbox360Garage.hpp"
 #include "Xbox360Icons.hpp"
+#include "Xbox360MissionDat.hpp"
+#include "Xbox360Objects.hpp"
+#include "Xbox360CollisionTree.hpp"
 #include "Xbox360BootResources.hpp"
 #include "Xbox360Cache.hpp"
 #include "Xbox360Demo.hpp"
@@ -23,8 +26,11 @@
 #include "PlayerFileLoaders.hpp"
 #include "MapStageLoaders.hpp"
 #include "FileTypeReaders.hpp"
+#include "EffectAndStageObjFiles.hpp"
 #include "../Menu/CUncoveredPauseMenu.hpp"
 #include "../Mission/CMission.hpp"
+#include "../Core/CBatchBuffer.hpp"
+#include "MissionDatFile.hpp"
 #include "../Core/CTextureSlots.hpp"
 #endif
 
@@ -1375,5 +1381,355 @@ bool WideLoadEndingTextures(const void* data,size_t size,DWORD* dst){
     TextureRefs refs;refs.keys.reserve(5);DWORD keys[5]{};
     for(unsigned i=0;i<5;++i)if(spans[i].data&&!refs.acquire(spans[i].data,spans[i].size,keys[i]))return false;
     memcpy(dst,keys,sizeof(keys));refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideBuildMissionDat(LoadedMissionDat* dat,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!dat||dat->recordHeads||dat->drawRecords)return false;
+    std::vector<MissionTagRecord> plan;
+    if(!mission_dat_plan(bytes,size,dat->count,plan))return false;
+    std::vector<std::unique_ptr<ModelNodes>> built(plan.size());
+    std::vector<std::unique_ptr<MissionDatRecordHead>> heads(dat->count);
+    std::vector<std::unique_ptr<BatchDrawRecord>> draws(dat->count);
+    size_t vertices=0,indices=0;
+    for(size_t i=0;i<plan.size();++i){
+        auto &r=plan[i];built[i].reset(new ModelNodes(r.mesh.data,r.mesh.size));
+        auto node=built[i]?built[i]->nodes:nullptr;
+        if(!node||!node->model)return false;
+        auto m=node->model;
+        // AppendMesh copia blocchi 32 byte e WORD nativi. Nessuna conversione duplicata.
+        if(m->flags!=0x1206||m->stride!=32||m->primitiveKind!=0||m->indexCount%3||
+           m->vertexCount>=0x10000-vertices||m->indexCount>=0x40000-indices)return false;
+        vertices+=m->vertexCount;indices+=m->indexCount;
+        heads[r.index].reset(new MissionDatRecordHead);
+        draws[r.index].reset(new BatchDrawRecord);
+        if(!heads[r.index]||!draws[r.index])return false;
+        auto h=heads[r.index].get();h->index=r.index;h->size=r.size;h->type=r.type;h->unused_0x0C=r.unused;
+        memcpy(h->matrix,r.matrix,sizeof(r.matrix));
+        draws[r.index]->texture=NULL;
+    }
+    std::unique_ptr<MissionDatRecordHead*,RawDelete> table(static_cast<MissionDatRecordHead**>(operator new(dat->count*sizeof(MissionDatRecordHead*))));
+    std::unique_ptr<BatchDrawRecord*,RawDelete> drawTable(static_cast<BatchDrawRecord**>(operator new(dat->count*sizeof(BatchDrawRecord*))));
+    if(dat->count&&(!table||!drawTable))return false;
+    if(g_batchBuffer.com||g_batchBuffer.handle||g_batchBuffer.mesh.vertices||g_batchBuffer.mesh.indices)return false;
+    auto clearCpu=[](){
+        operator delete(g_batchBuffer.mesh.vertices);operator delete(g_batchBuffer.mesh.indices);
+        memset(&g_batchBuffer.mesh,0,sizeof(g_batchBuffer.mesh));
+    };
+    if(g_batchBuffer.AllocBuffers()<0){clearCpu();return false;}
+    for(size_t i=0;i<plan.size();++i)if(g_batchBuffer.AppendMesh(draws[plan[i].index].get(),built[i]->nodes->model)<0){clearCpu();return false;}
+    // Non chiamare CreateMeshHandle originale se CreateEntryList fallisce.
+    if(g_drawFactory->CreateEntryList(1,0,&g_batchBuffer.com)<0||!g_batchBuffer.com){
+        g_batchBuffer.ReleaseMesh();clearCpu();return false;
+    }
+    g_batchBuffer.handle=g_batchBuffer.com->MakeEntryFromMesh(0x1206,&g_batchBuffer.mesh,0x100);
+    clearCpu();
+    if(!g_batchBuffer.handle){g_batchBuffer.ReleaseMesh();return false;}
+    for(size_t i=0;i<dat->count;++i){table.get()[i]=heads[i].release();drawTable.get()[i]=draws[i].release();}
+    dat->recordHeads=table.release();dat->drawRecords=drawTable.release();return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideBuildPeopleBin(PeopleFile* rec,const void* data,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!rec||rec->partTextures||rec->variantAnimations||rec->sharedAnimations)return false;
+    MapPlan p;if(!map_plan(data,size,true,p,true,false,true))return false;
+    auto& kr=p.groups[0].entries;auto& vr=p.groups[1].entries;auto& sr=p.groups[2].entries;
+    std::vector<OwnedKeys> keys(kr.size());std::vector<OwnedMotion> variants(vr.size()),shared(sr.size());
+    for(size_t i=0;i<keys.size();++i)if(kr[i].data){keys[i].reset(copy_player_part_keys(kr[i].data,kr[i].size));if(!keys[i])return false;}
+    for(size_t i=0;i<variants.size();++i)if(vr[i].data){variants[i].reset(WideLoadMotionCopy(vr[i].data,vr[i].size));if(!variants[i])return false;}
+    for(size_t i=0;i<shared.size();++i)if(sr[i].data){shared[i].reset(WideLoadMotionCopy(sr[i].data,sr[i].size));if(!shared[i])return false;}
+    std::unique_ptr<UINT*,RawDelete> kt(static_cast<UINT**>(operator new(keys.size()*sizeof(UINT*))));
+    std::unique_ptr<Motion*,RawDelete> vt(static_cast<Motion**>(operator new(variants.size()*sizeof(Motion*))));
+    std::unique_ptr<Motion*,RawDelete> st(static_cast<Motion**>(operator new(shared.size()*sizeof(Motion*))));
+    if((keys.size()&&!kt)||(variants.size()&&!vt)||(shared.size()&&!st))return false;
+    for(size_t i=0;i<keys.size();++i){auto ptr=keys[i].release();kt.get()[i]=ptr;if(ptr)WideOwn(kr[i].data,ptr);}
+    for(size_t i=0;i<variants.size();++i){auto ptr=variants[i].release();vt.get()[i]=ptr;if(ptr)WideOwn(vr[i].data,ptr);}
+    for(size_t i=0;i<shared.size();++i){auto ptr=shared[i].release();st.get()[i]=ptr;if(ptr)WideOwn(sr[i].data,ptr);}
+    rec->partTextures=kt.release();rec->partTexturesCount=keys.size();
+    rec->variantAnimations=vt.release();rec->variantAnimationCount=variants.size();
+    rec->sharedAnimations=st.release();rec->sharedAnimationCount=shared.size();
+    return true;
+}
+bool WideBuildPeopleDat(PeopleFile* rec,const void* data,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!rec||rec->textureKeys||rec->models)return false;
+    MapPlan p;if(!map_plan(data,size,false,p))return false;
+    auto& textures=p.groups[0].entries;auto& meshes=p.groups[1].entries;
+    std::vector<std::unique_ptr<ModelNodes>> built(meshes.size());
+    std::vector<std::unique_ptr<CModel>> models(meshes.size());
+    for(size_t i=0;i<meshes.size();++i)if(meshes[i].data){
+        built[i].reset(new ModelNodes(meshes[i].data,meshes[i].size));if(!built[i]||!built[i]->nodes)return false;
+    }
+    std::unique_ptr<DWORD,RawDelete> tt(static_cast<DWORD*>(operator new(textures.size()*sizeof(DWORD))));
+    std::unique_ptr<CModel*,RawDelete> mt(static_cast<CModel**>(operator new(meshes.size()*sizeof(CModel*))));
+    if((textures.size()&&!tt)||(meshes.size()&&!mt))return false;
+    TextureRefs refs;refs.keys.reserve(textures.size());
+    for(size_t i=0;i<textures.size();++i){
+        DWORD key=0xFFFFFFFF;if(textures[i].data&&!refs.acquire(textures[i].data,textures[i].size,key))return false;tt.get()[i]=key;
+    }
+    for(size_t i=0;i<meshes.size();++i)if(built[i]){
+        models[i].reset(new CModel);auto m=models[i].get();if(!m)return false;
+        m->flags&=~8;
+        if(i!=0x27){
+            m->flags|=2;m->shaderIndex=2;m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);
+            m->stage1Key=TextureKeyForKind(0);m->stage1Transform.x=m->stage1Transform.y=0.25f;
+            m->stage1Transform.z=m->stage1Transform.w=0.0f;
+        }else{m->Create(g_pMGameGLInterface,g_drawFactory,built[i]->nodes);m->flags&=~1;}
+    }
+    for(size_t i=0;i<models.size();++i)mt.get()[i]=models[i].release();
+    rec->models=mt.release();rec->modelCount=models.size();rec->textureKeys=tt.release();rec->textureCount=textures.size();refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+CollisionTreeNode* WideCopyCollisionTree(const void* data,size_t size){
+    using namespace jet2::xbox360::disc;
+    static_assert(sizeof(CollisionTreeNode)==0x30&&sizeof(CollisionTreeSource)==0x10&&sizeof(void*)==4);
+    CollisionTreePlan p;if(!collision_tree_plan(data,size,p))return nullptr;
+    auto copy=static_cast<BYTE*>(operator new(size));if(!copy)return nullptr;
+    if(!normalize_collision_tree(data,size,p,copy)){operator delete(copy);return nullptr;}
+    for(auto at:p.pointers){
+        UINT off=0;memcpy(&off,copy+at,4);void* ptr=copy+off;
+        memcpy(copy+at,&ptr,4);
+    }
+    return reinterpret_cast<CollisionTreeNode*>(copy);
+}
+namespace {
+struct ObjectDatBuild {
+    jet2::xbox360::disc::MapPlan plan;
+    TextureRefs refs;
+    std::unique_ptr<DWORD,RawDelete> textures[2];
+    std::unique_ptr<CModel*,RawDelete> modelTables[2];
+    std::vector<std::unique_ptr<ModelNodes>> built[2];
+    std::vector<std::unique_ptr<CModel>> models[2];
+    bool prepare(const void* data,size_t size,bool car){
+        using namespace jet2::xbox360::disc;
+        if(!object_dat_plan(data,size,car,plan))return false;
+        refs.keys.reserve(plan.groups[0].entries.size()+plan.groups[1].entries.size());
+        for(unsigned j=0;j<(car?2u:1u);++j){
+            auto& m=plan.groups[j+2].entries;built[j].resize(m.size());models[j].resize(m.size());
+            modelTables[j].reset(static_cast<CModel**>(operator new(m.size()*sizeof(CModel*))));
+            if(m.size()&&!modelTables[j])return false;
+            for(size_t i=0;i<m.size();++i){
+                modelTables[j].get()[i]=nullptr;
+                if(m[i].data){
+                    built[j][i].reset(new ModelNodes(m[i].data,m[i].size));
+                    if(!built[j][i]||!built[j][i]->nodes)return false;
+                    models[j][i].reset(new CModel);if(!models[j][i])return false;
+                    modelTables[j].get()[i]=models[j][i].get();
+                }
+            }
+        }
+        for(unsigned j=0;j<2;++j){
+            auto& t=plan.groups[j].entries;
+            textures[j].reset(static_cast<DWORD*>(operator new(t.size()*sizeof(DWORD))));
+            if(t.size()&&!textures[j])return false;
+            for(size_t i=0;i<t.size();++i){
+                DWORD key=0;if(t[i].data&&!refs.acquire(t[i].data,t[i].size,key))return false;
+                textures[j].get()[i]=key;
+            }
+        }
+        return true;
+    }
+    CModel** releaseModels(unsigned j){
+        for(size_t i=0;i<models[j].size();++i)modelTables[j].get()[i]=models[j][i].release();
+        return modelTables[j].release();
+    }
+};
+}
+void SetupStageObjectModel(StageObjFile* file,UINT index,ModelNode* nodes);
+bool WideStageObjectTextureRefsValid(UINT fileNumber,UINT index,UINT textureCount);
+bool WideBuildStageObjDat(StageObjFile* file,const void* bytes,size_t size){
+    using namespace jet2::xbox360::disc;
+    if(!file||!file->bin||file->textures1||file->textures2||file->models||file->device)return false;
+    ObjectDatBuild b;if(!b.prepare(bytes,size,false))return false;
+    size_t entries=0;
+    for(size_t i=0;i<b.built[0].size();++i)if(b.built[0][i]){
+        if(!file->partTextures||i>=file->partTexturesCount||!WideStageObjectTextureRefsValid(file->fileNumber,i,b.plan.groups[0].entries.size()))return false;
+        UINT count=0;View(b.plan.groups[2].entries[i].data,b.plan.groups[2].entries[i].size).le32(4,count);
+        if(count>65536-entries)return false;entries+=count;
+    }
+    CBufferEntryList* list=nullptr;
+    HRESULT hr=g_drawFactory->CreateEntryList(entries,0,&list);
+    std::unique_ptr<CBufferEntryList,ReleaseEntryList> owner(list);
+    if(hr<0||!list)return false;
+    StageObjFile temp=*file;temp.device=list;
+    temp.models=b.modelTables[0].get();temp.textures1=b.textures[0].get();temp.textures2=b.textures[1].get();
+    temp.textures1Count=b.plan.groups[0].entries.size();temp.textures2Count=b.plan.groups[1].entries.size();
+    for(size_t i=0;i<b.built[0].size();++i)if(b.built[0][i]){
+        SetupStageObjectModel(&temp,i,b.built[0][i]->nodes);temp.models[i]->partTextures=file->partTextures[i];
+    }
+    file->device=owner.release();file->models=b.releaseModels(0);file->modelCount=b.built[0].size();
+    file->textures1=b.textures[0].release();file->textures1Count=temp.textures1Count;
+    file->textures2=b.textures[1].release();file->textures2Count=temp.textures2Count;
+    b.refs.committed=true;return true;
+}
+bool WideBuildCarDat(CarObject* file,const void* bytes,size_t size){
+    if(!file||!file->dat||file->textures1||file->textures2||file->models1||file->models2)return false;
+    ObjectDatBuild b;if(!b.prepare(bytes,size,true))return false;
+    for(unsigned j=0;j<2;++j)for(size_t i=0;i<b.built[j].size();++i)if(b.built[j][i]){
+        auto parts=j?file->partTextures2:file->partTextures1;
+        auto count=j?file->partTextures2Count:file->partTextures1Count;
+        if(!parts||i>=count||(!j&&b.plan.groups[0].entries.empty()))return false;
+        auto m=b.models[j][i].get();
+        if(!j){m->flags|=2;m->shaderIndex=2;}
+        m->Create(g_pMGameGLInterface,g_drawFactory,b.built[j][i]->nodes);
+        if(!j)m->stage1Key=b.textures[0].get()[0];
+        m->drawMode=2;m->partTextures=parts[i];
+    }
+    file->models1=b.releaseModels(0);file->models1Count=b.built[0].size();
+    file->models2=b.releaseModels(1);file->models2Count=b.built[1].size();
+    file->textures1=b.textures[0].release();file->textures1Count=b.plan.groups[0].entries.size();
+    file->textures2=b.textures[1].release();file->textures2Count=b.plan.groups[1].entries.size();
+    b.refs.committed=true;return true;
+}
+#endif
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+namespace {
+using namespace jet2::xbox360::disc;
+using RawBlock=std::unique_ptr<std::uint8_t,RawDelete>;
+static void normalizeWords(const View& v,BYTE* dst,size_t off,size_t bytes){
+    for(size_t j=0;j<bytes;j+=4){UINT x=0;v.le32(off+j,x);memcpy(dst+off+j,&x,4);}
+}
+static RawBlock copyRail(MapSpan rec){
+    std::uint32_t off=0,count=0;
+    if(!object_rail_plan(rec.data,rec.size,off,count))return {};
+    RawBlock dst(static_cast<BYTE*>(operator new(rec.size)));if(!dst)return {};
+    memcpy(dst.get(),rec.data,rec.size);View v(rec.data,rec.size);
+    normalizeWords(v,dst.get(),0,12);
+    if(off){normalizeWords(v,dst.get(),off,count*24u);void* ptr=dst.get()+off;memcpy(dst.get(),&ptr,4);}
+    return dst;
+}
+static RawBlock copyTag(MapSpan rec){
+    ObjectTagPlan p{};
+    if(!object_tag_plan(rec.data,rec.size,p))return {};
+    RawBlock dst(static_cast<BYTE*>(operator new(rec.size)));if(!dst)return {};
+    memcpy(dst.get(),rec.data,rec.size);View v(rec.data,rec.size);
+    normalizeWords(v,dst.get(),0,0xB8);
+    if(p.marks)normalizeWords(v,dst.get(),p.marks,p.count*0xA8u);
+    if(p.points)normalizeWords(v,dst.get(),p.points,0x48); // ultimi 8 byte sono padding
+    if(p.volume)normalizeWords(v,dst.get(),p.volume,0x90);
+    if(p.matrix)normalizeWords(v,dst.get(),p.matrix,0x40);
+    RelocateTagRecord(reinterpret_cast<TagData*>(dst.get()));return dst;
+}
+struct BinTable {
+    std::vector<RawBlock> blocks;
+    std::unique_ptr<void*,RawDelete> table;
+    bool build(const MapGroup& g){
+        blocks.resize(g.entries.size());
+        table.reset(static_cast<void**>(operator new(g.entries.size()*sizeof(void*))));
+        return !g.entries.size()||table!=nullptr;
+    }
+    void** publish(const MapGroup& g){
+        for(size_t i=0;i<blocks.size();++i){
+            auto ptr=blocks[i].release();table.get()[i]=ptr;
+            if(ptr)WideOwn(g.entries[i].data,ptr);
+        }
+        return table.release();
+    }
+};
+}
+bool WideBuildStageObjBin(StageObjFile* file,const void* bytes,size_t size){
+    if(!file||file->fileNumber>4||file->bin||file->partTextures||file->motions||file->collisionTrees||file->recordTables||file->pathsAndChildren||file->boxParts)return false;
+    MapPlan p;if(!object_bin_plan(bytes,size,false,p))return false;
+    BinTable tables[6];
+    for(unsigned group=0;group<6;++group)if(!tables[group].build(p.groups[group]))return false;
+    // Riferimenti a ChildEntry conosciuti dalla ParentRecord: validare tipo e numero prima del cast.
+    std::map<size_t,size_t> childCounts;
+    if(p.groups[3].entries.size()>0xC){
+        auto r=p.groups[3].entries[0xC];
+        if(r.data){
+            if(r.size%0x40)return false;
+            View v(r.data,r.size);
+            for(size_t off=0;off<r.size;off+=0x40){
+                UINT key=0,count=0;v.le32(off+8,key);v.le32(off+12,count);
+                if(!count)continue;
+                UINT base=file->fileNumber<<10;
+                if(key<base||key-base>=p.groups[4].entries.size()||object_rail_slot(file->fileNumber,key-base))return false;
+                auto& n=childCounts[key-base];if(count>n)n=count;
+            }
+        }
+    }
+    for(unsigned group=0;group<6;++group){
+        auto& entries=p.groups[group].entries;
+        for(size_t i=0;i<entries.size();++i){
+            auto r=entries[i];if(!r.data)continue;
+            RawBlock fresh;
+            switch(group){
+            case 0:fresh.reset(reinterpret_cast<BYTE*>(copy_player_part_keys(r.data,r.size)));break;
+            case 1:fresh.reset(reinterpret_cast<BYTE*>(WideLoadMotionCopy(r.data,r.size)));break;
+            case 2:fresh.reset(reinterpret_cast<BYTE*>(WideCopyCollisionTree(r.data,r.size)));break;
+            case 3:{
+                auto stride=stage_record_stride(i);
+                // Slot 3/0xA non hanno consumer tipizzato: bytes originali restano nel .bin; non esporre come struct.
+                if(!stride)continue;
+                fresh.reset(copy_object_records(r.data,r.size,stride,i==0?0x30:stride));break;
+            }
+            case 4:
+                if(object_rail_slot(file->fileNumber,i))fresh=copyRail(r);
+                else {
+                    auto f=childCounts.find(i);if(f==childCounts.end())continue;
+                    if(r.size/0x20<f->second)return false;
+                    fresh.reset(copy_object_records(r.data,r.size,0x20,0x20));
+                }
+                break;
+            case 5:fresh.reset(copy_object_records(r.data,r.size,0x74,0x74));break;
+            }
+            if(!fresh)return false;
+            tables[group].blocks[i]=std::move(fresh);
+        }
+    }
+    for(auto c:childCounts)if(!tables[4].blocks[c.first])return false;
+    file->partTextures=reinterpret_cast<UINT**>(tables[0].publish(p.groups[0]));file->partTexturesCount=p.groups[0].entries.size();
+    file->motions=reinterpret_cast<Motion**>(tables[1].publish(p.groups[1]));file->motionCount=p.groups[1].entries.size();
+    file->collisionTrees=tables[2].publish(p.groups[2]);file->collisionTreeCount=p.groups[2].entries.size();
+    file->recordTables=tables[3].publish(p.groups[3]);file->recordTableCount=p.groups[3].entries.size();
+    file->pathsAndChildren=tables[4].publish(p.groups[4]);file->pathsAndChildrenCount=p.groups[4].entries.size();
+    file->boxParts=tables[5].publish(p.groups[5]);file->boxPartCount=p.groups[5].entries.size();
+    return true;
+}
+bool WideBuildCarBin(CarObject* file,const void* bytes,size_t size){
+    if(!file||file->dat||file->tracks||file->partTextures1||file->partTextures2||file->colliders||file->tags||file->recordTables||file->boxParts)return false;
+    MapPlan p;if(!object_bin_plan(bytes,size,true,p))return false;
+    BinTable tables[7];
+    for(unsigned group=0;group<7;++group){
+        if(!tables[group].build(p.groups[group]))return false;
+        auto& entries=p.groups[group].entries;
+        for(size_t i=0;i<entries.size();++i){
+            auto r=entries[i];if(!r.data)continue;
+            RawBlock fresh;
+            switch(group){
+            case 0:{
+                if(!car_track_valid(r.data,r.size))return false;
+                std::uint32_t count=0;View(r.data,r.size).le32(0,count);
+                auto total=8+count*16u;
+                fresh.reset(copy_object_records(r.data,total,total,total));break;
+            }
+            case 1:case 2:fresh.reset(reinterpret_cast<BYTE*>(copy_player_part_keys(r.data,r.size)));break;
+            case 3:fresh.reset(reinterpret_cast<BYTE*>(WideCopyCollisionTree(r.data,r.size)));break;
+            case 4:fresh=copyTag(r);break;
+            case 5:{
+                auto stride=car_record_stride(i);if(!stride)continue;
+                fresh.reset(copy_object_records(r.data,r.size,stride,stride));break;
+            }
+            case 6:fresh.reset(copy_object_records(r.data,r.size,0x74,0x74));break;
+            }
+            if(!fresh)return false;
+            tables[group].blocks[i]=std::move(fresh);
+        }
+    }
+    file->tracks=tables[0].publish(p.groups[0]);file->trackCount=p.groups[0].entries.size();
+    file->partTextures1=reinterpret_cast<UINT**>(tables[1].publish(p.groups[1]));file->partTextures1Count=p.groups[1].entries.size();
+    file->partTextures2=reinterpret_cast<UINT**>(tables[2].publish(p.groups[2]));file->partTextures2Count=p.groups[2].entries.size();
+    file->colliders=reinterpret_cast<CollisionTreeNode**>(tables[3].publish(p.groups[3]));file->colliderCount=p.groups[3].entries.size();
+    file->tags=reinterpret_cast<TagData**>(tables[4].publish(p.groups[4]));file->tagCount=p.groups[4].entries.size();
+    file->recordTables=tables[5].publish(p.groups[5]);file->recordTableCount=p.groups[5].entries.size();
+    file->boxParts=tables[6].publish(p.groups[6]);file->boxPartCount=p.groups[6].entries.size();
+    return true;
 }
 #endif

@@ -1,0 +1,309 @@
+{
+  "result": "58/60 raw original compile, 56 promoted, full 150/150 host archive and runtime 5 PASS",
+  "units": [
+    {
+      "path": "JSRF/Actor/ArmKaijinStates.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/Ball.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Actor/Ball.cpp:119:36: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Actor/BenzAnimation.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/BenzSlots.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CAkumu.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CArmKaijin.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CArmed.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CBenz.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CBouncingStageObjects.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CCarGroup.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CExpandingBlast.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CFireKaijin.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CFlameJet.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CHarrier.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CHayashi.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CHeli.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CHomingTrail.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CKeikan.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CKeikan2.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CKigurumi.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CKnockableObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CMissionObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CPatcar.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CPeople.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CPeopleBird.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CPlacedEnemy.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CPlacedKigurumi.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CPointWalker.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CProjectile.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CRibbon.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CRouteWalker.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CSearchLight.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CSpreadingFire.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CSquadEnemy.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CStageCarObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CSwingDoors.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CSysPortalManager.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CSysTeleporterManager.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CTank.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CTrackCar.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CTrain.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CTrainMachine.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/CZako.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/FireKaijinAnimation.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/FlameJetExec.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/HarrierSlots.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/HayashiAnimations.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/HeliAnimation.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/HeliStates.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/LightBeams.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/Missile.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/PatcarBlend.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/PatcarSlots.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/PlacedEnemyAnimations.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/Shot.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/SpreadingFireExec.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/SquadEnemyMotion.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/TankPose.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Actor/ThrownPickup.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Actor/ThrownPickup.cpp:14:17: error: declaration of ‘void PopMatrix() noexcept’ has a different exception specifier"
+      ]
+    },
+    {
+      "path": "JSRF/Actor/TrackCarGroup.cpp",
+      "compiled": true,
+      "diagnostics": []
+    }
+  ]
+}

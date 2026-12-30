@@ -128,3 +128,41 @@ if(XENOS_SHADER_PACK_DIR AND XENOS_GPU_DEVICE_WIN32_INCLUDE)
     target_link_libraries(jet2_xenos_gpu_device PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
     xsdk_add_xex(jet2_xenos_gpu_device NAME "Jet2 Xenos Device resource gate")
 endif()
+
+# Fixture end-to-end con vero gpu::Device/Draw e HLSL reali sintetici.
+set(XENOS_XOST_ROOT "" CACHE PATH "xenos-toolchain compilato sul build host")
+if(XENOS_DXC AND XENOS_SPIRV_VAL AND XENOS_XOST_ROOT AND XENOS_GPU_DEVICE_WIN32_INCLUDE)
+    set(FIXTURE_PACK "${CMAKE_CURRENT_BINARY_DIR}/device_fixture_pack")
+    set(FIXTURE_BUNDLE "${FIXTURE_PACK}/jet2_shader_bundle.c")
+    set(FIXTURE_LOOKUP "${FIXTURE_PACK}/jet2_shader_lookup.c")
+    add_custom_command(OUTPUT "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}"
+        "${FIXTURE_PACK}/jet2_shader_bundle.h" "${FIXTURE_PACK}/jet2_shader_pack_sample.h"
+        "${FIXTURE_PACK}/jet2_present_sources.h"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_device_fixture.py"
+            --dxc "${XENOS_DXC}" --spirv-val "${XENOS_SPIRV_VAL}" --v4x "${V4X_ROOT}"
+            --xost "${XENOS_XOST_ROOT}" --out "${FIXTURE_PACK}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generate_device_fixture.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/compile_hlsl_xenos.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/pack_shader_catalog.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/hlsl_texture.vert.hlsl"
+            "${CMAKE_CURRENT_SOURCE_DIR}/hlsl_texture.frag.hlsl"
+            "${V4X_ROOT}/tools/build_shaders.py"
+        VERBATIM)
+    add_executable(jet2_xenos_gpu_device_draw xenos_gpu_device_draw_probe.cpp
+        "../../../host/xbox360/gpu_xenos.cpp" "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}")
+    set_target_properties(jet2_xenos_gpu_device_draw PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+    target_compile_options(jet2_xenos_gpu_device_draw PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    target_include_directories(jet2_xenos_gpu_device_draw PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${FIXTURE_PACK}"
+        "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
+    target_link_libraries(jet2_xenos_gpu_device_draw PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
+    xsdk_add_xex(jet2_xenos_gpu_device_draw NAME "Jet2 Xenos Device draw gate")
+    add_executable(jet2_xenos_gpu_device_compose xenos_gpu_device_compose_probe.cpp
+        "../../../host/xbox360/gpu_xenos.cpp" "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}")
+    set_target_properties(jet2_xenos_gpu_device_compose PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+    target_compile_definitions(jet2_xenos_gpu_device_compose PRIVATE JET2_XENOS_DISPLAY)
+    target_compile_options(jet2_xenos_gpu_device_compose PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    target_include_directories(jet2_xenos_gpu_device_compose PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${FIXTURE_PACK}"
+        "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
+    target_link_libraries(jet2_xenos_gpu_device_compose PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
+    xsdk_add_xex(jet2_xenos_gpu_device_compose NAME "Jet2 Xenos Device compositor gate")
+endif()

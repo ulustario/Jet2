@@ -24,6 +24,10 @@ static int run_fixture(const wchar_t* folder) {
     if(!WriteFile(file,bytes,sizeof(bytes),&done,nullptr)||done!=sizeof(bytes)||!FlushFileBuffers(file)) return bad("write/flush");
     LARGE_INTEGER size{},offset{};
     if(!GetFileSizeEx(file,&size)||size.QuadPart!=7) return bad("size");
+    DWORD high=0xdeadbeef;
+    if(GetFileSize(file,&high)!=7||high!=0)return bad("size LowPart/HighPart");
+    LONG seek_high=0;
+    if(SetFilePointer(file,1,&seek_high,FILE_BEGIN)!=1||seek_high!=0)return bad("seek LowPart/HighPart");
     offset.QuadPart=1;
     if(!SetFilePointerEx(file,offset,nullptr,FILE_BEGIN)) return bad("seek");
     OVERLAPPED at{};

@@ -4,21 +4,21 @@
 #include "Xbox360PlayerTexture.hpp"
 
 namespace jet2::xbox360::disc {
-enum class MapKind { PartKeys,Motion,Table,Texture,Model };
+enum class MapKind { PartKeys,Motion,Table,Texture,Model,Opaque };
 struct MapSpan { const std::uint8_t* data=nullptr;std::size_t size=0; };
 struct MapGroup { MapKind kind; std::vector<MapSpan> entries; };
 struct MapPlan { std::vector<MapGroup> groups; };
 // readMap .bin: 3 tabelle. .dat: texture e modelli. Mantiene slot vuoti,
 // perché i chiamanti FileGet usano l'indice dell'entry, non il numero di payload.
-inline bool map_plan(const void* data,std::size_t size,bool bin,MapPlan& out,bool includeTables=true,bool garageDat=false) {
+inline bool map_plan_typed(const void* data,std::size_t size,const MapKind* kinds,std::size_t groups,MapPlan& out) {
     SectionCursor top;
-    if(!top.open(data,size)||top.remaining()!=((bin&&includeTables)||(!bin&&garageDat)?3u:2u))return false;
+    if(!top.open(data,size)||top.remaining()!=groups)return false;
     MapPlan p;SectionEntry outer{};std::size_t i=0;
     while(top.next(outer)){
         if(!outer.payload)return false;
         SectionCursor inner;
         if(!inner.open(outer.payload,outer.size)||inner.remaining()>65536)return false;
-        auto kind=bin?(i==0?MapKind::PartKeys:(i==1?MapKind::Motion:MapKind::Table)):((i==0||(garageDat&&i==1))?MapKind::Texture:MapKind::Model);
+        auto kind=kinds[i];
         MapGroup group{kind,{}};group.entries.reserve(inner.remaining());
         SectionEntry rec{};
         while(inner.next(rec)){
@@ -30,13 +30,19 @@ inline bool map_plan(const void* data,std::size_t size,bool bin,MapPlan& out,boo
                     PlayerTexturePlan t{};if(!player_texture_plan(rec.payload,rec.size,t))return false;
                 }else if(kind==MapKind::Table){
                     if(rec.size%4)return false;
-                }else if(rec.size<(kind==MapKind::Motion?8u:16u))return false;
+                }else if(kind!=MapKind::Opaque&&rec.size<(kind==MapKind::Motion?8u:16u))return false;
                 group.entries.push_back({rec.payload,rec.size});
             }else group.entries.push_back({});
         }
         p.groups.push_back(std::move(group));++i;
     }
     out=std::move(p);return true;
+}
+inline bool map_plan(const void* data,std::size_t size,bool bin,MapPlan& out,bool includeTables=true,bool garageDat=false,bool peopleBin=false){
+    MapKind kinds[3]{};
+    const std::size_t groups=((bin&&includeTables)||(!bin&&garageDat))?3:2;
+    for(std::size_t i=0;i<groups;++i)kinds[i]=bin?(i==0?MapKind::PartKeys:((i==1||peopleBin)?MapKind::Motion:MapKind::Table)):((i==0||(garageDat&&i==1))?MapKind::Texture:MapKind::Model);
+    return map_plan_typed(data,size,kinds,groups,out);
 }
 // I soli consumer di FileGet(eFILETYPE_MAP,...,3,...) identificati:
 // stage00[0] = 24 personaggi x 7 float; stage00[6] = 39 RoboyMenuRecord

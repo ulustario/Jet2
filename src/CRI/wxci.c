@@ -33,6 +33,9 @@ typedef struct {
 	Sint32 started;
 	Sint32 busy;
 } WXCI;
+#ifdef JET2_XBOX360_TARGET
+_Static_assert(sizeof(WXCI) == 0x150, "CRI original wxci_obj stride");
+#endif
 
 extern WXCI wxci_obj[40];
 extern char wxci_root_dir[256];
@@ -130,7 +133,13 @@ Sint32 wxci_is_requested(void)
 	Sint32 i;
 	for (i = 0; i < 40; i++) {
 		h = &wxci_obj[i];
-		if (h->used == 1 && (h->stat == 2 || h->busy == 1))
+		if (
+#ifdef JET2_XBOX360_TARGET
+		    (h->used == 1 && h->stat == 2) || h->busy == 1
+#else
+		    h->used == 1 && (h->stat == 2 || h->busy == 1)
+#endif
+		    )
 			return 1;
 	}
 	return 0;
@@ -148,12 +157,21 @@ WXCI *wxci_alloc(void)
 {
 	WXCI *found = 0;
 	Sint32 i;
+#ifdef JET2_XBOX360_TARGET
+	wxCrsLock();
+#endif
 	for (i = 0; i < 40; i++) {
 		if (wxci_obj[i].used == 0) {
 			found = &wxci_obj[i];
+#ifdef JET2_XBOX360_TARGET
+			found->used = 2; // slot riservato mentre Open rilascia il lock
+#endif
 			break;
 		}
 	}
+#ifdef JET2_XBOX360_TARGET
+	wxCrsUnlock();
+#endif
 	return found;
 }
 
@@ -171,11 +189,16 @@ void wxci_reset_hn(WXCI *h)
 	h->nreq = 0;
 	h->lastbytes = 0;
 	h->stat = 0;
+#ifndef JET2_XBOX360_TARGET
 	h->used = 1;
+#endif
 	h->started = 0;
 	h->busy = 0;
 	memset(&h->ov, 0, sizeof(OVERLAPPED));
 	h->ov.hEvent = h;
+#ifdef JET2_XBOX360_TARGET
+	h->used = 1; // pubblica lo slot solo dopo completa inizializzazione
+#endif
 }
 
 // Address: 0x001402F0
@@ -188,6 +211,11 @@ Sint32 wxCiSeek(WXCI *h, Sint32 off, Sint32 mode)
 		return 0;
 	}
 	wxCrsLock();
+	#ifdef JET2_XBOX360_TARGET
+	if (h->used != 1 || h->stat == 2 || h->busy) {
+		Sint32 pos = h->pos; wxCrsUnlock(); return pos;
+	}
+#endif
 	if (mode == 0)
 		h->pos = off;
 	else if (mode == 2)
@@ -235,11 +263,21 @@ Sint32 wxCiReqRd(WXCI *h, Sint32 nsct, void *buf)
 		return 0;
 	}
 	if (nsct == 0) {
+#ifdef JET2_XBOX360_TARGET
+		wxCrsLock();
+		if (h->used == 1 && h->stat != 2 && !h->busy) h->stat = 1;
+		wxCrsUnlock();
+#else
 		h->stat = 1;
+#endif
 		return 0;
 	}
 	wxCrsLock();
-	if (wxci_is_requested() == 1) {
+	if (
+#ifdef JET2_XBOX360_TARGET
+	    h->used != 1 ||
+#endif
+	    wxci_is_requested() == 1) {
 		wxCrsUnlock();
 		return 0;
 	}
@@ -458,9 +496,12 @@ Sint32 wxci_start_trans(WXCI *h)
 {
 	Sint32 r;
 	DWORD nread;
+#ifdef JET2_XBOX360_TARGET
+	Sint32 level;
+#endif
 	wxCrsLock();
 #ifdef JET2_XBOX360_TARGET
-	if (!h->used || h->stat != 2 || !h->started || h->busy) {
+	if (h->used != 1 || h->stat != 2 || !h->started || h->busy) {
 		wxCrsUnlock();
 		return 0;
 	}
@@ -471,17 +512,19 @@ Sint32 wxci_start_trans(WXCI *h)
 	#ifdef JET2_XBOX360_TARGET
 	// Nessun OVERLAPPED pendente: la lettura avviene nel worker CRI.
 	// EOF parziale valido viene riempito a zero, errore/troncamento imprevisto no.
+	level = wxCrsForceUnlock();
 	nread = 0;
 	r = SetFilePointer(h->hfile, h->off, 0, 0) == (DWORD)h->off &&
 	    ReadFile(h->hfile, h->buf, h->len, &nread, 0) &&
 	    jet2_wxci_complete(h->buf, h->size, h->off, h->len, nread);
+	wxCrsRestoreLock(level);
 	wxCrsLock();
 	h->lastbytes = r ? h->len : 0;
 	if (r) h->pos += h->nreq;
 	h->stat = r ? 1 : 3;
 	h->busy = 0;
-	wxCrsUnlock();
 	if (!r) wxci_call_errfn(h, "E0111262:read error occurs.");
+	wxCrsUnlock();
 	return r;
 #else
 	if (wxci_rdmode == 0) {
@@ -511,9 +554,11 @@ Sint32 wxci_get_fsize_from_fpath(const char *fname)
 		r = wxci_get_fsize(fname);
 		if (r >= 0)
 			return r;
+#ifndef JET2_XBOX360_TARGET
 		WXCI_FORMAT(wxci_err_str, "E0109261:'%s' is not in cache.(wxCiGetFileSize)", fname);
 		if (wxci_err_func != 0)
 			wxci_err_func(wxci_err_obj, wxci_err_str, 0);
+#endif
 	}
 	return wxci_get_fsize_without_cache(fname);
 }
@@ -561,7 +606,7 @@ WXCI *wxCiOpen(const char *fname, Sint32 unused, Sint32 rw)
 	}
 	#ifdef JET2_XBOX360_TARGET
 	if (!jet2_wxci_path(path, sizeof(path), wxci_root_dir, fname)) {
-		memset(h, 0, sizeof(WXCI));
+		wxCrsLock(); memset(h, 0, sizeof(WXCI)); wxCrsUnlock();
 		return 0;
 	}
 #else
@@ -572,8 +617,10 @@ WXCI *wxCiOpen(const char *fname, Sint32 unused, Sint32 rw)
 	if (wxci_get_finfo != 0) {
 		hf = wxci_get_finfo(path, &size);
 		if (hf == 0) {
+#ifndef JET2_XBOX360_TARGET
 			WXCI_FORMAT(wxci_err_str, "E0109141:'%s' is not in cache.(wxCiOpen)", path);
 			wxci_call_errfn(hf, wxci_err_str);
+#endif
 		} else {
 			h->incache = 1;
 			goto opened;
@@ -589,20 +636,30 @@ WXCI *wxCiOpen(const char *fname, Sint32 unused, Sint32 rw)
 	size = wxci_get_fsize_from_fpath(h->name);
 #endif
 	if (hf == 0) {
+#ifdef JET2_XBOX360_TARGET
+		wxCrsLock(); memset(h, 0, sizeof(WXCI)); wxCrsUnlock();
+#else
 		memset(h, 0, sizeof(WXCI));
+#endif
 		return 0;
 	}
 opened:
 	#ifdef JET2_XBOX360_TARGET
 	if (size < 0) {
 		if (!h->incache) CloseHandle(hf);
-		memset(h, 0, sizeof(WXCI));
+		wxCrsLock(); memset(h, 0, sizeof(WXCI)); wxCrsUnlock();
 		return 0;
 	}
+#endif
+	#ifdef JET2_XBOX360_TARGET
+	wxCrsLock();
 #endif
 	h->hfile = hf;
 	h->size = size;
 	wxci_reset_hn(h);
+#ifdef JET2_XBOX360_TARGET
+	wxCrsUnlock();
+#endif
 	return h;
 }
 
@@ -614,8 +671,14 @@ void wxCiStopTr(WXCI *h)
 			wxci_err_func(wxci_err_obj, "E0092912:handl is null.", h);
 		return;
 	}
+	#ifdef JET2_XBOX360_TARGET
+	wxCrsLock();
+	if (h->stat == 0 && !h->busy) { wxCrsUnlock(); return; }
+	wxCrsUnlock();
+#else
 	if (h->stat == 0)
 		return;
+#endif
 	#ifdef JET2_XBOX360_TARGET
 	// Impedisce l'avvio tardivo di una richiesta annullata; un worker gia'
 	// partito resta proprietario di buffer/handle fino al completamento.
@@ -690,7 +753,13 @@ void wxCiExecServer(void)
 {
 	Sint32 i;
 	for (i = 0; i < 40; i++) {
-		if (wxci_obj[i].used != 0)
+		if (
+#ifdef JET2_XBOX360_TARGET
+		    wxci_obj[i].used == 1
+#else
+		    wxci_obj[i].used != 0
+#endif
+		    )
 			wxCiExecHndl(&wxci_obj[i]);
 	}
 }
@@ -702,6 +771,12 @@ void wxCiClose(WXCI *h)
 	Sint32 level;
 	if (h == 0)
 		return;
+#ifdef JET2_XBOX360_TARGET
+	wxCrsLock();
+	if (h->used != 1) { wxCrsUnlock(); return; }
+	h->used = 2; // chiusura: niente nuove richieste
+	wxCrsUnlock();
+#endif
 	wxCiStopTr(h);
 	if (h->incache == 0) {
 		hf = h->hfile;
@@ -711,10 +786,16 @@ void wxCiClose(WXCI *h)
 			wxCrsRestoreLock(level);
 		}
 	}
+	#ifdef JET2_XBOX360_TARGET
+	wxCrsLock();
+	memset(h, 0, sizeof(WXCI));
+	wxCrsUnlock();
+#else
 	if (h->used == 1) {
 		h->used = 0;
 		memset(h, 0, sizeof(WXCI));
 	}
+#endif
 }
 
 

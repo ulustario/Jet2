@@ -12,6 +12,9 @@
 #include <cstring>
 #include <new>
 #include <vector>
+#ifdef JET2_XENOS_DISPLAY
+#include "jet2_present_sources.h"
+#endif
 namespace gpu {
 namespace x=jet2::xbox360::graphics;
 namespace {
@@ -91,7 +94,16 @@ class XenosDevice final : public Device {
     VkPhysicalDeviceMemoryProperties memory{};
     VkCommandPool pool=VK_NULL_HANDLE;
     VkCommandBuffer cmd=VK_NULL_HANDLE;
-    bool expanded=false,af=false;
+    bool expanded=false,af=false,display_enabled=false;
+    x::Display display{};
+    VkSwapchainKHR swapchain=VK_NULL_HANDLE;
+    VkFence acquire_fence=VK_NULL_HANDLE;
+    std::vector<Texture> fronts;
+    std::uint32_t current_front=0;
+    bool acquired=false;
+    Shader* present_vs=nullptr;Shader* present_ps=nullptr;
+    Geometry* present_geometry=nullptr;
+    Shader* scale_ps[4]{};
     Texture* blank=nullptr;
     Sampler lastSamplers[4]{};
     std::atomic_flag shaderLock=ATOMIC_FLAG_INIT;
@@ -176,14 +188,88 @@ class XenosDevice final : public Device {
         ri.renderPass=t.pass;ri.framebuffer=t.fb;ri.renderArea.extent={c->desc.width,c->desc.height};
         vkCmdBeginRenderPass(cmd,&ri,VK_SUBPASS_CONTENTS_INLINE);
     }
+#ifdef JET2_XENOS_DISPLAY
+    bool init_swapchain() {
+        VkSurfaceCapabilitiesKHR caps{};
+        if(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical,display.surface,&caps)!=VK_SUCCESS)return false;
+        uint32_t n=0;if(vkGetPhysicalDeviceSurfaceFormatsKHR(physical,display.surface,&n,nullptr)!=VK_SUCCESS||!n)return false;
+        std::vector<VkSurfaceFormatKHR> formats(n);
+        if(vkGetPhysicalDeviceSurfaceFormatsKHR(physical,display.surface,&n,formats.data())!=VK_SUCCESS)return false;
+        bool bgra=false;for(const auto& f:formats)bgra|=f.format==VK_FORMAT_B8G8R8A8_UNORM&&f.colorSpace==VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+        n=0;if(vkGetPhysicalDeviceSurfacePresentModesKHR(physical,display.surface,&n,nullptr)!=VK_SUCCESS||!n)return false;
+        std::vector<VkPresentModeKHR> modes(n);
+        if(vkGetPhysicalDeviceSurfacePresentModesKHR(physical,display.surface,&n,modes.data())!=VK_SUCCESS)return false;
+        bool fifo=false;for(auto mode:modes)fifo|=mode==VK_PRESENT_MODE_FIFO_KHR;
+        VkSwapchainCreateInfoKHR ci{};
+        if(!bgra||!fifo||x::swapchain_info(display.surface,caps,VK_NULL_HANDLE,ci)!=VK_SUCCESS||
+           vkCreateSwapchainKHR(v.handle,&ci,nullptr,&swapchain)!=VK_SUCCESS)return false;
+        n=0;if(vkGetSwapchainImagesKHR(v.handle,swapchain,&n,nullptr)!=VK_SUCCESS||!n||n>8)return false;
+        std::vector<VkImage> images(n);
+        if(vkGetSwapchainImagesKHR(v.handle,swapchain,&n,images.data())!=VK_SUCCESS)return false;
+        fronts.resize(n);
+        for(unsigned i=0;i<n;++i) {
+            auto& t=fronts[i];t.image=images[i];t.format=ci.imageFormat;
+            t.desc.width=ci.imageExtent.width;t.desc.height=ci.imageExtent.height;t.desc.target=true;
+            VkImageViewCreateInfo vi{};vi.sType=VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+            vi.image=t.image;vi.viewType=VK_IMAGE_VIEW_TYPE_2D;vi.format=t.format;
+            vi.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+            if(vkCreateImageView(v.handle,&vi,nullptr,&t.view)!=VK_SUCCESS)return false;
+        }
+        VkFenceCreateInfo fi{};fi.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        return vkCreateFence(v.handle,&fi,nullptr,&acquire_fence)==VK_SUCCESS;
+    }
+    bool init_compositor() {
+        present_vs=CreateShader(STAGE_VERTEX,std::string(jet2_present_vs,sizeof(jet2_present_vs)),3);
+        present_ps=CreateShader(STAGE_PIXEL,std::string(jet2_present_ps,sizeof(jet2_present_ps)),0);
+        // Texture coordinate y cresce verso il basso. Fixture HLSL + DXC
+        // invert-y rispetta la coordinata Vulkan, quindi clip -1 è sopra.
+        constexpr float vertices[]{
+            -1,-1,0,1,0,0,0,0, 1,-1,0,1,1,0,0,0,
+             1, 1,0,1,1,1,0,0,-1, 1,0,1,0,1,0,0};
+        constexpr uint32_t indices[]{0,1,2,0,2,3};
+        present_geometry=CreateGeometry(vertices,32,4,indices,6);
+        return present_vs&&present_ps&&present_geometry;
+    }
+    bool compose(Texture* front,Texture* back,UINT picture_width,UINT picture_height) {
+        if(!front||!back||!back->initialized||!picture_width||!picture_height||picture_width>1920||picture_height>1080||
+           !present_vs||!present_ps||!present_geometry)return false;
+        const double scale=std::min({1.0,double(front->desc.width)/picture_width,double(front->desc.height)/picture_height});
+        const auto w=std::max(1u,UINT(picture_width*scale+0.5)),h=std::max(1u,UINT(picture_height*scale+0.5));
+        const UINT px=(front->desc.width-w)/2,py=(front->desc.height-h)/2;
+        if(w!=front->desc.width||h!=front->desc.height) {
+            const float black[]{0,0,0,1};
+            const RECT full{0,0,long(front->desc.width),long(front->desc.height)};
+            // Swapchain image only has COLOR_ATTACHMENT usage, so clear is
+            // an attachment clear, not a transfer operation.
+            ClearColour(front,black,&full,1);
+        }
+        Draw r{};r.colour=front;r.textures[0]=back;r.vertexShader=present_vs;r.pixelShader=present_ps;
+        r.geometry=present_geometry;r.viewport[0]=float(px);r.viewport[1]=float(py);r.viewport[2]=float(w);r.viewport[3]=float(h);
+        r.scissor={long(px),long(py),long(px+w),long(py+h)};
+        r.samplers[0].address[0]=r.samplers[0].address[1]=ADDRESS_CLAMP;
+        r.samplers[0].minLinear=r.samplers[0].magLinear=1;
+        r.state.topology=TOPOLOGY_TRIANGLES;r.state.writeMask=15;
+        r.state.depthFunc=r.state.stencilFunc=7;r.state.srcColour=r.state.srcAlpha=BLEND_ONE;
+        constexpr float white[]{1,1,1,1};r.pixelConstants=white;r.pixelConstantBytes=sizeof(white);
+        r.whole=w==front->desc.width&&h==front->desc.height;
+        return submit(r);
+    }
+#endif
 public:
-    explicit XenosDevice(bool cpu_indices):expanded(cpu_indices){}
+    explicit XenosDevice(bool cpu_indices,bool show=false):expanded(cpu_indices),display_enabled(show){}
     bool init() {
-        if(x::create_instance(vkGetInstanceProcAddr,false,instance)!=VK_SUCCESS||
+        if(x::create_instance(vkGetInstanceProcAddr,display_enabled,instance)!=VK_SUCCESS||
            x::physical_device(vkGetInstanceProcAddr,instance,physical)!=VK_SUCCESS)return false;
+        if(display_enabled) {
+#ifdef JET2_XENOS_DISPLAY
+            if(x::create_display(vkGetInstanceProcAddr,instance,physical,display)!=VK_SUCCESS)return false;
+#else
+            return false;
+#endif
+        }
         VkPhysicalDeviceFeatures available{};vkGetPhysicalDeviceFeatures(physical,&available);
         af=available.samplerAnisotropy;
-        if(x::create_device(vkGetInstanceProcAddr,instance,physical,VK_NULL_HANDLE,{af,false},v)!=VK_SUCCESS)return false;
+        if(x::create_device(vkGetInstanceProcAddr,instance,physical,display.surface,{af,false},v)!=VK_SUCCESS)return false;
         vkGetPhysicalDeviceProperties(physical,&props);vkGetPhysicalDeviceMemoryProperties(physical,&memory);
         VkCommandPoolCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         ci.queueFamilyIndex=v.family;ci.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -194,22 +280,31 @@ public:
         const std::uint8_t white[]{255,255,255,255};
         const SubData initial{white,4,4};TextureDesc td{};
         blank=CreateTexture(td,&initial);
-        return blank!=nullptr;
+        if(!blank)return false;
+#ifdef JET2_XENOS_DISPLAY
+        if(display_enabled&&(!init_swapchain()||!init_compositor()))return false;
+#endif
+        return true;
     }
     ~XenosDevice() override {
+        if(present_geometry)Release(present_geometry);
         for(auto* shader:shaders){x::destroy_cached_shader(v.handle,shader->cached);delete shader;}
         if(blank)Release(blank);
+        for(auto& t:fronts)if(t.view)vkDestroyImageView(v.handle,t.view,nullptr);
+        if(acquire_fence)vkDestroyFence(v.handle,acquire_fence,nullptr);
+        if(swapchain)vkDestroySwapchainKHR(v.handle,swapchain,nullptr);
         if(pool)vkDestroyCommandPool(v.handle,pool,nullptr);
         if(v.handle)vkDestroyDevice(v.handle,nullptr);
+        if(display.surface)vkDestroySurfaceKHR(instance,display.surface,nullptr);
         if(instance)vkDestroyInstance(instance,nullptr);
     }
-    const char* Name() override {return "Xbox 360 Vulkan4Xenon (offscreen, synchronous)";}
+    const char* Name() override {return display_enabled?"Xbox 360 Vulkan4Xenon (720p FIFO, synchronous)":"Xbox 360 Vulkan4Xenon (offscreen, synchronous)";}
     Texture * CreateTexture(const TextureDesc& desc,const SubData* initial) override {
         // Prima fase fedele: sample singolo, mip già forniti; niente
         // generateMips o render target cube/3D nascosto.
         if(!desc.width||!desc.height||!desc.depth||!desc.levels||desc.levels>16||desc.samples!=1||
            desc.width>props.limits.maxImageDimension2D||desc.height>props.limits.maxImageDimension2D||
-           desc.depth>props.limits.maxImageDimension3D||desc.generateMips||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1))||
+           desc.depth>props.limits.maxImageDimension3D||desc.generateMips||(desc.target&&(desc.kind!=KIND_2D||desc.levels!=1||desc.width>1920||desc.height>1080))||
            (desc.kind==KIND_3D&&desc.levels!=1)||(desc.kind!=KIND_3D&&desc.depth!=1)||
            (desc.format==FORMAT_DEPTH&&(!desc.target||initial)))return nullptr;
         auto* t=new(std::nothrow) Texture;if(!t)return nullptr;
@@ -356,7 +451,13 @@ public:
         const auto status=x::create_cached_shader(v.handle,stage,source.data(),source.size(),shader->cached);
         if(status==VK_SUCCESS)shaders.push_back(shader);
         shaderLock.clear(std::memory_order_release);
-        if(status!=VK_SUCCESS){delete shader;return nullptr;}
+        if(status!=VK_SUCCESS){
+            // Identifica shader mancante senza pubblicarne il testo o gli asset.
+            std::fprintf(stderr,"JET2 XENOS shader missing: stage=%u attr=%04x fnv=%016llx crc=%08x bytes=%zu\n",
+                unsigned(stage),unsigned(attributes),static_cast<unsigned long long>(x::source_hash(source.data(),source.size())),
+                unsigned(x::source_crc32(source.data(),source.size())),source.size());
+            delete shader;return nullptr;
+        }
         return shader;
     }
     std::vector<Shader*> shaders;
@@ -451,12 +552,95 @@ public:
     }
     void Submit(const Draw& r) override {if(!submit(r))fail("Submit unsupported or failed");}
     UINT Samples(UINT) override {return 1;}
-    // Non finge un display. Il prossimo stadio collegherà swapchain Xenos.
-    void EndFrame(Texture*,UINT,UINT) override {fail("EndFrame: offscreen only");}
-    void Present() override {fail("Present: offscreen only");}
-    void SetVSync(bool on) override {if(on)fail("VSync: offscreen only");}
-    void Resize(UINT,UINT) override {fail("Resize: offscreen only");}
+    bool scale_copy(Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh) {
+#ifdef JET2_XENOS_DISPLAY
+        if(!to||!from||to==from||!from->initialized||!dw||!dh||!sw||!sh||
+           dw>1920||dh>1080||sw>1920||sh>1080||
+           to->desc.width!=dw||to->desc.height!=dh||from->desc.width!=sw||from->desc.height!=sh)return false;
+        if(!present_geometry&&!init_compositor())return false;
+        const unsigned n=std::clamp(std::max((sw+dw-1)/dw,(sh+dh-1)/dh),1u,4u);
+        if(!scale_ps[n-1]) {
+            const char* sources[]{jet2_scale_ps1,jet2_scale_ps2,jet2_scale_ps3,jet2_scale_ps4};
+            const std::size_t sizes[]{sizeof(jet2_scale_ps1),sizeof(jet2_scale_ps2),sizeof(jet2_scale_ps3),sizeof(jet2_scale_ps4)};
+            scale_ps[n-1]=CreateShader(STAGE_PIXEL,std::string(sources[n-1],sizes[n-1]),0);
+        }
+        if(!scale_ps[n-1])return false;
+        const float k[]{sw>dw?1.0f/dw:0,sh>dh?1.0f/dh:0,float(n),0};
+        Draw r{};r.colour=to;r.textures[0]=from;r.vertexShader=present_vs;r.pixelShader=scale_ps[n-1];
+        r.geometry=present_geometry;r.viewport[2]=float(dw);r.viewport[3]=float(dh);
+        r.scissor={0,0,long(dw),long(dh)};
+        r.samplers[0].address[0]=r.samplers[0].address[1]=ADDRESS_CLAMP;
+        r.samplers[0].minLinear=r.samplers[0].magLinear=1;
+        r.state.topology=TOPOLOGY_TRIANGLES;r.state.writeMask=15;
+        r.state.depthFunc=r.state.stencilFunc=7;r.state.srcColour=r.state.srcAlpha=BLEND_ONE;
+        r.pixelConstants=k;r.pixelConstantBytes=sizeof(k);r.whole=true;
+        return submit(r);
+#else
+        (void)to;(void)dw;(void)dh;(void)from;(void)sw;(void)sh;return false;
+#endif
+    }
+    bool compose_probe(Texture* front,Texture* back,UINT w,UINT h) {
+#ifdef JET2_XENOS_DISPLAY
+        if(display_enabled)return false;
+        if(!present_geometry&&!init_compositor())return false;
+        return compose(front,back,w,h);
+#else
+        (void)front;(void)back;(void)w;(void)h;return false;
+#endif
+    }
+    void EndFrame(Texture* back,UINT w,UINT h) override {
+#ifdef JET2_XENOS_DISPLAY
+        if(!display_enabled||!swapchain||acquired)fail("EndFrame: display not ready");
+        if(vkResetFences(v.handle,1,&acquire_fence)!=VK_SUCCESS)fail("acquire fence reset");
+        auto r=vkAcquireNextImageKHR(v.handle,swapchain,UINT64_C(5000000000),VK_NULL_HANDLE,acquire_fence,&current_front);
+        if((r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR)||current_front>=fronts.size()||
+           vkWaitForFences(v.handle,1,&acquire_fence,VK_TRUE,UINT64_C(5000000000))!=VK_SUCCESS)fail("acquire");
+        acquired=true;auto& front=fronts[current_front];front.initialized=false;
+        if(!begin())fail("front layout begin");
+        barrier(&front,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_GENERAL);
+        if(!end()||!compose(&front,back,w,h)||!begin())fail("compose");
+        barrier(&front,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+        if(!end())fail("present transition");
+#else
+        (void)back;(void)w;(void)h;fail("EndFrame: offscreen only");
+#endif
+    }
+    void Present() override {
+        if(!display_enabled||!swapchain)fail("Present: offscreen only");
+        if(!acquired)return; // Nessun EndFrame pending, come Device desktop.
+        VkPresentInfoKHR p{};p.sType=VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;p.swapchainCount=1;
+        p.pSwapchains=&swapchain;p.pImageIndices=&current_front;
+        if(vkQueuePresentKHR(v.queue,&p)!=VK_SUCCESS)fail("Present");
+        acquired=false;
+    }
+    void SetVSync(bool on) override {
+        if(!display_enabled&&on)fail("VSync: offscreen only");
+        // Il layer espone soltanto FIFO: il refresh fisico resta sincronizzato.
+        if(display_enabled&&!on)std::puts("XENON DISPLAY: FIFO only, VSync cannot be disabled");
+    }
+    void Resize(UINT width,UINT height) override {
+        if(!display_enabled||!width||!height||width>1920||height>1080)fail("Resize unsupported");
+        // L'output fisico rimane 1280x720; il gioco ricrea i target entro
+        // la risoluzione massima, EndFrame centra e ridimensiona il back.
+    }
 };
+}
+bool XenosScaledCopy(Device* device,Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh) {
+    return device&&static_cast<XenosDevice*>(device)->scale_copy(to,dw,dh,from,sw,sh);
+}
+bool XenosComposeOffscreenProbe(Device* device,Texture* front,Texture* back,UINT w,UINT h) {
+    // Solo per Device creato dalla factory XenosOffscreen, test del
+    // compositore identico a EndFrame ma senza un finto present.
+    return device&&static_cast<XenosDevice*>(device)->compose_probe(front,back,w,h);
+}
+Device* CreateXenosDisplay(bool cpu_indices) {
+#ifdef JET2_XENOS_DISPLAY
+    auto* out=new(std::nothrow) XenosDevice(cpu_indices,true);
+    if(out&&!out->init()){delete out;out=nullptr;}
+    return out;
+#else
+    (void)cpu_indices;return nullptr;
+#endif
 }
 Device* CreateXenosOffscreen(bool cpu_indices) {
     auto* out=new(std::nothrow) XenosDevice(cpu_indices);

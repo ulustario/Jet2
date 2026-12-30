@@ -1,0 +1,562 @@
+{
+  "result": "85/102 original TU compile, 84 promoted, StageObjectHelpers held for endian merge, ld -r no duplicate with previous 150 objects.",
+  "units": [
+    {
+      "path": "JSRF/Graffiti/CGraffitiPicker.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/CGraffitiTagBoard.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/CPlacedRobo.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/CRobo.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/CRoboBase.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/CSwitch.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/ColourPicker.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiCamera.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiListModels.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiMenu.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiMenuEditor.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiMenuPages.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiMenuPictures.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiMenuTypes.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Graffiti/GraffitiMenuTypes.cpp:96:9: error: ‘ExitThread’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiMenuTypes.cpp:264:41: error: ‘LD_LAUNCH_DASHBOARD’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiMenuTypes.cpp:265:41: error: ‘launch’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiMenuTypes.cpp:269:64: error: ‘LAUNCH_DATA’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiMenuTypes.cpp:269:77: error: expected primary-expression before ‘)’ token",
+        "JSRF/Graffiti/GraffitiMenuTypes.cpp:269:41: error: ‘XLaunchNewImage’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiMenuTypes.cpp:506:72: error: ‘LPTHREAD_START_ROUTINE’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiMenuTypes.cpp:506:49: error: ‘CreateThread’ was not declared in this scope; did you mean ‘SaveThread’?"
+      ]
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiPicker.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiSoulViews.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiTagEdit.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/GraffitiTagSave.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Graffiti/GraffitiTagSave.cpp:405:9: error: ‘SetFileAttributes’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiTagSave.cpp:407:9: error: ‘CopyFile’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiTagSave.cpp:938:74: error: cast from ‘DWORD*’ {aka ‘unsigned int*’} to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Graffiti/GraffitiTagSave.cpp:1254:9: error: ‘ExitThread’ was not declared in this scope",
+        "JSRF/Graffiti/GraffitiTagSave.cpp:1263:9: error: ‘CreateThread’ was not declared in this scope; did you mean ‘SaveThread’?"
+      ]
+    },
+    {
+      "path": "JSRF/Graffiti/RoboBomb.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/RoboPhases.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Graffiti/ShockRing.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/BallMarker.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CCanCounter.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CCanCounter.cpp:39:53: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CCaption.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CDirectionArrow.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CLapCounter.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CLapCounter.cpp:36:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CMessageWindow.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CMessageWindowManager.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CNumberPair.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CNumberPair.cpp:31:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CPlayerBadges.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CPlayerBadges.cpp:135:53: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CPlayerBubble.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CRacePlace.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CRacePlace.cpp:35:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CResultCounters.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CResultCounters.cpp:52:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CScoreCounter.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CScoreCounter.cpp:36:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CScrollingTransmission.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CSpriteChild.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CStaminaGauge.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CStaminaGauge.cpp:47:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CTagStaminaGauge.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CTargetMarker.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CTargetMarkerDraw.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CTextBox.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CTextBoxTransmission.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/CTextRenderer.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CTextRenderer.cpp:49:92: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Hud/CTextRenderer.cpp:51:92: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]",
+        "JSRF/Hud/CTextRenderer.cpp:923:11: error: conflicting declaration ‘FontWidth g_latinWidths [156]’"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CTotalCounter.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/CTotalCounter.cpp:36:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/CityPausePanel.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/ComboScore.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/ComboScore.cpp:63:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/MessageWindowCalls.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/MissionPausePanel.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/ResultGlyph.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/ScrollingText.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/SoulNumber.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/SoulNumber.cpp:32:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/SpeedGauge.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/SpeedGauge.cpp:40:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/StageScores.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/TextGlyphs.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/TotalGlyph.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Hud/TrickCounter.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Hud/TrickCounter.cpp:33:61: error: cast from ‘void*’ to ‘UINT’ {aka ‘unsigned int’} loses precision [-fpermissive]"
+      ]
+    },
+    {
+      "path": "JSRF/Hud/TrickName.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/AirborneState.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/CCarriedBall.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/CManikin.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/CPeopleShared.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/CRailSlider.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/HalfpipeSkate.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/HalfpipeSkateState.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/Pickups.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerAnimation.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerCollision.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerCombo.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerDamage.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerEffects.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerGrind.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerHalfpipe.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerHits.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerItems.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerMovement.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerSkate.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerSkateFrame.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/PlayerStateTables.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Player/RailModel.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CAnimatedStageObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CBarricade.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CClothStageObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CFadingModel.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CFallingStageObjects.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CFlyingModel.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CMotionStageObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CMotionStageObjects.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CPlacedBarricade.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CShatteringStageObjects.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CStage.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CStageChildObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CStageHitEffect.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CStageHitObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CStageObjectManager.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CStageObjectSet.cpp",
+      "compiled": false,
+      "diagnostics": [
+        "JSRF/Stage/CStageObjectSet.cpp:256:85: error: ‘k’ was not declared in this scope"
+      ]
+    },
+    {
+      "path": "JSRF/Stage/CStageParentObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CTower.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CTumblingStageObjects.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/CWaterStageObject.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/Explosion.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/FallingStageObjectsExec.cpp",
+      "compiled": true,
+      "diagnostics": []
+    },
+    {
+      "path": "JSRF/Stage/StageObjectHelpers.cpp",
+      "compiled": true,
+      "diagnostics": []
+    }
+  ]
+}

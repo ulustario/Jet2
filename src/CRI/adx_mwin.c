@@ -207,10 +207,17 @@ void __stdcall adxm_vsync1_proc(void)
 	while (ADX_RUNNING(adxm_vsync1_loop)) {
 		D3DDevice_BlockUntilVerticalBlank();
 		adxm_vsync_cnt++;
+#ifdef JET2_XBOX360_TARGET
+        adxm_lock();
+        SVM_ExecSvrVsync1();
+        adxm_unlock();
+        jet2_adx_wake_kick(&adxm_events);
+#else
 		EnterCriticalSection(&adxm_lock_section);   // see adxm_vsync_proc
 		SVM_ExecSvrVsync1();
 		LeaveCriticalSection(&adxm_lock_section);
 		ResumeThread(adxm_mwidle_thrdhn);
+#endif
 		if (adxm_mwidle_sleep_cb != 0)
 			adxm_mwidle_sleep_cb(adxm_mwidle_sleep_obj);
 	}

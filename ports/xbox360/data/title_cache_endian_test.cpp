@@ -14,11 +14,11 @@ int main(){
     std::array<std::uint8_t,65> cache{};auto c=cache.data()+1;Writer cw(c,64);
     auto cu=[&](std::size_t o,std::uint32_t x){assert(cw.integer(o,Order::Little,x));};
     cu(0,2);cu(4,8);cu(8,16);cu(12,40);
-    std::memcpy(c+16,"D:\\Media\\A.dat",15);std::memcpy(c+40,"a:\\MEDIA\\B.dat",15);
+    std::memcpy(c+16,"D:\\Media\\A.dat",sizeof("D:\\Media\\A.dat"));std::memcpy(c+40,"a:\\MEDIA\\B.dat",sizeof("a:\\MEDIA\\B.dat"));
     CachePathPlan paths{};assert(cache_path_plan(c,64,paths)&&paths.paths.size()==2&&paths.paths[1]==40);
     auto saved=cache;cu(0,257);assert(!cache_path_plan(c,64,paths));cache=saved;
     cu(12,10);assert(!cache_path_plan(c,64,paths));cache=saved;
-    std::memcpy(c+40,"D:\\Media\\..\\x",15);assert(!cache_path_plan(c,64,paths));cache=saved;
+    std::memcpy(c+40,"D:\\Media\\..\\x",sizeof("D:\\Media\\..\\x"));assert(!cache_path_plan(c,64,paths));cache=saved;
     assert(!cache_path_plan(c,42,paths));
     std::uint32_t row[8]{};
     assert(cache_done(row,0)&&!cache_done(row,1)&&!cache_done(row,257));

@@ -89,6 +89,8 @@ int run_fixture(){
     ULARGE_INTEGER available{},total{},free{};
     if(!HostGetDiskFreeSpaceEx("U:\\",&available,&total,&free)||!total.QuadPart||
        available.QuadPart>free.QuadPart||free.QuadPart>total.QuadPart)return fail(14);
+    if((uint64_t(total.u.HighPart)<<32|total.u.LowPart)!=total.QuadPart ||
+       (uint64_t(available.u.HighPart)<<32|available.u.LowPart)!=available.QuadPart)return fail(16);
     std::printf("storage native bytes: available=%llu total=%llu free=%llu\n",
        (unsigned long long)available.QuadPart,(unsigned long long)total.QuadPart,(unsigned long long)free.QuadPart);
     cleanup();

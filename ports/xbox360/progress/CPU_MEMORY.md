@@ -19,10 +19,15 @@ Checkpoint 30 dicembre 2026. Profilo nativo PPC32 big-endian, gioco originale co
 | Archivio servizi nativi unico per core, audio, renderer | `af183fdea5bc5963cc09de3eff178395a4414f60` | host + target XENON_NATIVE_SERVICES PASS |
 | ABI LARGE_INTEGER/ULARGE_INTEGER HighPart/LowPart PPC32 BE, vera HostLogLine | `9bd779a169b96e1c311b1ccac3b963900d9bd2b2` | target XENON_INTABI PASS |
 | File lease su I/O concorrente, handle duplicati | `033459a42e9f34e7bde30237cee33fdfcb55e2f3` | host UBSan 30 corse CloseHandle/read deterministiche; suite unificata PASS. Gate target della nuova correzione in verifica |
-| AsyncFile/CMFile2 Offset64, memcpy offset packed, limiti EOF; callback ReadFileEx e pausa cooperativa CAlertableThread | `b3d9ab15b58faf96a41bc5776efb1a4d5c2d605b`, `6da88597d6688720da07facda73964e0319a6550` | host UBSan 5 sessioni XENON_ASYNC PASS, desktop syntax PASS, staging e offsetof LE/BE simulato PASS; target Xenia da verificare |
+| AsyncFile/CMFile2 Offset64, memcpy offset packed, limiti EOF; callback ReadFileEx e pausa cooperativa CAlertableThread | `b3d9ab15b58faf96a41bc5776efb1a4d5c2d605b`, `6da88597d6688720da07facda73964e0319a6550` | host UBSan 5 sessioni XENON_ASYNC PASS, desktop syntax PASS, staging e offsetof LE/BE simulato PASS; target Xenia PASS artifact 18249814211, exit guest 0 |
 | TalkEventFiles: 5/6 lingue, fallback, TalkCam record bounded e WideOwn | `4c5079be5cf6ac0068db7bbcf422dd967c2e33e0` | host ASan/UBSan XENON_TALK_DIALOGUE PASS, TU reale host compila; target/asset non ancora provati |
 
 | FileManager: dimensione logica esatta, reject short read, cache senza alterare InternalHigh | `23fda3e07be7e732767368c5141cb5d34c42ff3f` | host XENON_FILE_LOGICAL PASS, suite servizi 11 marker PASS; TU FileTypeReaders compila con dichiarazioni ABI temporanee; gate target pendente |
+
+| Lifecycle bootstrap (risorse, root, RT failure sentinel) | `9f8bbe41f726fc9b8bee01800637b8f2b2c94e0d` | host staging stretto e compilazione Musashi/ActMan/Jet2 PASS; vero distruttore PPC in verifica |
+| Thread reap, FD accounting, per-file cursor serialization, baseline finale | `8829c0137260b472c066ca519050e5cf79161a55` | host XENON_THREAD_REAP / XENON_FILE_DESCRIPTORS PASS; prior 30 close/read races + suite unificata PASS; target cap e teardown in verifica |
+
+Gate successivo confermato direttamente: artifact **18249814211** contiene XENON_ASYNC PASS, XENON_FS PASS, tutti i servizi e `exit: status 0`, con titolo terminato in Xenia. Non include probe FileLogical, stress CPU, reap/descriptor di nuova introduzione.
 
 Ultimo gate integrato confermato dal coordinatore: run **52770368316**, artifact **18250185978**, uscita guest 0 con XENON_INTABI, XENON_NATIVE_OWNERSHIP, XENON_DIAG, XENON_FS, XENON_SAVECODEC, XENON_SAVEFILE, XENON_STORAGE e XENON_NATIVE_SERVICES. WXCI reale PASS nello stesso ciclo. Il gate non certifica ancora le modifiche successive né il gioco completo.
 
@@ -30,14 +35,14 @@ Ultimo gate integrato confermato dal coordinatore: run **52770368316**, artifact
 
 - `ports/xbox360/game_build/native_services.cmake`: archivio `jet2_360_native_services` usa 14 TU reali, separato dagli header legacy e dai componenti desktop esclusi.
 - La memoria di gioco viene allocata attraverso i provider compatibili; CRT globale conserva il relativo ownership. I puntatori 32 bit non possono passare indiscriminatamente a una funzione x64/wide. I record LE su disco devono essere convertiti al confine, non facendo swap dell'intero file.
-- Il thread può sospendersi da sé o cooperare nel wait alertable. La sospensione esterna arbitraria non è supportata e restituisce errore. ReadFileEx fa I/O sincrona effettiva e consegna callback nel successivo wait alertable; non promette cancellazione asincrona. Il cursore condiviso tra handle duplicati resta responsabilità del chiamante.
+- Il thread può sospendersi da sé o cooperare nel wait alertable. La sospensione esterna arbitraria non è supportata e restituisce errore. ReadFileEx fa I/O sincrona effettiva e consegna callback nel successivo wait alertable; non promette cancellazione asincrona. I duplicati condividono un lock per File durante le syscall, non il lock globale; l'atomicità di una sequenza applicativa seek+read separata resta responsabilità del chiamante. Il pin xsdk contiene `FILE_SLOTS=32`; non aumentato, limite reale condiviso con CRT. Vedi `THREAD_FILE_LIFETIME.md`.
 - Il port salva sul filesystem nativo locale con firma Jet2 coerente. Non simula memory unit Xbox originale, chiavi console e servizi online.
 - Video guest virtuale compatibile NTSC/60, 640×480 4:3 (come impostato dal renderer); uscita fisica separata dal backend grafico. Non riportare i flag guest come misura reale del display fisico.
 - TalkEvent: il riconoscimento TE/PTE è derivato dal percorso reale del port PC; serve verifica sul dump autorizzato dell'utente, non basta la fixture sintetica.
 
 ## Prossimi passi
 
-1. Integrare l'ultimo staging async/TalkEvent nel gate reale e verificare XENON_ASYNC/XENON_TALK_DIALOGUE su PPC/Xenia.
+1. XENON_ASYNC già verificato PPC/Xenia. Integrare e verificare XENON_TALK_DIALOGUE, XENON_CPU_STRESS, XENON_THREAD_REAP e XENON_FILE_DESCRIPTORS; gate lifecycle reale dopo link main.
 2. Integrare e validare su target la nuova lettura logica del FileManager originale (XENON_FILE_LOGICAL), verificando il comportamento sui file reali e i percorsi cache. Non modificare genericamente RelocateSection nei loader che usano copie native dei payload LE.
 3. Chiudere linker del main reale e delle librerie audio/grafiche; usare diagnosi native, senza stub di successo.
 4. Avviare il titolo con fixture autorizzata; verificare bootstrap, caricamento, salvataggi, durata sessioni thread e corretto ownership su console reale. Prestazioni e margine RAM vanno misurati dopo correttezza, non assunti dai soli probe.

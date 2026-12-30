@@ -1,5 +1,6 @@
 // Gate isolato della sequenza di caricamento missione stock fino a setupProgress 2.
-// Non avvia titolo/cache builder, non esegue setupFromBin né disegna una scena.
+// Baseline: non avvia titolo/cache builder, setupFromBin o draw.
+// JET2_SYNTHETIC_STAGE_VISIBILITY: target separato, un tick addizionale setup3.
 #include "JSRF/Event/Action.hpp"
 #include "JSRF/Event/ActSequence.hpp"
 #include "JSRF/Files/Files.hpp"
@@ -14,6 +15,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(JET2_SYNTHETIC_STAGE_VISIBILITY)
+#include "stage_visibility_oracle.hpp"
+#include "JSRF/Mission/MissionObjectManager.hpp"
+#endif
 
 extern "C" void jet2_core_log(const char*);
 extern "C" int Jet2LifecycleClean();
@@ -30,6 +35,16 @@ bool fixture_ready() {
     const auto got=std::fread(data,1,sizeof data,f);
     bool ok=got==sizeof(marker)-1 && !std::memcmp(data,marker,sizeof(marker)-1) && !std::ferror(f);
     std::fclose(f);
+#if defined(JET2_SYNTHETIC_STAGE_VISIBILITY)
+    if(!ok)return false;
+    constexpr char stageMarker[]="JET2_STAGE_VISIBILITY_FIXTURE_V1\n";
+    FILE* sf=std::fopen("game:/fixture/synthetic_stage_visibility.id","rb");
+    if(!sf)return false;
+    char stageData[sizeof stageMarker]{};
+    const auto stageGot=std::fread(stageData,1,sizeof stageData,sf);
+    ok=stageGot==sizeof(stageMarker)-1 && !std::memcmp(stageData,stageMarker,sizeof(stageMarker)-1) && !std::ferror(sf);
+    std::fclose(sf);
+#endif
     return ok && !setenv("JSRF_DATA","game:/fixture",1) && !setenv("JSRF_SAVE","game:/fixture/save",1);
 }
 
@@ -46,7 +61,15 @@ int finish(int code,const char* why) {
         jet2_core_log("JET2_SYNTHETIC_MISSION FAIL: shutdown ownership");
         return 90;
     }
+#if defined(JET2_SYNTHETIC_STAGE_VISIBILITY)
+    if(g_stageRegions.visuals || g_missionGeometry || g_graphSearch) {
+        jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: stage singleton shutdown");
+        return 91;
+    }
+    if(!code)jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY PASS: real setupProgress3, CStage tick, visibility, clean shutdown");
+#else
     if(!code)jet2_core_log("JET2_SYNTHETIC_MISSION PASS: original mission BIN/DAT, mark defaults, Stage1/2, setupProgress2, clean shutdown");
+#endif
     return code;
 }
 
@@ -148,6 +171,40 @@ int main() {
                !loaded_bin(m)||!loaded_dat()||!loaded_mark()||IsReadPending())
                 return finish(12,"JET2_SYNTHETIC_MISSION FAIL: Stage2/setupProgress2 or resource validation");
             jet2_core_log("JET2_SYNTHETIC_MISSION STAGE2: deferred model set loaded, setupProgress2 before setup3");
+#if defined(JET2_SYNTHETIC_STAGE_VISIBILITY)
+            // Stesso percorso originale, stesso stato verificato 2. Il prossimo
+            // tick del padre esegue finishMissionLoad -> setupFromBin -> CreateStage.
+            // Non chiamiamo setupFromBin direttamente e non costruiamo CStage fittizi.
+            auto* stage=static_cast<StageBin*>(m->stageFile);
+            if(!stage || g_stageRegions.visuals || g_missionGeometry || g_graphSearch ||
+               g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER) || stage->animGroup!=0 ||
+               stage->backdropFrames[0][0]!=0.0f)
+                return finish(14,"JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: pre-setup3 state");
+            jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY ENTRY: one original scheduler tick");
+            g_lpActMan->ActionExec();
+            if(g_lpActMan->m_bFatal || g_lpActMan->GetAction(eACTID_MISSION)!=m ||
+               g_lpActMan->GetAction(eACTID_MISSIONMANAGER)!=mgr)
+                return finish(15,"JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: setup scheduler");
+            auto* stageMgr=g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
+            if(m->setupProgress!=3 || mgr->execSwitchValue!=7 ||
+               m->nextSwitcherFunction!=0xF || !stageMgr || stageMgr->getParentAction()!=m ||
+               !g_missionGeometry || !g_graphSearch || m->resources ||
+               m->stageFile!=stage || !loaded_stage(m,true) || IsReadPending())
+                return finish(16,"JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: setup3/CreateStage");
+            jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY SETUP3: real manager, stage and geometry singletons");
+            // Solo CStage::Exec0Default avanza questa motion nel percorso story.
+            // Il frame deve essere 0.005 dopo un tick, non solo il puntatore non nullo.
+            const float frame=stage->backdropFrames[0][0];
+            if(!(frame>0.00499f && frame<0.00501f))
+                return finish(17,"JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: actual CStage tick");
+            for(unsigned id=eACTID_PLAYER_MIN;id<=eACTID_PLAYER_MAX;++id)
+                if(g_lpActMan->GetAction(static_cast<eACTID>(id)))
+                    return finish(18,"JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: unexpected player");
+            if(!Jet2CheckLoadedStageVisibility(stage))
+                return finish(19,"JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: actual region/visibility oracle");
+            jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY REGION: center/border/outside, bitmap reset, actual CStage motion tick");
+            // Non eseguire il prossimo stato missione e non renderizzare.
+#endif
             return finish(0,nullptr);
         }
         Sleep(1);

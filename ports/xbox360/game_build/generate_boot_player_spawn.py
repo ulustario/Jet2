@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera dati sintetici per futura prova CMD73: non ricostruisce il personaggio originale."""
+"""Genera dati sintetici per la prova CMD73: non ricostruisce il personaggio originale."""
 import argparse
 import hashlib
 import json

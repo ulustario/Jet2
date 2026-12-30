@@ -42,6 +42,12 @@ extern "C" int Jet2LifecycleClean();
 #endif
 #include "character_script_oracle.hpp"
 #endif
+#if defined(JET2_SYNTHETIC_PLAYER_SPAWN)
+#if !defined(JET2_SYNTHETIC_STAGE_VISIBILITY) || defined(JET2_SYNTHETIC_CHARACTER_SCRIPT) || defined(JET2_SYNTHETIC_STAGE_FLOOR) || defined(JET2_SYNTHETIC_STAGE_FRAME)
+#error Player spawn requires stage visibility and its own distinct fixture
+#endif
+#include "player_spawn_oracle.hpp"
+#endif
 
 namespace {
 constexpr UINT chapter=3, missionNumber=4, missionID=(chapter<<16)|missionNumber, stageID=1;
@@ -74,6 +80,15 @@ bool fixture_ready() {
     const auto charGot=std::fread(charData,1,sizeof charData,cf);
     ok=charGot==sizeof(characterMarker)-1 && !std::memcmp(charData,characterMarker,sizeof(characterMarker)-1) && !std::ferror(cf);
     std::fclose(cf);
+#elif defined(JET2_SYNTHETIC_PLAYER_SPAWN)
+    if(!ok)return false;
+    constexpr char spawnMarker[]="JET2_PLAYER_SPAWN_FIXTURE_V1\n";
+    FILE* pf=std::fopen("game:/fixture/synthetic_player_spawn.id","rb");
+    if(!pf)return false;
+    char spawnData[sizeof spawnMarker]{};
+    const auto spawnGot=std::fread(spawnData,1,sizeof spawnData,pf);
+    ok=spawnGot==sizeof(spawnMarker)-1 && !std::memcmp(spawnData,spawnMarker,sizeof(spawnMarker)-1) && !std::ferror(pf);
+    std::fclose(pf);
 #endif
 #if defined(JET2_SYNTHETIC_STAGE_FRAME)
     if(!ok)return false;
@@ -116,6 +131,8 @@ int finish(int code,const char* why) {
     }
 #if defined(JET2_SYNTHETIC_CHARACTER_SCRIPT)
     if(!code)jet2_core_log("JET2_SYNTHETIC_CHARACTER_SCRIPT PASS: stock mission script, real character resources, wait/free and clean shutdown");
+#elif defined(JET2_SYNTHETIC_PLAYER_SPAWN)
+    if(!code)jet2_core_log("JET2_SYNTHETIC_PLAYER_SPAWN PASS: CMD73, physics, CMD77, release and clean shutdown");
 #elif defined(JET2_SYNTHETIC_STAGE_FRAME)
     if(!code)jet2_core_log("JET2_SYNTHETIC_STAGE_FRAME PASS: real setup3 CStage phase0, two loaded textured models, original swapDefault/capture, visibility, clean shutdown");
 #elif defined(JET2_SYNTHETIC_STAGE_FLOOR)
@@ -267,6 +284,9 @@ int main() {
             // operazioni sono lette da Mission.bin, nessuna iniezione di stato.
             if(const char* failure=jet2_character_fixture::run(m,mgr))
                 return finish(20,failure);
+#elif defined(JET2_SYNTHETIC_PLAYER_SPAWN)
+            if(const char* failure=jet2_spawn_fixture::run(m,mgr))
+                return finish(23,failure);
 #elif defined(JET2_SYNTHETIC_STAGE_FRAME)
             if(!Jet2CheckStageFrame(m,stage))
                 return finish(21,"JET2_SYNTHETIC_STAGE_FRAME FAIL: stock stage draw/capture or pixel oracle");

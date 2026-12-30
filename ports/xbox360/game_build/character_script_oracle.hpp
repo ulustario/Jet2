@@ -9,10 +9,10 @@ namespace jet2_character_fixture {
 constexpr UINT charID=0, sharedID=1, flagLoad=0x1A5, flagWait=0x1A6, flagFree=0x1A7;
 constexpr DWORD textureKey=0xD1000014;
 inline bool flag(UINT id) {return g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_MISSION,id)!=0;}
-inline unsigned registered() {
+inline unsigned registered(eFILETYPE type=eFILETYPE_PLAYER) {
     unsigned count=0;
     for(auto* r=g_ResourceManager.m_lpFront;r;r=r->lpNext)
-        if(r->resType==eFILETYPE_PLAYER&&r->dwResId==charID) ++count;
+        if(r->resType==type&&r->dwResId==charID) ++count;
     return count;
 }
 inline bool bank(CTrtSoundXbox* sound,UINT id,UINT count) {

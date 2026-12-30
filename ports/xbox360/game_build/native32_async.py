@@ -79,4 +79,67 @@ def apply_async_fixups(rel, data):
         else:
             raise ValueError(f"{rel}: Suspend non riconosciuto")
 
+    if rel == "JSRF/Files/TalkEventFiles.cpp":
+        data = replace_once(data, '#include "Language.hpp"\n',
+            '#include "Language.hpp"\n#include "Xbox360TalkEvent.hpp"\n#include "WideFiles.hpp"\n#include "../Player/CPlayer.hpp"\n'
+            'extern "C" const char* HostTalkEventFile(const char* name);\n'
+            '[[noreturn]] extern void HostFatal(const char* format,...);\n',rel)
+        data = replace_once(data,
+            'strcat(path, filename);\n\t\tif (this->BeginReadFromPath',
+            'strcat(path, HostTalkEventFile(filename));\n\t\tif (this->BeginReadFromPath',rel)
+        data = replace_once(data,
+            'parseTalkEvent((UINT *)this->eventFileBuf, *link, (eLANGUAGE)this->eventState.language);',
+            """// Il nome PTE identifica la tabella europea a sei lingue.
+            const char* leaf=strrchr(this->pathFileName,92);
+            leaf=leaf?leaf+1:this->pathFileName;
+            std::vector<uint8_t> native;
+            unsigned language=0;
+            if(this->pathFileOverlapped.Internal!=0 ||
+               !jet2::xbox360::talk::dialogue(this->eventFileBuf,this->fileSize,
+                   leaf[0]=='P'?6:5,(unsigned)this->eventState.language,native,language)){
+                VirtualFree(this->eventFileBuf,0,MEM_RELEASE);
+                this->eventFileBuf=NULL;
+                HostFatal("TalkEvent %u: dialogo non valido",this->talkEventId);
+            }
+            parseTalkEvent((UINT*)native.data(),*link,(eLANGUAGE)language);""",rel)
+        start = "\t\t\tFileSectionEntry * entry = &((FileSection *)(*link)->camFile)->first;"
+        end = "\t\t\tthis->talkEventState = 9;"
+        first=data.find(start.encode())
+        last=data.find(end.encode(),first)
+        if first<0 or last<0 or data.count(start.encode())!=1:
+            raise ValueError(f"{rel}: TalkCam record loop non riconosciuto")
+        old=data[first:last].decode()
+        if 'RelocateCameraMotion((*link)->anims[i]);' not in old or 'entry = (FileSectionEntry *)((BYTE *)(*link)->camFile + input->next + cur->offset);' not in old:
+            raise ValueError(f"{rel}: TalkCam link traversal non riconosciuta")
+        new = """            auto* file=static_cast<uint8_t*>((*link)->camFile);
+            const size_t size=this->fileSize;
+            std::array<jet2::xbox360::talk::CameraRecord,4> records{};
+            if(this->pathFileOverlapped.Internal!=0 || !jet2::xbox360::talk::camera_records(file,size,records)){
+                VirtualFree((*link)->camFile,0,MEM_RELEASE);
+                (*link)->camFile=nullptr;
+                HostFatal("TalkCam: catena record non valida");
+            }
+            for(unsigned i=0;i<records.size();++i){
+                const auto& r=records[i];
+                auto* anim=WideLoadCameraSized(reinterpret_cast<const CameraDisc*>(file+r.animation),(UINT)r.animationBytes,8);
+                static_assert(sizeof(CameraBlock)==64,"TalkCam CameraBlock");
+                if(!anim){
+                    VirtualFree((*link)->camFile,0,MEM_RELEASE);
+                    (*link)->camFile=nullptr;
+                    HostFatal("TalkCam: animazione %u non valida",i);
+                }
+                auto* input=new CameraBlock;
+                if(!jet2::xbox360::talk::camera_input(file,size,r.input,input,sizeof(*input))){
+                    delete input;
+                    VirtualFree((*link)->camFile,0,MEM_RELEASE);
+                    (*link)->camFile=nullptr;
+                    HostFatal("TalkCam: ingresso %u non valido",i);
+                }
+                WideOwnSized(file+r.input,input,sizeof(*input));
+                (*link)->anims[i]=anim;
+                (*link)->animInputs[i]=input;
+            }
+"""
+        data=replace_once(data,old,new,rel)
+
     return data

@@ -3,6 +3,7 @@
 #include "Xbox360Camera.hpp"
 #include "Xbox360MiscBin.hpp"
 #include "Xbox360PlayerBin.hpp"
+#include "Xbox360Model.hpp"
 #endif
 #include <string.h>
 #include "WideFiles.hpp"
@@ -281,6 +282,22 @@ static inline UINT Rd32(const BYTE * p) {
 
 
 ModelNodes::ModelNodes(const void * table, const void * models) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	converted = NULL;
+#endif
+	build(table, models);
+}
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+ModelNodes::ModelNodes(const void * section, size_t size) {
+	nodes = NULL;
+	converted = jet2::xbox360::disc::copy_model_section(section, size);
+	if (converted == NULL) return;
+	build(converted, (BYTE *)converted + 16);
+}
+#endif
+
+void ModelNodes::build(const void * table, const void * models) {
 	const BYTE * base = (const BYTE *)models;
 	UINT count = Rd32((const BYTE *)table + 4);
 	nodes = NULL;
@@ -362,6 +379,9 @@ ModelNodes::~ModelNodes() {
 	if (nodes != NULL) {
 		operator delete(nodes);
 	}
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	if (converted != NULL) operator delete(converted);
+#endif
 }
 
 // These are used straight from the file, so the sizes must match

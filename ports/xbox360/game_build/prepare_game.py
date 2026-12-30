@@ -794,6 +794,13 @@ def inventory(repo, native_endian=False, native_renderer=False):
     spec.loader.exec_module(desktop)
     endian = None
     native_save = None
+    render_flow = None
+    if native_renderer:
+        flow_path=repo / "ports/xbox360/game_build/native32_render_flow.py"
+        if flow_path.is_file():
+            flow_spec=importlib.util.spec_from_file_location("jet2_native_render_flow",flow_path)
+            render_flow=importlib.util.module_from_spec(flow_spec)
+            flow_spec.loader.exec_module(render_flow)
     if native_endian:
         endian_path = repo / "ports/xbox360/native32_endian.py"
         if not endian_path.is_file():
@@ -821,6 +828,8 @@ def inventory(repo, native_endian=False, native_renderer=False):
             data = apply_header_fixups(rel, data)
             data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
             data = apply_core_fixups(rel, data)
+            if render_flow and rel in ("JSRF/Event/Action.cpp","JSRF/Event/ActMan.cpp"):
+                data=render_flow.apply_render_flow_fixups(rel,data.decode("latin1")).encode("latin1")
             # L'overlay moderno ha precedenza come nel build desktop; nessun widening x64.
             tags = sorted(key for key, pattern in PATTERNS.items()
                           if re.search(pattern, data.decode("latin1")))
@@ -846,10 +855,10 @@ def inventory(repo, native_endian=False, native_renderer=False):
                           sha256=hashlib.sha256(data).hexdigest(), input_sha256=None,
                           patched=True, replaces_original=False, reverted_overlay=False)
         sources[rel]=data
-    for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE + MENU_BATCH + ACTOR_BATCH + (NATIVE_DATA if native_endian else ())):
+    for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE + MENU_BATCH + ACTOR_BATCH + PLAY_BATCH + (NATIVE_DATA if native_endian else ())):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 9, "native_save": native_save is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": list(NATIVE_DATA) if native_endian else [], "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "actor_batch": list(ACTOR_BATCH), "play_batch": list(PLAY_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 9, "native_save": native_save is not None, "native_render_flow": render_flow is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": list(NATIVE_DATA) if native_endian else [], "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "actor_batch": list(ACTOR_BATCH), "play_batch": list(PLAY_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources

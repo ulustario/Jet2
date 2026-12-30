@@ -7,6 +7,10 @@
 //
 // A buffer's play cursor is the mixer's position. The streaming code (CRI's ADX) writes behind it.
 #include "audio_endian.h"
+#include "audio_wav.h"
+#ifdef JET2_XBOX360_TARGET
+#include "xbox360/audio_output.hpp"
+#endif
 #include <windows.h>
 #include <mmsystem.h>
 #include <process.h>
@@ -1360,24 +1364,12 @@ DWORD s_captured;
 int s_captureChannels;
 
 void CaptureHeader() {
-	WORD channels = (WORD)(s_captureChannels ? s_captureChannels : 2);
-	DWORD bytes = s_captured * 4 * channels;
-	struct {
-		char riff[4];
-		DWORD size;
-		char wave[4], fmt[4];
-		DWORD fmtSize;
-		WORD tag, channels;
-		DWORD rate, byteRate;
-		WORD align, bits;
-		char data[4];
-		DWORD dataSize;
-	} header = { { 'R', 'I', 'F', 'F' }, 36 + bytes, { 'W', 'A', 'V', 'E' }, { 'f', 'm', 't', ' ' }, 16, 3, channels, RATE,
-		(DWORD)RATE * 4 * channels, (WORD)(4 * channels), 32, { 'd', 'a', 't', 'a' }, bytes };
-	fseek(s_capture, 0, SEEK_SET);
-	fwrite(&header, sizeof header, 1, s_capture);
-	fseek(s_capture, 0, SEEK_END);
-	fflush(s_capture);
+    uint8_t header[soundbytes::wav_header_bytes];
+    if (!soundbytes::wav_header(header,sizeof header,s_captured,s_captureChannels?s_captureChannels:2)) return;
+    fseek(s_capture,0,SEEK_SET);
+    fwrite(header,sizeof header,1,s_capture);
+    fseek(s_capture,0,SEEK_END);
+    fflush(s_capture);
 }
 
 // Mixes a block: BLOCK samples per channel
@@ -1397,9 +1389,21 @@ void Mix(float * out) {
 			fclose(s_capture);
 			s_capture = nullptr;
 		} else {
-			fwrite(out, sizeof(float), (size_t)BLOCK * channels, s_capture);
-			s_captured += BLOCK;
-			if (s_captured % RATE < (DWORD)BLOCK) CaptureHeader();
+            // Solo il dump RIFF richiede LE, non i campioni inviati a SDL.
+            uint8_t header[soundbytes::wav_header_bytes];
+            uint8_t samples[BLOCK * spatial::MAX_CHANNELS * sizeof(float)];
+            const size_t count=(size_t)BLOCK*channels;
+            if (!soundbytes::wav_header(header,sizeof header,uint64_t(s_captured)+BLOCK,channels) ||
+                !soundbytes::wav_samples(samples,sizeof samples,out,count) ||
+                fwrite(samples,sizeof(float),count,s_capture)!=count) {
+                HostLog("sound: closing WAV capture (size or write error)");
+                CaptureHeader();
+                fclose(s_capture);
+                s_capture=nullptr;
+            } else {
+                s_captured+=BLOCK;
+                if (s_captured % RATE < (DWORD)BLOCK) CaptureHeader();
+            }
 		}
 	}
 	if (s_statsOn) {
@@ -1458,22 +1462,38 @@ unsigned __stdcall DeviceThread(void *) {
 }
 
 spatial::Output WantedOutput() {
-	return g_options.speakers == SETTING_AUTO ? (spatial::Output)s_deviceOutput : SETTINGS[g_options.speakers].output;
+    const auto wanted=g_options.speakers==SETTING_AUTO ? (spatial::Output)s_deviceOutput : SETTINGS[g_options.speakers].output;
+#ifdef JET2_XBOX360_TARGET
+    // Il dispositivo 360 non offre 7.1; niente canali persi da un mix a otto.
+    return wanted==spatial::SEVEN_ONE ? spatial::FIVE_ONE : wanted;
+#else
+    return wanted;
+#endif
 }
 
 // SDL folds the channels down if the device has fewer
 SDL_AudioStream * OpenDevice(spatial::Output output) {
+#ifdef JET2_XBOX360_TARGET
+    return xbox360audio::open(spatial::Channels(output));
+#else
 	SDL_AudioSpec format = { SDL_AUDIO_F32, spatial::Channels(output), RATE };
 	SDL_AudioStream * stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &format, nullptr, nullptr);
 	if (stream) SDL_ResumeAudioStreamDevice(stream);
 	return stream;
+#endif
 }
 
 unsigned __stdcall MixerThread(void *) {
 	sys::SoundThread();
 	// JSRF_MUTE=1, for tests: no device. The mixer still runs at its normal pace.
 	bool muted = getenv("JSRF_MUTE") && atoi(getenv("JSRF_MUTE"));
-	if (!muted && !SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+	if (!muted &&
+#ifdef JET2_XBOX360_TARGET
+        !xbox360audio::initialize()
+#else
+        !SDL_InitSubSystem(SDL_INIT_AUDIO)
+#endif
+    ) {
 		HostLog("sound: no device (%s)", SDL_GetError());
 		muted = true;
 	}
@@ -1500,7 +1520,11 @@ unsigned __stdcall MixerThread(void *) {
 			looked = now;
 			spatial::Output wanted = WantedOutput();
 			if (s_output != wanted) {
+#ifdef JET2_XBOX360_TARGET
+                xbox360audio::close(stream);
+#else
 				if (stream) SDL_DestroyAudioStream(stream);
+#endif
 				stream = muted ? nullptr : OpenDevice(wanted);
 				spatial::Configure(wanted);
 				InterlockedExchange(&s_output, wanted);

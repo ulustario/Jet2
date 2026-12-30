@@ -20,7 +20,9 @@ namespace {
 using namespace jet2::xbox360::graphics;
 constexpr std::uint32_t side=64;
 constexpr VkDeviceSize frame_bytes=side*side*4;
-#ifdef JET2_XENOS_TEXTURE_PROBE
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+constexpr VkDeviceSize buffer_bytes=7*frame_bytes;
+#elif defined(JET2_XENOS_TEXTURE_PROBE)
 constexpr VkDeviceSize buffer_bytes=texture_count*frame_bytes;
 #else
 constexpr VkDeviceSize buffer_bytes=2*frame_bytes;
@@ -285,6 +287,9 @@ void record_clear(const Resources& s, unsigned frame, float red, float green, fl
 #ifdef JET2_XENOS_GEOMETRY_PROBE
     VkClearValue clears[2]{clear,{}};
     clears[1].depthStencil={1,0};
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+    if(frame==5)clears[1].depthStencil.depth=0.75f;
+#endif
     pass.clearValueCount=2;pass.pClearValues=clears;
 #endif
     vkCmdBeginRenderPass(s.cmd,&pass,VK_SUBPASS_CONTENTS_INLINE);
@@ -296,6 +301,11 @@ void record_clear(const Resources& s, unsigned frame, float red, float green, fl
 #endif
 #ifdef JET2_XENOS_GEOMETRY_PROBE
     if(frame==0)draw_indexed_scene(s.cmd,s.scene);
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+    if(frame==5)draw_indexed_scene(s.cmd,s.scene);
+    if(frame>=2&&frame<=4)diagnostic_geometry(s.cmd,s.scene,frame-2);
+    if(frame==6)diagnostic_geometry(s.cmd,s.scene,3);
+#endif
 #endif
     vkCmdEndRenderPass(s.cmd);
     VkBufferImageCopy copy{};
@@ -320,6 +330,9 @@ bool render(Resources& s) {
     record_clear(s,0,1,0,0); // rosso: BGRA 00 00 FF FF
 #endif
     record_clear(s,1,0,1,1); // ciano: BGRA FF FF 00 FF
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+    for(unsigned f=2;f<7;++f)record_clear(s,f,0,0,0);
+#endif
 #endif
     VkBufferMemoryBarrier barrier{};
     barrier.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
@@ -410,6 +423,22 @@ bool verify(Resources& s) {
     const auto verdict=check_scene(bytes,frame_bytes);
     mismatches=verdict.errors;
     xsdk_log_write("XENON_GEOMETRY pixels: checked=%u errors=%u",verdict.checked,verdict.errors);
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+    // I frame diagnostici non sostituiscono il verdetto originale.
+    const char* names[]={"indexed depth OFF","indexed compare ALWAYS","nonindexed depth OFF","indexed scene depth clear 0.75","uint32 index depth OFF"};
+    for(unsigned f=2;f<7;++f) {
+        const auto* base=bytes+f*frame_bytes;
+        unsigned green=0,nonblack=0;
+        for(unsigned p=0;p<side*side;++p) {
+            const auto* at=base+4*p;
+            if(at[0]||at[1]||at[2])++nonblack;
+            if(at[0]<3&&at[1]>252&&at[2]<3)++green;
+        }
+        xsdk_log_write("XENON_GEOMETRY DIAG %s: green=%u colored=%u",names[f-2],green,nonblack);
+    }
+    const auto alt=check_scene(bytes+5*frame_bytes,frame_bytes);
+    xsdk_log_write("XENON_GEOMETRY DIAG clear 0.75: checked=%u errors=%u",alt.checked,alt.errors);
+#endif
     for(unsigned f=1;f<2;++f)for(unsigned p=0;p<side*side;++p) {
 #elif defined(JET2_XENOS_TRIANGLE_PROBE)
     const auto verdict=check_triangle(bytes,frame_bytes);
@@ -428,7 +457,9 @@ bool verify(Resources& s) {
         }
     }
     // Esporta i pixel effettivamente letti dal render target (non un'immagine sintetica).
-#ifdef JET2_XENOS_GEOMETRY_PROBE
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+    FILE* ppm=std::fopen("game:\\jet2_geometry_diag.ppm","wb");
+#elif defined(JET2_XENOS_GEOMETRY_PROBE)
     FILE* ppm=std::fopen("game:\\jet2_geometry_readback.ppm","wb");
 #elif defined(JET2_XENOS_TRIANGLE_PROBE)
     FILE* ppm=std::fopen("game:\\jet2_shader_readback.ppm","wb");
@@ -436,10 +467,15 @@ bool verify(Resources& s) {
     FILE* ppm=std::fopen("game:\\jet2_gpu_readback.ppm","wb");
 #endif
     if (ppm) {
-        bool written=std::fprintf(ppm,"P6\n128 64\n255\n")>0;
-        std::uint8_t row[side*2*3]{};
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+        constexpr unsigned ppm_frames=7;
+#else
+        constexpr unsigned ppm_frames=2;
+#endif
+        bool written=std::fprintf(ppm,"P6\n%u 64\n255\n",side*ppm_frames)>0;
+        std::uint8_t row[side*ppm_frames*3]{};
         for (unsigned y=0;y<side;++y) {
-            for (unsigned f=0;f<2;++f) for (unsigned x=0;x<side;++x) {
+            for (unsigned f=0;f<ppm_frames;++f) for (unsigned x=0;x<side;++x) {
                 const auto* pixel=bytes+f*frame_bytes+(y*side+x)*4;
                 auto* rgb=row+(f*side+x)*3;
                 rgb[0]=pixel[2];rgb[1]=pixel[1];rgb[2]=pixel[0];
@@ -447,7 +483,9 @@ bool verify(Resources& s) {
             if (std::fwrite(row,1,sizeof(row),ppm)!=sizeof(row)) written=false;
         }
         if (std::fclose(ppm)!=0) written=false;
-#ifdef JET2_XENOS_GEOMETRY_PROBE
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+        xsdk_log_write(written?"XENON_GEOMETRY DIAG IMAGE: jet2_geometry_diag.ppm":"XENON_GEOMETRY DIAG IMAGE FAIL: write");
+#elif defined(JET2_XENOS_GEOMETRY_PROBE)
         xsdk_log_write(written?"XENON_GEOMETRY IMAGE: jet2_geometry_readback.ppm":"XENON_GEOMETRY IMAGE FAIL: write");
 #elif defined(JET2_XENOS_TRIANGLE_PROBE)
         xsdk_log_write(written?"XENON_SHADER IMAGE: jet2_shader_readback.ppm":"XENON_SHADER IMAGE FAIL: write");
@@ -457,6 +495,24 @@ bool verify(Resources& s) {
     } else {
         xsdk_log_write("XENON_GPU IMAGE FAIL: open");
     }
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+    const char* names_out[]={"original","clear","index_no_depth","index_always","draw_no_depth","clear_075","index32_no_depth"};
+    for(unsigned f=0;f<7;++f) {
+        char file[96]{};
+        std::snprintf(file,sizeof(file),"game:\\jet2_geom_%s.ppm",names_out[f]);
+        FILE* p=std::fopen(file,"wb");if(!p)continue;
+        std::fprintf(p,"P6\n64 64\n255\n");
+        for(unsigned y=0;y<side;++y) {
+            std::uint8_t row[side*3]{};
+            for(unsigned x=0;x<side;++x) {
+                const auto* at=bytes+f*frame_bytes+(y*side+x)*4;
+                row[x*3]=at[2];row[x*3+1]=at[1];row[x*3+2]=at[0];
+            }
+            std::fwrite(row,1,sizeof(row),p);
+        }
+        std::fclose(p);
+    }
+#endif
     vkUnmapMemory(s.device.handle,s.buffer_memory);
     if (mismatches) xsdk_log_write("XENON_GPU FAIL: %u pixel errati",mismatches);
     return mismatches==0;

@@ -17,6 +17,14 @@
 #include <cstring>
 #if defined(JET2_SYNTHETIC_STAGE_VISIBILITY)
 #include "stage_visibility_oracle.hpp"
+#endif
+#if defined(JET2_SYNTHETIC_STAGE_FRAME)
+#if !defined(JET2_SYNTHETIC_STAGE_VISIBILITY) || defined(JET2_SYNTHETIC_CHARACTER_SCRIPT)
+#error Stage frame requires stage visibility and its own distinct fixture
+#endif
+#include "stage_frame_oracle.hpp"
+#endif
+#if defined(JET2_SYNTHETIC_STAGE_VISIBILITY)
 #include "JSRF/Mission/MissionObjectManager.hpp"
 #endif
 
@@ -61,6 +69,15 @@ bool fixture_ready() {
     ok=charGot==sizeof(characterMarker)-1 && !std::memcmp(charData,characterMarker,sizeof(characterMarker)-1) && !std::ferror(cf);
     std::fclose(cf);
 #endif
+#if defined(JET2_SYNTHETIC_STAGE_FRAME)
+    if(!ok)return false;
+    constexpr char frameMarker[]="JET2_STAGE_FRAME_FIXTURE_V1\n";
+    FILE* ff=std::fopen("game:/fixture/synthetic_stage_frame.id","rb");if(!ff)return false;
+    char frameData[sizeof frameMarker]{};
+    const auto frameGot=std::fread(frameData,1,sizeof frameData,ff);
+    ok=frameGot==sizeof(frameMarker)-1&&!std::memcmp(frameData,frameMarker,sizeof(frameMarker)-1)&&!std::ferror(ff);
+    std::fclose(ff);
+#endif
     return ok && !setenv("JSRF_DATA","game:/fixture",1) && !setenv("JSRF_SAVE","game:/fixture/save",1);
 }
 
@@ -84,6 +101,8 @@ int finish(int code,const char* why) {
     }
 #if defined(JET2_SYNTHETIC_CHARACTER_SCRIPT)
     if(!code)jet2_core_log("JET2_SYNTHETIC_CHARACTER_SCRIPT PASS: stock mission script, real character resources, wait/free and clean shutdown");
+#elif defined(JET2_SYNTHETIC_STAGE_FRAME)
+    if(!code)jet2_core_log("JET2_SYNTHETIC_STAGE_FRAME PASS: real setup3 CStage phase0, two loaded textured models, original swapDefault/capture, visibility, clean shutdown");
 #else
     if(!code)jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY PASS: real setupProgress3, CStage tick, visibility, clean shutdown");
 #endif
@@ -128,6 +147,9 @@ bool loaded_stage(const CMission* m,bool both) {
 }
 int main() {
     if(!fixture_ready()) { jet2_core_log("JET2_SYNTHETIC_MISSION FAIL: fixture marker or isolation"); return 1; }
+#if defined(JET2_SYNTHETIC_STAGE_FRAME)
+    if(!Jet2EnableStageCapture()){jet2_core_log("JET2_SYNTHETIC_STAGE_FRAME FAIL: capture opt-in before constructor");return 20;}
+#endif
     g_lpActMan=new CActMan(nullptr,0);
     if(!g_lpActMan||g_lpActMan->m_InitState<0) return finish(2,"JET2_SYNTHETIC_MISSION FAIL: constructor");
     g_lpActMan->Init();
@@ -228,6 +250,9 @@ int main() {
             // operazioni sono lette da Mission.bin, nessuna iniezione di stato.
             if(const char* failure=jet2_character_fixture::run(m,mgr))
                 return finish(20,failure);
+#elif defined(JET2_SYNTHETIC_STAGE_FRAME)
+            if(!Jet2CheckStageFrame(m,stage))
+                return finish(21,"JET2_SYNTHETIC_STAGE_FRAME FAIL: stock stage draw/capture or pixel oracle");
 #else
             // Non eseguire il prossimo stato missione e non renderizzare.
 #endif

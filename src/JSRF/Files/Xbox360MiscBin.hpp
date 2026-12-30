@@ -53,9 +53,10 @@ template<class Motion,class Bone,class Vec,class Angles,
          class Cam,class Path,class VK,class SK,
          std::size_t Motions,std::size_t Cameras,class Owner>
 bool load_misc_animations(const void* bytes,std::size_t size,
-                          Motion* (&motions)[Motions],Cam* (&cameras)[Cameras],Owner owner) {
+                          Motion* (&motions)[Motions],Cam* (&cameras)[Cameras],Owner owner,
+                          std::uint32_t motionSection=0,std::uint32_t cameraSection=1) {
     AnimationRecord mr[Motions]{},cr[Cameras]{};
-    if (!animation_sections(bytes,size,0,1,mr,cr)) return false;
+    if (!animation_sections(bytes,size,motionSection,cameraSection,mr,cr)) return false;
     // Il parser originale scrive solo negli slot presenti e parte da una
     // tabella inizializzata a zero. Evita doppie registrazioni al retry.
     for (std::size_t i=0;i<Motions;++i) if (mr[i].data && motions[i]) return false;

@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 18:49 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 18:58 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,7 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-Ultima campagna [52802094515](https://github.com/ulustario/Jet2/actions/runs/52802094515), [commit 0faa3e84](https://github.com/ulustario/Jet2/commit/0faa3e843db0034a076140f8eecf756980cd33a4): builder e audit shader verdi; 23 job riusciti su 27. I quattro gate prima bloccati per crash pre-main ora arrivano al codice del giocatore/test: boot crea il dispositivo grafico offscreen ma fallisce sulla creazione shader; sequence e missione si fermano allo stesso punto; clock supera i marker temporali ma fallisce in teardown. **XEX completo candidato collegato, non ancora gioco avviabile.** Correzione PSB0 verificata host, successivo collaudo PowerPC/Xenia in preparazione.
+Ultima campagna [52806162208](https://github.com/ulustario/Jet2/actions/runs/52806162208), [commit d08b57e](https://github.com/ulustario/Jet2/commit/d08b57e6a253c10d9c51de89b1707f1707baf2ff): **27/27 job riusciti**. Per la prima volta i quattro gate prima bloccati completano il vero startup, Init, missione fino a setupProgress2 e shutdown su Xenia con exit0. Shader e worker corretti, cache ccache target verificata. XEX completo candidato già collegato, non ancora gioco completo avviato/collaudato su hardware.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -21,7 +21,7 @@ Ultima campagna [52802094515](https://github.com/ulustario/Jet2/actions/runs/528
 | CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
 | Grafica | Vulkan4Xenon 1.0; pipeline, triangolo, BGRA/BC1/2/3, profondità e trasparenza, shader offline. Device Draw e composizione reali con confronto pixel su Xenia | pipeline/shader residui, stencil, GPU fisica/WSI; cache e riuso a memoria limitata |
 | Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | inizializzazione audio e controller legacy PASS in Xenia; integrazione del flusso reale e verifica con risorse originali residue |
-| Gioco completo | **NON ancora avviato** | disco locale, bootstrap completo, link XEX, menu/title, ingresso in scena e gameplay reale, test regressione e console reale |
+| Gioco completo | XEX completo candidato collegato, bootstrap/Init/missione sintetica provati; gioco completo non ancora verificato | disco locale, bootstrap completo, link XEX, menu/title, ingresso in scena e gameplay reale, test regressione e console reale |
 
 ## Prove e cronologia verificabili
 - [52765333356](https://github.com/ulustario/Jet2/actions/runs/52765333356): 47 sorgenti originali + 5 bootstrap compilati, 24/27 prove guest passate; 3 errori relativi agli indici GPU (da non interpretare come guasto su hardware reale).
@@ -107,8 +107,16 @@ Ultima campagna [52802094515](https://github.com/ulustario/Jet2/actions/runs/528
 - [Worker renderer](https://github.com/ulustario/Jet2/commit/b464ed74f0f3aecd579202746fe7821f31966ba7): InitDevice perdeva due handle (VBlank/Watchdog), Release non arrestava worker. Ora handle veri conservati, stop atomico, risveglio FrontEvent, join limitato e chiusura handle dopo conferma; timer vblank pulito dal proprietario, callback rimossa, niente risorse liberate se worker non confermato. Hook teardown dopo audio e prima shader. Test host effettivo con thread/condvar, blocco e risveglio, due avvii/arresti, idempotenza PASS; test lifecycle, abort missione ASan/UBSan, PSB0 11/660, 410/410 staging e YAML/Bash68 PASS. Il target resta da verificare.
 - Cache ccache opzionale verificata lato host, nuovo gate target cold/warm e invalidazione, limite 384 MiB. Nessuna stima di accelerazione reale prima delle misure. Cattura offscreen distinta resta isolata finché il primo boot funziona.
 
+### Esito campagna 28 — 30 dicembre, 18:58 CET
+- [Run 52806162208](https://github.com/ulustario/Jet2/actions/runs/52806162208) **27/27 job tutti riusciti**. [Candidato hardware](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18263864957) generato, non eseguito su console fisica.
+- [Boot](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18265160184) `JET2_SYNTHETIC_BOOT PASS: original constructor, font/RT, shader objects, native audio/input and shutdown`, VS153/153 PS11/11, servizi rilasciati, guest exit0. [Sequenza](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18265235691) `JET2_SYNTHETIC_SEQUENCE PASS: original Init, progress, font, bank8, text renderer, clean shutdown`, exit0. [Missione](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18263433741) `JET2_SYNTHETIC_MISSION PASS: original mission BIN/DAT, mark defaults, Stage1/2, setupProgress2, clean shutdown`, effettivo loader e modello differito, non ancora CreateStage/setup3 e non gameplay; servizi rilasciati e exit0.
+- [Preinitclock](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18264302080) tre marker PASS e pacing 0,064524s, uscita0; [servizi nativi](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18262974578) 15 marker effettivi inclusi XENON_PREINIT_MEMORY, descriptor32/12 cicli, thread reap32 duplicati, exit0. Le correzioni pre-main, PSB0, distruttore globale e arresto renderer hanno finalmente consentito il percorso originale dei test senza crash di uscita.
+- [Cache compilatore](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18263522872) gate PowerPC reale: cold35 ms (2 miss), warm15 ms (2 hit equivalenti byte per byte ELF32BE), nuovo include prioritario25 ms (2 miss), flag25 ms (2 miss). Core cold295 miss; totale552 miss +58 hit preprocessed, circa9,5% intra-run, zero errori ccache, cache compressa29.691.346 byte (~28,3MiB) salvata. Cross-run caldo da misurare nel prossimo run; niente promessa di speedup da un solo confronto.
+- [Telemetria](https://github.com/ulustario/Jet2/actions/runs/52806162208/artifacts/18264521308): core181,43s vs194,13s precedente (non prova causale, run cold), 4 CPU, peak RSS tree649,59 MiB vs PGID14,8, cgroup max4033,63 MiB, iowait ≤0,04%; main13,51s, native-data15,63s, renderer4,42s, gameaudio7,12s. RAM disk non giustificato.
+- [Fixture Stage visibility](https://github.com/ulustario/Jet2/commit/1c395dbb05d75c3692440b9f79fe1d28c13ac64d) su ramo separato: host ASan/UBSan decoder originale e oracolo reali, 9056 B Stage.bin con regioni cube±10/±5 e controlli malformed. Ora integrare vero CMissionManager setup3/CreateStage, FindRegion/UpdateVisibleRegions/IsVisible; niente CStage costruito artificialmente. Cattura offscreen distinta in preparazione perché startup ora confermato.
+
 ## Errori aperti e prossima campagna
-- Confermare sul target la correzione PSB0 e del teardown integrate in campagna28; ripetere boot, sequence, missione e preinitclock senza indebolire gli oracoli. Valutare cattura GPU offscreen e cache soltanto tramite gate veri. Per gioco completo e display fisico occorre ancora il collaudo con copia autorizzata locale.
+- Boot/Init/missione fino a setupProgress2 e shutdown riusciti. Prossimi gate: vero setup3/CreateStage, visibilità reale con fixture, cattura frame offscreen verificabile e successivo warm cross-run ccache. Il gioco completo, missioni reali, titolo/frame gameplay e display fisico richiedono ancora collaudo con copia autorizzata locale.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area

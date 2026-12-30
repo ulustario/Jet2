@@ -57,5 +57,30 @@ int main(int argc,char** argv) {
         save("ps",unsigned(i),PixelSource(key,PIXEL_KEY_SIZE));
     }
     if(p!=end||!inventory)return 5;
-    return 0;
+    // Primo draw reale CStage, run 52811990322 job 163478410678.
+    // Key fixed-function ottenuta dal generatore originale: texture0 2D,
+    // stage0 MODULATE (texture * diffuse), stage1 MODULATE senza texture
+    // (current), specular attivo, alpha test GREATER. Nessun byte game.
+    // Il sorgente deve corrispondere a TUTTI i valori dal lookup guest.
+    std::uint32_t stagePixel[PIXEL_KEY_SIZE]{};
+    stagePixel[1]=5; stagePixel[3]=1; stagePixel[4]=2;
+    stagePixel[8]=4; stagePixel[10]=2; stagePixel[12]=4;
+    stagePixel[14]=2; stagePixel[16]=1; // arg2 diffuse, result current
+    stagePixel[17]=4; stagePixel[19]=2; stagePixel[20]=1;
+    stagePixel[21]=4; stagePixel[23]=2; stagePixel[24]=1; stagePixel[25]=1;
+    const auto stageSource=PixelSource(stagePixel,PIXEL_KEY_SIZE);
+    std::uint64_t stageHash=UINT64_C(0xcbf29ce484222325);
+    std::uint32_t stageCrc=UINT32_C(0xffffffff);
+    for(char ch:stageSource) {
+        const auto b=std::uint8_t(ch);
+        stageHash=(stageHash^b)*UINT64_C(0x100000001b3);
+        stageCrc^=b;
+        for(unsigned j=0;j<8;++j)
+            stageCrc=(stageCrc>>1)^(stageCrc&1?UINT32_C(0xedb88320):0);
+    }
+    if(stageSource.size()!=1935||stageHash!=UINT64_C(0x71525aef38fb9ce4)||
+       ~stageCrc!=UINT32_C(0xbdb4bf81))
+        throw std::runtime_error("CStage pixel source differs from observed guest lookup");
+    save("ps",unsigned(LISTED_PIXEL_COUNT),stageSource);
+    return inventory?0:6;
 }

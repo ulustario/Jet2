@@ -3,7 +3,7 @@ from native32_math import one
 
 
 def apply_lifecycle_fixups(rel,data):
-    if rel not in ("JSRF/Musashi.cpp","JSRF/Event/ActMan.cpp","JSRF/Jet2.cpp"):
+    if rel not in ("JSRF/Musashi.cpp","JSRF/Event/ActMan.cpp","JSRF/Jet2.cpp","JSRF/Mission/CMission.cpp"):
         return data
     text=data.decode("latin-1").replace("\r\n","\n")
     if rel == "JSRF/Musashi.cpp":
@@ -219,6 +219,39 @@ CActMan::CActMan(unsigned * instance, unsigned window) {
         text=one(text,"return 0 <= ActID ? this->m_lpActTbl[ActID] : NULL;","return 0 <= ActID && ActID < eACTID_CNT ? this->m_lpActTbl[ActID] : NULL;")
         text=one(text,"if (Min <= Max) do","if (Min < 0 || Max >= eACTID_CNT) return -1;\n\tif (Min <= Max) do")
         text=one(text,"return this->m_lpActTbl[ActID] == NULL;","return 0 <= ActID && ActID < eACTID_CNT && this->m_lpActTbl[ActID] == NULL;")
+    elif rel=="JSRF/Mission/CMission.cpp":
+        # La lista Resource e' un buffer privato della missione, non la
+        # registry CResourceManager. Esiste gia' prima di CreateStage.
+        text=one(text,"\tsetupProgress = 0;\n\tthis->idDigits34",
+            """\tsetupProgress = 0;
+    resources=nullptr;
+    resourceCnt=resourcePendingIndex=0;
+    resourceLoading=0;
+    bin=nullptr;
+    stageId=0xffffffffu;
+    stageFile=nullptr;
+\tthis->idDigits34""")
+        text=one(text,"\tFreeBinData();\n\tg_stageRegions.SetVisuals(NULL);",
+            """\tFreeBinData();
+    // Il buffer e' stato creato via operator new, anche se la missione
+    // viene interrotta prima di CreateStage. I file registrati sono
+    // separati e rimangono gestiti dal normale percorso FreeResource.
+    if(resources)operator delete(resources);
+    resources=nullptr;
+    resourceCnt=resourcePendingIndex=0;
+    resourceLoading=0;
+\tg_stageRegions.SetVisuals(NULL);""")
+        text=one(text,"if (next->stageId != stageId) {\n\t\t\t\tg_ResourceManager.FreeResource(eFILETYPE_STAGE1, stageId);",
+            "if (stageId != 0xffffffffu && next->stageId != stageId) {\n\t\t\t\tg_ResourceManager.FreeResource(eFILETYPE_STAGE1, stageId);")
+        text=one(text,"if (keepStage == 0) {\n\t\t\t\tg_ResourceManager.FreeResource(eFILETYPE_STAGE1, stageId);",
+            "if (stageId != 0xffffffffu && keepStage == 0) {\n\t\t\t\tg_ResourceManager.FreeResource(eFILETYPE_STAGE1, stageId);")
+        text=one(text,"\tif (resources != NULL) {\n\t\tdelete resources;\n\t\tresources = NULL;\n\t}",
+            """    // Stesso ownership del distruttore: dopo la creazione normale
+    // nessun secondo rilascio del buffer e' necessario.
+    if(resources)operator delete(resources);
+    resources=nullptr;
+    resourceCnt=resourcePendingIndex=0;
+    resourceLoading=0;""")
     elif rel=="JSRF/Jet2.cpp":
         text=one(text,"extern CActMan * g_lpActMan;","extern CActMan * g_lpActMan;\nextern \"C\" int Jet2LifecycleClean();")
         text=one(text,"\treturn result;","\treturn Jet2LifecycleClean() ? result : -1;")

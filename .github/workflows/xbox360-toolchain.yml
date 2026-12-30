@@ -139,7 +139,7 @@ jobs:
         with:
           name: jet2-xenos-offscreen
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_offscreen.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila XEX triangolo RGB
         id: triangle-build
@@ -153,7 +153,7 @@ jobs:
         with:
           name: jet2-xenos-triangle
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_triangle.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila unità Matrix reali
         id: matrix-build
@@ -168,7 +168,7 @@ jobs:
         with:
           name: jet2-matrix
           path: ${{ runner.temp }}/jet2-matrix/jet2_360_matrix_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Staging esatto dei soli sorgenti selezionati
         id: staging-ready
@@ -181,6 +181,8 @@ jobs:
             set -e
             python3 -B ports/xbox360/game_build/test_inventory.py . --native-endian --native-renderer
             python3 -B ports/xbox360/game_build/test_fixture_output.py
+            python3 -B ports/xbox360/game_build/test_adx_stm_eof.py --source Jet2Decomp/src/CRI/adx_stmc.c
+            python3 -B ports/xbox360/game_build/test_mission_abort.py Jet2Decomp/src
             python3 -B ports/xbox360/game_build/prepare_game.py --native-endian --native-renderer --output "$RUNNER_TEMP/jet2-game-tree"
             python3 -B ports/xbox360/game_build/audit_original_provider_coverage.py --prepared "$RUNNER_TEMP/jet2-game-tree"
           ) 2>&1 | tee "$RUNNER_TEMP/jet2-build-errors/staging-ready.log"
@@ -214,7 +216,7 @@ jobs:
         with:
           name: jet2-game-core
           path: ${{ runner.temp }}/jet2-game-core/jet2_360_game_core_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Runtime thread e sincronizzazione
         id: runtime-build
@@ -229,7 +231,7 @@ jobs:
         with:
           name: jet2-runtime
           path: ${{ runner.temp }}/jet2-runtime/jet2_360_runtime_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Loader Misc.bin
         id: misc-build
@@ -244,7 +246,7 @@ jobs:
         with:
           name: jet2-misc
           path: ${{ runner.temp }}/jet2-misc/jet2_360_misc_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Matematica e collisioni originali
         id: math-build
@@ -259,7 +261,7 @@ jobs:
         with:
           name: jet2-math
           path: ${{ runner.temp }}/jet2-math/jet2_360_math_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Cache SDL-xenon audio-only installata
         id: sdl-cache
@@ -303,7 +305,7 @@ jobs:
         with:
           name: jet2-audio
           path: ${{ runner.temp }}/jet2-audio/probe/jet2_audio_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila XEX texture e sampler
         id: texture-build
@@ -317,7 +319,7 @@ jobs:
         with:
           name: jet2-xenos-texture
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_texture.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Servizi memoria nativi
         id: memservices-build
@@ -332,7 +334,7 @@ jobs:
         with:
           name: jet2-memservices
           path: ${{ runner.temp }}/jet2-memservices/jet2_360_memservices_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Caricatore Player.bin
         id: player-build
@@ -347,7 +349,7 @@ jobs:
         with:
           name: jet2-player
           path: ${{ runner.temp }}/jet2-player/jet2_360_player_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Mesh e skinning originali
         id: mesh-build
@@ -362,7 +364,7 @@ jobs:
         with:
           name: jet2-mesh
           path: ${{ runner.temp }}/jet2-mesh/jet2_360_mesh_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila PCM16 e header RIFF
         id: pcm-build
@@ -377,7 +379,7 @@ jobs:
         with:
           name: jet2-pcm
           path: ${{ runner.temp }}/jet2-pcm/jet2_360_pcm_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Conserva XEX controller
         if: always() && steps.audio-build.outcome == 'success'
@@ -385,7 +387,7 @@ jobs:
         with:
           name: jet2-pad
           path: ${{ runner.temp }}/jet2-audio/probe/jet2_pad_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila XEX geometria indicizzata
         id: geometry-build
@@ -399,7 +401,7 @@ jobs:
         with:
           name: jet2-xenos-geometry
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_geometry.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Modelli Player.dat FVF e materiali
         id: model-build
@@ -414,7 +416,7 @@ jobs:
         with:
           name: jet2-model
           path: ${{ runner.temp }}/jet2-model/jet2_360_model_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Filesystem Win32 nativo
         id: filesystem-build
@@ -429,7 +431,7 @@ jobs:
         with:
           name: jet2-filesystem
           path: ${{ runner.temp }}/jet2-filesystem/jet2_360_fs_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Heap con ownership esplicita
         id: gameheap-build
@@ -444,7 +446,7 @@ jobs:
         with:
           name: jet2-gameheap
           path: ${{ runner.temp }}/jet2-gameheap/jet2_360_gameheap_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Conversione FVF originale
         id: meshconvert-build
@@ -459,7 +461,7 @@ jobs:
         with:
           name: jet2-meshconvert
           path: ${{ runner.temp }}/jet2-meshconvert/jet2_360_meshconvert_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Cache archivio DXC ufficiale
         if: always() && steps.offscreen-build.outcome == 'success'
@@ -499,7 +501,7 @@ jobs:
         with:
           name: jet2-xenos-hlsl
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_hlsl.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Conserva manifest shader
         if: always() && steps.hlsl-build.outcome == 'success'
@@ -522,7 +524,7 @@ jobs:
         with:
           name: jet2-texturebytes
           path: ${{ runner.temp }}/jet2-texturebytes/jet2_xenos_texture_bytes.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila MeshLists completa e ponte input Vulkan
         id: fullmesh-build
@@ -542,7 +544,7 @@ jobs:
         with:
           name: jet2-fullmesh
           path: ${{ runner.temp }}/jet2-fullmesh/jet2_360_fullmesh_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila XEX diagnostica profondità e indici
         id: geomdiag-build
@@ -556,7 +558,7 @@ jobs:
         with:
           name: jet2-xenos-geometry-diag
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_geometry_diag.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Stage.bin, t.bin, t.dat e modelsets
         id: stage-build
@@ -571,7 +573,7 @@ jobs:
         with:
           name: jet2-stage
           path: ${{ runner.temp }}/jet2-stage/jet2_360_stage_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Ownership dei file convertiti
         id: wideown-build
@@ -586,7 +588,7 @@ jobs:
         with:
           name: jet2-wideown
           path: ${{ runner.temp }}/jet2-wideown/jet2_360_wideown_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila XEX diagnostica indici e byte order
         id: indexdiag-build
@@ -600,7 +602,7 @@ jobs:
         with:
           name: jet2-xenos-index-diag
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_index_diag.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Indice SDK diretto
         id: directindex-build
@@ -615,7 +617,7 @@ jobs:
         with:
           name: jet2-directindex
           path: ${{ runner.temp }}/jet2-directindex/jet2_xenos_direct_index.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Caricatore Map.bin e Map.dat
         id: map-build
@@ -630,7 +632,7 @@ jobs:
         with:
           name: jet2-map
           path: ${{ runner.temp }}/jet2-map/jet2_360_map_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Storage videogioco nativo
         id: storage-build
@@ -645,7 +647,7 @@ jobs:
         with:
           name: jet2-storage
           path: ${{ runner.temp }}/jet2-storage/jet2_360_storage_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Vertex declaration programmabile
         id: vertexdecl-build
@@ -665,7 +667,7 @@ jobs:
         with:
           name: jet2-vertexdecl
           path: ${{ runner.temp }}/jet2-vertexdecl/jet2_360_vertexdecl_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Frame mixer del gioco con thread nativi
         id: mixerframe-build
@@ -687,7 +689,7 @@ jobs:
         with:
           name: jet2-mixerframe
           path: ${{ runner.temp }}/jet2-mixerframe/jet2_mixer_frame_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila chiusura cooperativa mixer nativo
         id: mixershutdown-build
@@ -702,7 +704,7 @@ jobs:
         with:
           name: jet2-mixershutdown
           path: ${{ runner.temp }}/jet2-mixerframe/jet2_mixer_shutdown_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila loader nativi effettivi del gioco
         id: native-data
@@ -748,7 +750,7 @@ jobs:
         with:
           name: jet2-expanded
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_geometry_expanded.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Ripristina pacchetto shader generato e verificato
         id: shaderpack-ready
@@ -775,7 +777,7 @@ jobs:
         with:
           name: jet2-shaderpack
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_shader_pack.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Risorse boot progress/font/logo/SprNorm
         id: bootresources-build
@@ -790,7 +792,7 @@ jobs:
         with:
           name: jet2-bootresources
           path: ${{ runner.temp }}/jet2-bootresources/jet2_360_bootresources_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Title, cache e playdemo
         id: titlecache-build
@@ -805,7 +807,7 @@ jobs:
         with:
           name: jet2-titlecache
           path: ${{ runner.temp }}/jet2-titlecache/jet2_360_titlecache_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Bridge vertex D3D e memoria reale
         id: vertexbridge-build
@@ -825,7 +827,7 @@ jobs:
         with:
           name: jet2-vertexbridge
           path: ${{ runner.temp }}/jet2-vertexbridge/jet2_360_vertexbridge_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila probe storage audio reale
         id: audiostorage-build
@@ -847,7 +849,7 @@ jobs:
         with:
           name: jet2-audiostorage
           path: ${{ runner.temp }}/jet2-audiostorage/jet2_audio_storage_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Garage nativo
         id: garage-build
@@ -862,7 +864,7 @@ jobs:
         with:
           name: jet2-garage
           path: ${{ runner.temp }}/jet2-garage/jet2_360_garage_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Codec salvataggi LE
         id: savecodec-build
@@ -877,7 +879,7 @@ jobs:
         with:
           name: jet2-savecodec
           path: ${{ runner.temp }}/jet2-savecodec/jet2_360_savecodec_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila XEX Device Xenos reale offscreen
         id: gpudevice-build
@@ -891,7 +893,7 @@ jobs:
         with:
           name: jet2-gpudevice
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_gpu_device.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila icone ed Ending
         id: iconending-build
@@ -906,7 +908,7 @@ jobs:
         with:
           name: jet2-iconending
           path: ${{ runner.temp }}/jet2-iconending/jet2_360_iconending_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Mission/People/Stage/Car typed loaders
         id: gameplaydata-build
@@ -926,7 +928,7 @@ jobs:
         with:
           name: jet2-gameplaydata
           path: ${{ runner.temp }}/jet2-gameplaydata/jet2_360_gameplaydata_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Servizi nativi integrati e diagnostica
         id: nativeservices-build
@@ -946,7 +948,7 @@ jobs:
         with:
           name: jet2-nativeservices
           path: ${{ runner.temp }}/jet2-nativeservices/jet2_360_native_services_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila Hash CPU nativo
         id: nativehash-build
@@ -966,7 +968,7 @@ jobs:
         with:
           name: jet2-nativehash
           path: ${{ runner.temp }}/jet2-nativehash/jet2_360_nativehash_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila CRI reale e il codec ADX sintetico
         id: adxcodec-build
@@ -986,7 +988,7 @@ jobs:
         with:
           name: jet2-adxcodec
           path: ${{ runner.temp }}/jet2-game-core/jet2_game_audio_codec_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila archivio audio/input del gioco
         id: gameaudio-build
@@ -1024,7 +1026,7 @@ jobs:
         with:
           name: jet2-devicedraw
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_gpu_device_draw.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila vero Device compositor
         id: devicecompose-build
@@ -1043,7 +1045,7 @@ jobs:
         with:
           name: jet2-devicecompose
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_gpu_device_compose.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila vero WXCI e runtime storage
         id: wxci-build
@@ -1062,7 +1064,7 @@ jobs:
         with:
           name: jet2-wxci
           path: ${{ runner.temp }}/jet2-game-core/jet2_game_audio_wxci_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila test alias originali
         id: aliases-build
@@ -1081,7 +1083,7 @@ jobs:
         with:
           name: jet2-aliases
           path: ${{ runner.temp }}/jet2-game-core/jet2_360_game_alias_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila vero Device stencil
         id: stencil-build
@@ -1100,7 +1102,7 @@ jobs:
         with:
           name: jet2-stencil
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_gpu_device_stencil.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Compila prove display per sola Xbox 360 fisica
         id: hardware-display-build
@@ -1175,7 +1177,7 @@ jobs:
         with:
           name: jet2-audioinit
           path: ${{ runner.temp }}/jet2-game-core/jet2_game_audio_init_probe.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX regressione input legacy originale
         id: legacyinput-build
@@ -1194,7 +1196,7 @@ jobs:
         with:
           name: jet2-legacyinput
           path: ${{ runner.temp }}/jet2-game-core/jet2_360_legacy_input_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX fixture asset dense
         id: assetfixture-build
@@ -1214,7 +1216,7 @@ jobs:
         with:
           name: jet2-assetfixture
           path: ${{ runner.temp }}/jet2-fixtures/jet2_360_asset_fixture.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX limiti pixel graffiti
         id: tagpixels-build
@@ -1233,7 +1235,7 @@ jobs:
         with:
           name: jet2-tagpixels
           path: ${{ runner.temp }}/jet2-fixtures/jet2_360_tag_pixels.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX stress CPU e memoria nativi
         id: cpustress-build
@@ -1252,7 +1254,7 @@ jobs:
         with:
           name: jet2-cpustress
           path: ${{ runner.temp }}/jet2-nativeservices/jet2_360_cpu_memory_stress.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX scena sintetica correctness
         id: scenecorrectness-build
@@ -1271,7 +1273,7 @@ jobs:
         with:
           name: jet2-scene-correctness
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_scene_correctness.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX scena sintetica low
         id: scenelow-build
@@ -1290,7 +1292,7 @@ jobs:
         with:
           name: jet2-scene-low
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_scene_low.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX scena sintetica medium
         id: scenemedium-build
@@ -1309,7 +1311,7 @@ jobs:
         with:
           name: jet2-scene-medium
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_scene_medium.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX scena sintetica busy
         id: scenebusy-build
@@ -1328,7 +1330,7 @@ jobs:
         with:
           name: jet2-scene-busy
           path: ${{ runner.temp }}/jet2-offscreen/jet2_xenos_scene_busy.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX boot sintetico del costruttore reale
         id: syntheticboot-build
@@ -1347,7 +1349,7 @@ jobs:
         with:
           name: jet2-synthetic-boot
           path: ${{ runner.temp }}/jet2-game-core/synthetic-boot/
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX Init/ActSequence originale con risorse sintetiche
         id: syntheticsequence-build
@@ -1366,7 +1368,7 @@ jobs:
         with:
           name: jet2-synthetic-sequence
           path: ${{ runner.temp }}/jet2-game-core/synthetic-sequence/
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX missione sintetica originale fino a setupProgress2
         id: syntheticmission-build
@@ -1387,7 +1389,7 @@ jobs:
         with:
           name: jet2-synthetic-mission
           path: ${{ runner.temp }}/jet2-game-core/synthetic-mission/
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX ADX file streaming reale
         id: adxstream-build
@@ -1406,7 +1408,7 @@ jobs:
         with:
           name: jet2-adxstream
           path: ${{ runner.temp }}/jet2-game-core/jet2_game_audio_init_probe_stream.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX texel LE e compressore originale S3
         id: xgraphics-build
@@ -1425,7 +1427,7 @@ jobs:
         with:
           name: jet2-xgraphics
           path: ${{ runner.temp }}/jet2-game-core/jet2_360_native_xgraphics_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX clock preinit e pacing nativo
         id: preinitclock-build
@@ -1444,7 +1446,7 @@ jobs:
         with:
           name: jet2-preinitclock
           path: ${{ runner.temp }}/jet2-game-core/jet2_360_native_preinit_clock_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: XEX regressione replay stock deterministico
         id: stockreplay-build
@@ -1464,7 +1466,7 @@ jobs:
         with:
           name: jet2-stockreplay
           path: ${{ runner.temp }}/jet2-stock-replay/jet2_360_stock_replay_test.xex
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: error
       - name: Registra errori di compilazione indipendenti
         if: always()
@@ -1512,7 +1514,7 @@ jobs:
           name: jet2-360-probe
           path: ${{ runner.temp }}/jet2-probe/jet2_360_probe.xex
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
       - name: Matrice test per i soli XEX compilati
         id: test-matrix
         if: always()

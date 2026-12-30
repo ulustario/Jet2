@@ -1,6 +1,6 @@
 # Jet2 Xbox 360 — Grafica / GPU / uscita video
 
-**Aggiornato:** 30 dicembre 2026, 20:00 CET.
+**Aggiornato:** 30 dicembre 2026, 20:05 CET.
 **Perimetro:** renderer nativo PowerPC/Xenos, compatibilità grafica del gioco originale, test riproducibili. Questo documento non contiene asset del gioco. Le modifiche sono state pubblicate su rami dedicati; il checkpoint del coordinatore integra i delta secondo l'esito dei gate.
 
 ## 1. Stato verificato in breve
@@ -12,7 +12,7 @@
 | Texture BGRA8, BC1, BC2, BC3 | **PASS su Xenia** | Fixture sintetiche, formato nativo, alpha/readback. Non è verifica di tutti gli asset JSRF. |
 | HLSL originale → SPIR-V 1.0 → Xenos | **PASS (offline e runtime fixture)** | DXC ufficiale, spirv-val e xost fissato; prova UBO/texture/sampler con shader sintetici. |
 | Catalogo degli shader | **PASS su Xenia** | [Batch 33](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495920663) con 76 VS e 116 PS, zero errori e nessuna compilazione o lettura a runtime. |
-| Due frame CStage | **In verifica** | [Batch 33](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495917360) con frame nascosto corretto e visibile traslato di +80 pixel. [Batch 34](https://github.com/ulustario/Jet2/actions/runs/52818542326) con traslazione del nodo sintetico corretta. |
+| Due frame CStage | **PASS su Xenia** | [Batch 34](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569), 2 draw con regione visibile e 0 con regione nascosta. [PPM 640×480](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18267999359) verificati anche localmente, 614.400 pixel identici agli attesi, bordi inclusi. |
 | Geometria indicizzata in Xenia | **FAIL identificato** | DMA index 16/32-bit non disegna anche tramite SDK diretto in questa configurazione Xenia. Non è dimostrato un difetto hardware. |
 | Fallback geometria espansa | **PASS su Xenia** | Stessi indici, attributi, ordine, depth e alpha; 2.448 pixel verificati. Percorso hardware indicizzato preservato. |
 | Vero `gpu::Device`, risorse | **PASS su Xenia** | Clear parziale, copy/readback 4.096 pixel, lookup shader e geometria espansa. |
@@ -21,7 +21,7 @@
 | Stencil, maschere, depthFailOp | **PASS su Xenia** | [Campagna 17](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18251646580), 4.096 pixel verificati, zero errori. |
 | WSI fisica e vblank | **IMPLEMENTATO, hardware da verificare** | Acquire/fence/present reali, 720p FIFO, contatori interrupt; i gate offscreen non fingono display o vblank fisico. |
 | Riuso pipeline, sampler e UBO | **PASS su Xenia** | [Device Draw](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495920654) registra un hit e un miss sia per pipeline sia per sampler. Una sola allocazione UBO da 256 byte. |
-| Main originale del gioco | **Link riuscito** | [Candidato XEX](https://github.com/ulustario/Jet2/actions/runs/52816836487/artifacts/18267708597) da provare sulla console con una copia locale autorizzata. |
+| Main originale del gioco | **Link riuscito** | [Candidato XEX del batch 34](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18269018547) da provare sulla console con una copia locale autorizzata. |
 
 **Distinzione importante:** molti test sopra eseguono davvero un XEX PowerPC, con driver Vulkan4Xenon e rendering emulato, e verificano readback numerico; i dati geometrici/texture usati come oracle sono **sintetici**. Non sono screenshot o prova di gameplay completo di JSRF. Windows WARP produce immagini emulando la GPU via CPU, non misura le prestazioni di Xbox 360. L'uscita fisica richiede collaudo indipendente.
 

@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 20:00 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 20:05 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,7 +10,9 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-**Batch 34 su `xbox360-port`** · [b3785e82](https://github.com/ulustario/Jet2/commit/b3785e821f19df65737274b68c47f8e43476f371) · [run 52818542326](https://github.com/ulustario/Jet2/actions/runs/52818542326) in corso. Il batch 33 ha superato 39 job su 41. Il primo draw avviene e la cattura produce entrambi i frame. Restano da verificare su Xenia le correzioni della traslazione orizzontale e del passo dei vertici di collisione. Lo spawn CMD73 è verificato solo a livello di dati sintetici su host.
+**Batch 34 · [31/31 job riusciti](https://github.com/ulustario/Jet2/actions/runs/52818542326)** sul [commit b3785e82](https://github.com/ulustario/Jet2/commit/b3785e821f19df65737274b68c47f8e43476f371) di `xbox360-port`. Superati audit shader, build PowerPC e 29 prove Xenia selezionate dal workflow. I due test falliti nel batch 33 ora passano. CStage disegna i due modelli sintetici e li nasconde al cambio di regione. Le collisioni restituiscono i due contatti previsti e nessun falso positivo nei tre casi negativi.
+
+**Prossima verifica:** esecuzione di CMD73 e CMD77 sul target. Al momento sono convalidati su host i dati per lo spawn. L’[XEX candidato](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18269018547) è stato collegato. Avvio completo da disco, gameplay e prestazioni su Xbox 360 fisica restano da verificare.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -19,7 +21,8 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 | Endian | Toolkit letture esplicite LE/BE, buffer troncati e disallineati; test PowerPC per percorsi, modelli, stage, mesh, mappe, missioni, icone, cache, garage | compilazione gruppo loader effettivi riuscita nella campagna 21; collaudo con asset reali e integrazione bootstrap ancora necessari |
 | Memoria / OS | Xenia: memoria, ownership, diagnostica, filesystem, lettura/scrittura, salvataggi, storage, ABI; servizi nativi e regressione pre-main PASS | vita dei file, pressione descriptor, I/O e handle verificati nei test di servizi nativi; integrazione completa residua |
 | CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
-| Grafica | Vulkan4Xenon 1.0; pipeline, triangolo, BGRA/BC1/2/3, profondità e trasparenza, shader offline. Device Draw e composizione reali con confronto pixel su Xenia | verificare il frame CStage, i restanti shader e il display su hardware |
+| Grafica | [CStage su Xenia](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569), due catture offscreen 640×480 corrette. Catalogo Xenos verificato nella campagna 33. | Ulteriori stati di rendering, dati reali, uscita video e prestazioni sulla console |
+| Collisioni | [Pavimento CStage](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) verificato con due contatti e tre casi negativi. Vertici a passo 16 byte. | Primo aggiornamento della fisica del player e collaudo con livelli reali |
 | Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | inizializzazione audio e controller legacy PASS in Xenia; integrazione del flusso reale e verifica con risorse originali residue |
 | Gioco completo | XEX completo candidato collegato, bootstrap/Init/missione sintetica provati; gioco completo non ancora verificato | avvio da copia locale, menu, ingresso in scena, gameplay e console reale |
 
@@ -162,10 +165,25 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 Il parser e il generatore del pavimento usano quattro float per vertice. Il file sintetico misura 9.280 byte. La regressione respinge una tabella triangoli sovrapposta all’ultimo vertice. Il test guest conserva i cinque raggi e ora identifica il controllo fallito. Superati su host Stage.bin, proiezione dei due modelli, pavimento, risorse CMD73 e protezione dalla sovrascrittura. ASan e UBSan attivi, LeakSanitizer disattivato nell’ambiente locale.
 
-## Errori aperti e prossima campagna
+### Esito del batch 34 — 30 dicembre 2026, 20:05 CET
 
-- Attendere la verifica sul target di entrambi i frame e delle collisioni del batch 34. Prima di dichiarare il successo servono i log guest, il controllo PPM indipendente e l’uscita con stato 0.
-- Restano da provare lo spawn e la rimozione del player sul target, l’avvio con dati locali autorizzati, titolo, missioni, input, audio, salvataggi e stabilità. Il display fisico e le prestazioni richiedono una Xbox 360.
+[Run 52818542326](https://github.com/ulustario/Jet2/actions/runs/52818542326) completata con **31/31 job riusciti**. La matrice selettiva ha eseguito 29 job Xenia, contro i 39 del batch 33. Il [job di compilazione](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163498225404) ha prodotto gli XEX per le prove e il candidato hardware. I riferimenti ai job restano utili anche dopo la scadenza degli artefatti.
+
+| Controllo | Risultato |
+|---|---|
+| [Frame visibile](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569) | 2 oggetti, 4 triangoli, 2 draw. Zero errori sui 299.520 pixel verificati dal guest e dal controllo PPM indipendente. |
+| [Frame nascosto](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569) | 0 oggetti, 0 triangoli, 0 draw. Tutti i 307.200 pixel neri, zero errori. Uscita guest 0. |
+| [Collisioni](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) | QueryStage, TraceSegment e NearestContact sul pavimento registrato da CStage. Un contatto su ciascun triangolo. Nessun contatto fuori superficie, dal retro o con maschera incompatibile. Uscita guest 0. |
+| [Script personaggio](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666478) | Superati caricamento CMD45, attesa e rilascio CMD59. La prova non include lo spawn. |
+
+**Controllo aggiuntivo sulle [due catture](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18267999359).** Confrontati localmente tutti i 614.400 pixel senza tolleranza, includendo i bordi. Nel primo frame i due quadrati 120×120 iniziano a (160,180) e (360,180), rispettivamente rosso e verde su nero. Il secondo è nero. Zero differenze RGB. I test host aggiornati rifiutano entrambe le vecchie fixture del batch 33. Il verificatore PPM invariato riproduce i 34.784 errori sul precedente frame visibile.
+
+**Build.** [Cache](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18269530823) del core con 295 hit e 0 miss. Totale 616 hit e 2 miss, zero errori di compilazione, archivio da 31.314.349 byte. [Telemetria](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18267349781) del core pari a 12,72 s con cache calda. È tempo di compilazione.
+
+## Verifiche ancora aperte
+
+- Verificare su target lo spawn CMD73, il primo aggiornamento del player sul pavimento e la rimozione CMD77 prima del rilascio delle risorse. Conservare separate le prove di frame e collisioni già riuscite.
+- Provare avvio da copia locale autorizzata, titolo, missioni, input, audio, salvataggi e stabilità. Il display fisico e le prestazioni richiedono una Xbox 360.
 
 ## Dossier per area
 - [Formati binari, endian e asset](progress/ENDIAN_ASSETS.md)

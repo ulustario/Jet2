@@ -46,6 +46,8 @@ Artefatto da conservare: directory `$GAME_BUILD/synthetic-boot/` intera, con XEX
 
 **Batch 33.** Il [test delle risorse sintetiche CMD73](https://github.com/ulustario/Jet2/blob/a18e265a8719568cbde6ab898b88c2cbd99efec4/ports/xbox360/game_build/test_player_spawn_fixture.cpp) verifica sul computer di compilazione gli otto comandi, i flag da `0x1B0` a `0x1B7` e lo slot 4. L’esecuzione di CMD73 e CMD77 sul target rimane da dimostrare. Vedi il [registro delle campagne](../PROGRESS.md).
 
+**Batch 34.** Dopo setup3 il [test del pavimento](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) e il [test del frame](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569) sono riusciti in due XEX distinti con dati sintetici. Il primo verifica due impatti e tre casi negativi. Il secondo controlla la visibilità e le catture 640×480. Il [test dello script](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666478) copre caricamento e rilascio, senza eseguire CMD73.
+
 ## Progressione
 
 1. Font e costruttore reale fino a shader/RT/audio iniziali.

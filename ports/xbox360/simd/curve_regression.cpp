@@ -6,8 +6,12 @@
 #include <cstdio>
 #include <cstring>
 #define JET2_XBOX360_SIMD_TEST
+#ifndef __fastcall
 #define __fastcall
+#endif
+#ifndef __cdecl
 #define __cdecl
+#endif
 using BYTE=unsigned char;
 using DWORD=uint32_t;
 using INT_PTR=std::intptr_t;

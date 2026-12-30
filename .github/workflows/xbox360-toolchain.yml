@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 90
     outputs:
       gpu_changed: ${{ steps.gpu-change.outputs.run }}
+      core_built: ${{ steps.core-build.outcome }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,6 +63,7 @@ jobs:
             cp build/libxsdk.a "$libcache/libxsdk.a"
           fi
       - name: Compila Vulkan4Xenon 1.0
+        id: sdk-ready
         shell: bash
         run: |
           set -euxo pipefail
@@ -102,6 +104,8 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Prepara e compila le prime unità originali del gioco
+        id: core-build
+        if: always() && steps.sdk-ready.outcome == 'success'
         shell: bash
         run: |
           set -euxo pipefail
@@ -110,6 +114,7 @@ jobs:
           cmake -S ports/xbox360/game_build -B "$RUNNER_TEMP/jet2-game-core" -G Ninja -DJET2_PREPARED="$RUNNER_TEMP/jet2-game-tree" -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/xsdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$RUNNER_TEMP/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/jet2-game-core"
       - name: Conserva XEX del core originale
+        if: always() && steps.core-build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: jet2-game-core
@@ -318,6 +323,7 @@ jobs:
           if-no-files-found: warn
   xenia-game-core:
     needs: xsdk-probe
+    if: always() && needs.xsdk-probe.outputs.core_built == 'success'
     runs-on: windows-2022
     timeout-minutes: 10
     steps:

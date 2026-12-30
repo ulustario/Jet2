@@ -32,3 +32,25 @@ fino al fence. Niente modifica del backend desktop. Il bridge rifiuta binding
 unsupported e sampler diversi per la stessa texture in stage diverse.
 Instancing, shader runtime non catturati, generatore snow, rendering e cache
 pipeline restano da integrare.
+
+## Batch 33 — controllo del primo draw di CStage
+
+Nel [job Xenia 163478410678](https://github.com/ulustario/Jet2/actions/runs/52811990322/job/163478410678)
+il primo draw dopo SETUP3 richiede il pixel shader di 1935 byte con FNV64
+`71525aef38fb9ce4` e CRC32 `bdb4bf81`. Il generatore esporta la variante
+fixed-function dopo la lista standard. Occorre rigenerare anche l'audit.
+Il pack completo richiede una riga riuscita per ogni shader esportabile,
+verifica b1/t0/s0 e usa la sorgente CStage come sample_ps del probe XEX.
+Per audit e pack parziali mantenere esplicito `--limit` in entrambi i comandi.
+
+Dalla radice del repository, con GCC e il pacchetto completo già generato:
+
+```sh
+bash ports/xbox360/test_stage_validation.sh "$PACK" "$V4X_ROOT"
+```
+
+Il test host collega le due unità C generate, esegue find_cached_shader
+anche con stage, dimensione e contenuto errati e controlla che ogni SPIR-V
+abbia un container Xenos tramite la chiave V4X. Riesegue inoltre i controlli
+della fixture CMD73 e del pavimento. Non inizializza la GPU. Per verificare
+il frame servono ancora il run XEX e la cattura di stageframe.

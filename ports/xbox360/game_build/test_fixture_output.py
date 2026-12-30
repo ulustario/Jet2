@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regressione batch25: Ninja crea la directory OUTPUT in anticipo."""
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -23,6 +24,8 @@ if (root/"generate_boot_stage_frame.py").exists():
 if (root/"generate_boot_stage_floor.py").exists():
     scripts.append("generate_boot_stage_floor.py")
 
+scripts.append("generate_boot_player_spawn.py")
+
 def run(script, destination):
     return subprocess.run([sys.executable,"-B",str(root/script),"--out",str(destination)],
                           capture_output=True,text=True,check=False)
@@ -39,6 +42,16 @@ with tempfile.TemporaryDirectory() as work:
         assert good.returncode==0,good.stderr
         before=snapshot(base)
         assert before
+        if script=="generate_boot_player_spawn.py":
+            manifest=json.loads((base/"synthetic_mission_manifest.json").read_text())
+            flags=list(range(0x1B0,0x1B8))
+            assert manifest["player_spawn"]["flags"]==manifest["character_script"]["mission_flags"]==flags
+            assert "synthetic_player_spawn.id" in manifest["files"]
+            assert "synthetic_character_script.id" not in manifest["files"]
+            assert not (base/"fixture/synthetic_character_script.id").exists()
+            for name,entry in manifest["files"].items():
+                assert before["fixture/"+name]==entry["sha256"]
+                assert (base/"fixture"/name).stat().st_size==entry["bytes"]
         # Anche una fixture già generata non va sovrascritta.
         assert run(script,base).returncode!=0
         assert snapshot(base)==before

@@ -22,6 +22,18 @@ def fnv(data):
     for byte in data:h=((h^byte)*0x100000001b3)&0xffffffffffffffff
     return h
 
+def check_full_audit(generated, rows):
+    # Un audit vecchio può avere zero errori ma non includere gli shader nuovi.
+    expected={key for key,entry in generated.items() if entry["status"]=="ready"}
+    passed=[(r["stage"],r["index"]) for r in rows if r["status"]=="xenos-pass"]
+    actual=set(passed)
+    if len(actual)!=len(passed) or actual!=expected:
+        raise ShaderError(f"audit Xenos incompleto o incoerente: mancanti={sorted(expected-actual)[:8]}, "
+                          f"extra={sorted(actual-expected)[:8]}, duplicati={len(passed)-len(actual)}")
+
+# Identità guest del primo draw CStage, indipendente dall'ordine in shaderlist.h.
+STAGE_PIXEL_KEY=(1,0x71525aef38fb9ce4,0xbdb4bf81,1935)
+
 def write_scene_contract(repo,out,samples):
     # Le due sorgenti provengono dall'audit già verificato della lista
     # originale: VS65 (ATTR0/3/9) e PS22 (t0 * diffuse).
@@ -137,6 +149,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="xenos-pack-") as temp:
         tmp=Path(temp);srcdir=tmp/"sources"
         generated={(r["stage"],r["index"]):r for r in export_sources(args.repo.resolve(),args.cxx,tmp,srcdir)}
+        if not args.limit:
+            check_full_audit(generated,report["shaders"])
+        stage_pixel=None
         for row in report["shaders"]:
             if row["status"]!="xenos-pass":continue
             stage,index=row["stage"],row["index"]
@@ -159,6 +174,10 @@ def main():
                     if (u,t)!=expected:raise ShaderError("scene probe: binding shader effettivo cambiato")
                     scene_samples[stage]=source
                 source_key=(0 if stage=="vs" else 1,fnv(source),zlib.crc32(source),len(source))
+                if source_key==STAGE_PIXEL_KEY:
+                    if (u,t,s)!=(2,1,[0,255,255,255]):
+                        raise ShaderError("CStage: attesi b1, t0 e s0")
+                    stage_pixel=source
                 if source_key in keys:
                     if keys[source_key]!=sha(source):raise ShaderError("collisione source")
                     continue
@@ -181,6 +200,11 @@ def main():
             except (ShaderError,OSError,KeyError,SystemExit) as exc:
                 failures.append({"stage":stage,"index":index,"error":str(exc)})
     if not entries:raise ShaderError("catalogo vuoto: audit con --keep-compiled?")
+    if not args.limit:
+        if stage_pixel is None or STAGE_PIXEL_KEY not in keys:
+            raise ShaderError("pixel shader CStage mancante nel catalogo Xenos")
+        # Il probe XEX esistente prova ora il lookup che falliva nel primo draw.
+        samples["ps"]=stage_pixel
     extra_files=[]
     if args.include_present and not args.limit:
         write_scene_contract(args.repo.resolve(),args.out,scene_samples)

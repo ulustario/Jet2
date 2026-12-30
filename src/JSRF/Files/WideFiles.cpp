@@ -2,10 +2,14 @@
 #include "Xbox360Motion.hpp"
 #include "Xbox360Camera.hpp"
 #include "Xbox360MiscBin.hpp"
+#include "Xbox360PlayerBin.hpp"
 #endif
 #include <string.h>
 #include "WideFiles.hpp"
 #include "../Core/KeyframeAnimation.hpp"
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#include "PlayerFile.hpp"
+#endif
 
 // Structures built from a file's bytes. WideOwn records them, and WideBlockFreed, called on every free by the host,
 // deletes them with the file's block. The list is sorted by address in the file, so a block's entries are one run.
@@ -246,6 +250,15 @@ CameraAnim * WideLoadCameraSized(const CameraDisc * disc, UINT entrySize, UINT p
 }
 
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideParsePlayerBin(const void * data, UINT size, PlayerStatsBlock * &stats, PlayerTables * &tables,
+	Motion * (&motions)[0x149], CameraAnim * (&cameras)[4]) {
+	static_assert(offsetof(PlayerStatsBlock, animationParts)==0xB58 && sizeof(PlayerStatsBlock)==0x2D68);
+	static_assert(offsetof(PlayerTables, frameFlagLists)==0x900 && sizeof(PlayerTables)==0xAF4);
+	static_assert(sizeof(ColliderSpherePart)==0x24);
+	return jet2::xbox360::disc::load_player_bin<Motion, BoneKeys, D3DVECTOR, AngleTriple,
+		CameraAnim, CameraPath, CameraKeyVector, CameraKeyValue>(data,size,stats,tables,motions,cameras,
+		[](const void * source, void * built) { WideOwn(source,built); });
+}
 bool WideParseMiscBin(const void * data, UINT size, Motion * (&motions)[9], CameraAnim * (&cameras)[5]) {
 	return jet2::xbox360::disc::load_misc_animations<Motion, BoneKeys, D3DVECTOR, AngleTriple,
 		CameraAnim, CameraPath, CameraKeyVector, CameraKeyValue>(data, size, motions, cameras,

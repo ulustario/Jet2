@@ -43,4 +43,5 @@ cmake -S "$root" -B "$out/probe" -G Ninja \
     -DSDL3_DIR="$(dirname "${configs[0]}")" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$out/probe"
 test -s "$out/probe/jet2_audio_probe.xex"
-sha256sum "$out/probe/jet2_audio_probe.xex"
+test -s "$out/probe/jet2_pad_probe.xex"
+sha256sum "$out/probe/jet2_audio_probe.xex" "$out/probe/jet2_pad_probe.xex"

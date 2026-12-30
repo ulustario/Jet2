@@ -8,6 +8,7 @@
 // A buffer's play cursor is the mixer's position. The streaming code (CRI's ADX) writes behind it.
 #include "audio_endian.h"
 #include "audio_wav.h"
+#include "audio_pcm.h"
 #ifdef JET2_XBOX360_TARGET
 #include "xbox360/audio_output.hpp"
 #endif
@@ -158,6 +159,11 @@ struct Buffer {
 	std::vector<BYTE> owned;
 	DWORD flags = 0;
 	WORD tag = 1, channels = 1, bits = 16;
+#ifdef JET2_XBOX360_TARGET
+    // Le API DirectSound dell'Xbox leggono PCM LE. Solo il produttore
+    // CRI mwlDsSetupBuf dichiara che il suo buffer contiene Sint16 nativi.
+    soundbytes::Pcm16Order pcmOrder=soundbytes::Pcm16Order::DiscLittle;
+#endif
 	DWORD rate = RATE;
 	DWORD loopStart = 0, loopLength = 0;
 	bool playing = false, looping = false;
@@ -1014,10 +1020,15 @@ void Sample(Buffer & b, long long frame, float & left, float & right) {
 		left = b.decoded[frame % 64][0] * (1.0f / 32768.0f);
 		right = b.decoded[frame % 64][1] * (1.0f / 32768.0f);
 	} else if (b.bits == 16) {
-		// PCM in RAM: un decoder può aver già scritto campioni nativi. Non scambiare qui globalmente.
+#ifdef JET2_XBOX360_TARGET
+        const BYTE* s=b.data+(size_t)frame*b.channels*2;
+        left=soundbytes::pcm16_unit(s,b.pcmOrder);
+        right=b.channels>1?soundbytes::pcm16_unit(s+2,b.pcmOrder):left;
+#else
 		const SHORT * s = (const SHORT *)b.data + (size_t)frame * b.channels;
 		left = s[0] * (1.0f / 32768.0f);
 		right = b.channels > 1 ? s[1] * (1.0f / 32768.0f) : left;
+#endif
 	} else {
 		const BYTE * s = b.data + (size_t)frame * b.channels;
 		left = (s[0] - 128) * (1.0f / 128.0f);
@@ -1663,6 +1674,16 @@ HRESULT __stdcall IDirectSound_CreateSoundBuffer(void *, const BufferDesc * desc
 	*out = b;
 	return S_OK;
 }
+
+#ifdef JET2_XBOX360_TARGET
+// Chiamata dal produttore CRI subito dopo CreateSoundBuffer, prima del play.
+void HostSoundPCMNative(void* opaque) {
+    auto* b=static_cast<Buffer*>(opaque);
+    if (!b) return;
+    Locked lock;
+    if (b->tag==1 && b->bits==16) b->pcmOrder=soundbytes::Pcm16Order::Native;
+}
+#endif
 
 ULONG __stdcall IDirectSoundBuffer_AddRef(Buffer * b) { return InterlockedIncrement(&b->refs); }
 

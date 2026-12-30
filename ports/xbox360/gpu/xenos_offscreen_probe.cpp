@@ -1,5 +1,8 @@
 // Prova reale Vulkan4Xenon (no SDL, no surface/swapchain, no asset o shader).
 #include "xenos_device.hpp"
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+#include "xenos_indexed_scene.hpp"
+#endif
 #ifdef JET2_XENOS_TEXTURE_PROBE
 #include "xenos_texture.hpp"
 #endif
@@ -37,6 +40,9 @@ struct Resources {
     VkCommandBuffer cmd=VK_NULL_HANDLE;
     VkFence fence=VK_NULL_HANDLE;
     bool submission_uncertain=false;
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    IndexedScene scene{};
+#endif
 #ifdef JET2_XENOS_TEXTURE_PROBE
     TexturePipeline textures{};
 #endif
@@ -64,6 +70,9 @@ struct Resources {
             textures.destroy(d);
 #endif
             if (framebuffer) vkDestroyFramebuffer(d,framebuffer,nullptr);
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+            scene.destroy(d);
+#endif
             if (pass) vkDestroyRenderPass(d,pass,nullptr);
             if (buffer) vkDestroyBuffer(d,buffer,nullptr);
             if (buffer_memory) vkFreeMemory(d,buffer_memory,nullptr);
@@ -164,6 +173,18 @@ bool make_resources(Resources& s, VkPhysicalDevice physical) {
     subpass.pipelineBindPoint=VK_PIPELINE_BIND_POINT_GRAPHICS;
     subpass.colorAttachmentCount=1;
     subpass.pColorAttachments=&color;
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    if(!ok("D24S8 depth attachment",create_depth(d,physical,{side,side},s.scene)))return false;
+    VkAttachmentDescription attachments[2]{attachment,{}};
+    attachments[1].format=VK_FORMAT_D24_UNORM_S8_UINT;
+    attachments[1].samples=VK_SAMPLE_COUNT_1_BIT;
+    attachments[1].loadOp=VK_ATTACHMENT_LOAD_OP_CLEAR;attachments[1].storeOp=VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachments[1].stencilLoadOp=VK_ATTACHMENT_LOAD_OP_CLEAR;attachments[1].stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachments[1].initialLayout=VK_IMAGE_LAYOUT_UNDEFINED;
+    attachments[1].finalLayout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    VkAttachmentReference depth_ref{1,VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
+    subpass.pDepthStencilAttachment=&depth_ref;
+#endif
     VkSubpassDependency dependency{};
     dependency.srcSubpass=0;
     dependency.dstSubpass=VK_SUBPASS_EXTERNAL;
@@ -175,6 +196,9 @@ bool make_resources(Resources& s, VkPhysicalDevice physical) {
     pass.sType=VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
     pass.attachmentCount=1;
     pass.pAttachments=&attachment;
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    pass.attachmentCount=2;pass.pAttachments=attachments;
+#endif
     pass.subpassCount=1;
     pass.pSubpasses=&subpass;
     pass.dependencyCount=1;
@@ -185,6 +209,10 @@ bool make_resources(Resources& s, VkPhysicalDevice physical) {
     fb.renderPass=s.pass;
     fb.attachmentCount=1;
     fb.pAttachments=&s.view;
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    VkImageView views[]{s.view,s.scene.depth_view};
+    fb.attachmentCount=2;fb.pAttachments=views;
+#endif
     fb.width=side;
     fb.height=side;
     fb.layers=1;
@@ -200,6 +228,10 @@ bool make_resources(Resources& s, VkPhysicalDevice physical) {
     }
     if(!ok("texture pipeline, images and descriptors",create_textures(d,physical,s.pass,{side,side},s.textures)))return false;
     xsdk_log_write("XENON_TEXTURE PASS: native textures and sampler descriptors");
+#endif
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    if(!ok("indexed depth/blend pipelines",create_scene(d,physical,s.pass,{side,side},s.scene)))return false;
+    xsdk_log_write("XENON_GEOMETRY PASS: D24S8, indexed buffers, opaque and transparent pipelines");
 #endif
     VkCommandPoolCreateInfo pool{};
     pool.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -243,12 +275,20 @@ void record_clear(const Resources& s, unsigned frame, float red, float green, fl
     pass.renderArea={{0,0},{side,side}};
     pass.clearValueCount=1;
     pass.pClearValues=&clear;
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    VkClearValue clears[2]{clear,{}};
+    clears[1].depthStencil={1,0};
+    pass.clearValueCount=2;pass.pClearValues=clears;
+#endif
     vkCmdBeginRenderPass(s.cmd,&pass,VK_SUBPASS_CONTENTS_INLINE);
 #ifdef JET2_XENOS_TRIANGLE_PROBE
     if (frame==0) draw_triangle(s.cmd,s.triangle);
 #endif
 #ifdef JET2_XENOS_TEXTURE_PROBE
     draw_texture(s.cmd,s.textures,frame);
+#endif
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    if(frame==0)draw_indexed_scene(s.cmd,s.scene);
 #endif
     vkCmdEndRenderPass(s.cmd);
     VkBufferImageCopy copy{};
@@ -267,8 +307,8 @@ bool render(Resources& s) {
     for(unsigned f=0;f<texture_count;++f) record_clear(s,f,0,0,0);
 #else
     // Due resolve reali con colori differenti. Non è vkCmdClearColorImage (CPU).
-#ifdef JET2_XENOS_TRIANGLE_PROBE
-    record_clear(s,0,0,0,0); // fondo nero, sopra il triangolo RGB
+#if defined(JET2_XENOS_TRIANGLE_PROBE)||defined(JET2_XENOS_GEOMETRY_PROBE)
+    record_clear(s,0,0,0,0); // fondo nero con geometria
 #else
     record_clear(s,0,1,0,0); // rosso: BGRA 00 00 FF FF
 #endif
@@ -339,7 +379,12 @@ bool verify(Resources& s) {
     const std::uint8_t patterns[2][4]={{0,0,255,255},{255,255,0,255}};
     unsigned mismatches=0;
     if (!bytes) return false;
-#ifdef JET2_XENOS_TRIANGLE_PROBE
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    const auto verdict=check_scene(bytes,frame_bytes);
+    mismatches=verdict.errors;
+    xsdk_log_write("XENON_GEOMETRY pixels: checked=%u errors=%u",verdict.checked,verdict.errors);
+    for(unsigned f=1;f<2;++f)for(unsigned p=0;p<side*side;++p) {
+#elif defined(JET2_XENOS_TRIANGLE_PROBE)
     const auto verdict=check_triangle(bytes,frame_bytes);
     mismatches=verdict.errors;
     xsdk_log_write("XENON_SHADER pixels: inside=%u outside=%u coverage=%u errors=%u",
@@ -356,7 +401,9 @@ bool verify(Resources& s) {
         }
     }
     // Esporta i pixel effettivamente letti dal render target (non un'immagine sintetica).
-#ifdef JET2_XENOS_TRIANGLE_PROBE
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    FILE* ppm=std::fopen("game:\\jet2_geometry_readback.ppm","wb");
+#elif defined(JET2_XENOS_TRIANGLE_PROBE)
     FILE* ppm=std::fopen("game:\\jet2_shader_readback.ppm","wb");
 #else
     FILE* ppm=std::fopen("game:\\jet2_gpu_readback.ppm","wb");
@@ -373,7 +420,9 @@ bool verify(Resources& s) {
             if (std::fwrite(row,1,sizeof(row),ppm)!=sizeof(row)) written=false;
         }
         if (std::fclose(ppm)!=0) written=false;
-#ifdef JET2_XENOS_TRIANGLE_PROBE
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+        xsdk_log_write(written?"XENON_GEOMETRY IMAGE: jet2_geometry_readback.ppm":"XENON_GEOMETRY IMAGE FAIL: write");
+#elif defined(JET2_XENOS_TRIANGLE_PROBE)
         xsdk_log_write(written?"XENON_SHADER IMAGE: jet2_shader_readback.ppm":"XENON_SHADER IMAGE FAIL: write");
 #else
         xsdk_log_write(written?"XENON_GPU IMAGE: jet2_gpu_readback.ppm":"XENON_GPU IMAGE FAIL: write");
@@ -388,7 +437,9 @@ bool verify(Resources& s) {
 }
 } // namespace
 
-#ifdef JET2_XENOS_TEXTURE_PROBE
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+int run_xenos_geometry_probe() {
+#elif defined(JET2_XENOS_TEXTURE_PROBE)
 int run_xenos_texture_probe() {
 #elif defined(JET2_XENOS_TRIANGLE_PROBE)
 int run_xenos_triangle_probe() {
@@ -402,7 +453,9 @@ int run_xenos_offscreen_probe() {
     if (!ok("device+queue",create_device(vkGetInstanceProcAddr,r.instance,physical,VK_NULL_HANDLE,{},r.device))) return 1;
     xsdk_log_write("XENON_GPU PASS: Vulkan device + graphics queue (offscreen)");
     if (!make_resources(r,physical) || !render(r) || !verify(r)) return 1;
-#ifdef JET2_XENOS_TEXTURE_PROBE
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+    xsdk_log_write("XENON_GEOMETRY PASS: uint16/uint32 indices, firstIndex, baseVertex, depth rejection and alpha blend");
+#elif defined(JET2_XENOS_TEXTURE_PROBE)
     xsdk_log_write("XENON_TEXTURE PASS: sampled BGRA8 BC1 BC2 BC3, color and alpha readback");
 #elif defined(JET2_XENOS_TRIANGLE_PROBE)
     xsdk_log_write("XENON_SHADER PASS: RGB triangle, guarded coverage, interpolation and cyan control");
@@ -412,7 +465,9 @@ int run_xenos_offscreen_probe() {
     return 0;
 }
 #ifndef JET2_INTEGRATED_GPU_PROBE
-#ifdef JET2_XENOS_TEXTURE_PROBE
+#ifdef JET2_XENOS_GEOMETRY_PROBE
+int main() { return run_xenos_geometry_probe(); }
+#elif defined(JET2_XENOS_TEXTURE_PROBE)
 int main() { return run_xenos_texture_probe(); }
 #elif defined(JET2_XENOS_TRIANGLE_PROBE)
 int main() { return run_xenos_triangle_probe(); }

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 using BOOL=int32_t;
 using BYTE=unsigned char;
+using UINT=uint32_t;
 using FLOAT=float;
 constexpr BOOL TRUE=1, FALSE=0;
 constexpr DWORD MEM_COMMIT=0x1000, MEM_RESERVE=0x2000, MEM_RELEASE=0x8000, PAGE_READWRITE=4;

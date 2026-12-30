@@ -1,0 +1,13 @@
+#pragma once
+// Il GCC PPC utilizza la convenzione di chiamata nativa unica.
+#define __fastcall
+#define __stdcall
+#define __cdecl
+#define WINAPI
+#define CALLBACK
+#define APIENTRY
+// Attributi di dichiarazione compatibili, non alterare in silenzio gli altri.
+#define __declspec(x) JET2_CORE_DECLSPEC_##x
+#define JET2_CORE_DECLSPEC_align(n) __attribute__((aligned(n)))
+#define JET2_CORE_DECLSPEC_novtable
+#define JET2_CORE_DECLSPEC_selectany __attribute__((weak))

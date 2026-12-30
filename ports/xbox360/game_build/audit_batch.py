@@ -23,6 +23,10 @@ def main():
     prepared = args.prepared.resolve()
     manifest = json.loads((prepared / "manifest.json").read_text())
     root = prepared / "src"
+    compat = prepared / "compat"
+    for name, digest in manifest["legacy_headers"].items():
+        if hashlib.sha256((compat / "jet2_legacy" / name).read_bytes()).hexdigest() != digest:
+            raise ValueError("Dichiarazione legacy alterata: " + name)
     shim = Path(__file__).resolve().parent / "include"
     records = {r["path"]: r for r in manifest["files"]}
     units = manifest["candidate_batch"]
@@ -36,8 +40,8 @@ def main():
         def compile_one(rel):
             obj = Path(temp) / (hashlib.sha256(rel.encode()).hexdigest() + ".o")
             cmd = [args.compiler, "-std=c++17", "-Wno-write-strings",
-                   "-fkeep-inline-functions", "-ffp-contract=off", "-fno-strict-aliasing",
-                   "-fmax-errors=5", "-I" + str(shim), *args.flag, "-c", str(root / rel),
+                   "-fkeep-inline-functions", "-ffunction-sections", "-fdata-sections", "-ffp-contract=off", "-fno-strict-aliasing",
+                   "-fmax-errors=5", "-I" + str(shim), "-I" + str(compat), "-I" + str(compat / "jet2_legacy"), "-include", "xtl_calling.hpp", *args.flag, "-c", str(root / rel),
                    "-o", str(obj)]
             try:
                 p = subprocess.run(cmd, text=True, errors="replace", capture_output=True, timeout=90)

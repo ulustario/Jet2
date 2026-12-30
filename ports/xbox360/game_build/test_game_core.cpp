@@ -4,6 +4,7 @@
 #include "CharacterSoundTables.hpp"
 int test_graph();
 int test_regions();
+int test_abi();
 #include <cstdio>
 #include <cstring>
 #ifndef JET2_CORE_HOST
@@ -33,6 +34,12 @@ int main() {
         FlagsLeftLine(7) != 5 || FlagsLeftLine(8) != 0xb) return 7;
     if (int status = test_graph()) return 20 + status;
     if (int status = test_regions()) return 40 + status;
+    if (int status = test_abi()) return 60 + status;
+#ifdef JET2_CORE_HOST
+    std::puts("JET2_XTL_ABI PASS: integers, GUID, COM");
+#else
+    xsdk_log_write("JET2_XTL_ABI PASS: integers, GUID, COM");
+#endif
 #ifdef JET2_CORE_HOST
     std::puts("JET2_GAME_REGIONS PASS: box, challenge, exit name");
 #else

@@ -31,13 +31,13 @@ I cinque marker del core host confermano FRNG/KeyNames, HUD e GraphSearch, regio
 - `jet2_360_gpu`: backend Vulkan4Xenon reale, pack shader pubblico generato offline e WSI `CreateXenosDisplay(false)`. Offscreen rimane test separato, non falso display.
 - `jet2_360_host_audio`: SDL-xenon statico e backend reale. `jet2_game_audio_init_probe` riusa gli archivi dello stesso build.
 
-## Verifiche ancora richieste, in ordine
+## Stato del collegamento e verifiche residue
 
-1. Compilazione PPC dell'intero gruppo native-data, renderer, audio C++, alias (incluso factory CSoundBuffer), con errori compatti per sottogruppo. Il run 52770368316 ha riportato core e codec compilati, native-data/renderer inventory in errore; dettagli da log completi. Nessun claim di PPC per 279+5 fino a nuovo run.
-2. Link dell'XEX **main originale** con provider veri, senza il meccanismo desktop PARTIAL/stub. Se restano simboli irrisolti, correggere e attribuire al provider reale; non inserire ritorni zero generici.
-3. Primo avvio asset-free controllato: se mancano font o game files, report esplicito, non crash; non equivale al titolo avviato.
-4. Primo frame su hardware reale con risorse legalmente ottenute dalla copia dell'utente, poi menu, loading stage, gameplay, audio e salvataggi.
-5. Confronto fluidità e resa del gioco originale. Solo dopo stabilità comprovata, valutare miglioramenti entro i limiti concordati.
+La [build del batch 35](https://github.com/ulustario/Jet2/actions/runs/52821595772/job/163508570219) compila e collega il main e gli archivi nativi. Il [batch 36](https://github.com/ulustario/Jet2/actions/runs/52824094041) incorpora il controllo dei dati di avvio nel candidato hardware e corregge il riferimento alle parti della sfera. Le due prove senza risorse valide usano esattamente il binario del candidato.
+
+1. Verificare che l’errore di apertura e il font troncato producano i codici previsti e che il percorso valido prosegua.
+2. Avviare il candidato con una copia locale e verificare presentazione, menu, ingresso in missione, audio, input e salvataggi.
+3. Misurare fluidità, latenza e stabilità su Xbox 360 fisica.
 
 ## Risparmio build
 

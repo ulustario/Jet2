@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 20:17 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 20:32 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,9 +10,9 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-**Batch 35 in corso** · [codice 611402ad](https://github.com/ulustario/Jet2/commit/611402adc6993918cbee0f29ef6f5a3d3f1b35b9) · [run 52821595772](https://github.com/ulustario/Jet2/actions/runs/52821595772). I test locali di script, collisioni e risorse sintetiche sono riusciti. La verifica PowerPC riguarda lo spawn dello slot 4, il contatto col pavimento e la rimozione prima del rilascio delle risorse.
+**Batch 36 in corso** · [codice 5b4ca3fc](https://github.com/ulustario/Jet2/commit/5b4ca3fc5b1b1ea7a3fecf6a104efa151090ba38) · [run 52824094041](https://github.com/ulustario/Jet2/actions/runs/52824094041). Nel batch 35 sono riusciti 31 job su 32. Lo spawn è arrivato al costruttore del collider, dove un offset relativo è stato letto come indirizzo. La correzione PPC32 è in prova insieme al controllo iniziale dei file nell’XEX principale.
 
-Ultima campagna completata con successo, [batch 34, 31/31 job](https://github.com/ulustario/Jet2/actions/runs/52818542326). Frame e collisioni di CStage verificati separatamente. Restano da provare l'avvio completo e la console fisica.
+L’[ultimo candidato del batch 35](https://github.com/ulustario/Jet2/actions/runs/52821595772/artifacts/18271010388) precede la correzione. Non usarlo per validare il gameplay. Restano da provare il gioco completo con una copia locale e la console fisica.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -23,7 +23,7 @@ Ultima campagna completata con successo, [batch 34, 31/31 job](https://github.co
 | CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
 | Grafica | [CStage su Xenia](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569), due catture offscreen 640×480 corrette. Catalogo Xenos verificato nella campagna 33. | Ulteriori stati di rendering, dati reali, uscita video e prestazioni sulla console |
 | Collisioni | [Pavimento CStage](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) verificato con due contatti e tre casi negativi. Vertici a passo 16 byte. | Primo aggiornamento della fisica del player e collaudo con livelli reali |
-| Attore sintetico | Dati verificati su host, test separato su Xenia predisposto nel batch 35. | Confermare creazione, fisica, rimozione e rilascio sul target |
+| Attore sintetico | Risorse caricate, crash del batch 35 localizzato nel collider. Correzione in prova. | Confermare creazione, fisica, rimozione e rilascio sul target |
 | Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | inizializzazione audio e controller legacy PASS in Xenia; integrazione del flusso reale e verifica con risorse originali residue |
 | Gioco completo | XEX completo candidato collegato, bootstrap/Init/missione sintetica provati; gioco completo non ancora verificato | avvio da copia locale, menu, ingresso in scena, gameplay e console reale |
 
@@ -186,6 +186,18 @@ Il parser e il generatore del pavimento usano quattro float per vertice. Il file
 Il [nuovo XEX sintetico](https://github.com/ulustario/Jet2/blob/611402adc6993918cbee0f29ef6f5a3d3f1b35b9/ports/xbox360/game_build/SYNTHETIC_PLAYER_SPAWN.md) usa la missione a setup 3 e il normale scheduler. Il [controllo](https://github.com/ulustario/Jet2/blob/611402adc6993918cbee0f29ef6f5a3d3f1b35b9/ports/xbox360/game_build/player_spawn_oracle.hpp) segue l’ID assegnato al figlio dello slot 4. Misura il contatore dei frame e i contatti effettivi col pavimento. Richiede che CMD77 rimuova le azioni prima di CMD59 e CMD66, con due attese separate da 60 tick e verifica finale di texture, banchi, registrazioni e chiusura.
 
 GCC host con ASan e UBSan ha superato le prove di Stage.bin, frame, pavimento, fixture di spawn e isolamento degli output. Controllate anche la sintassi C++ delle quattro varianti e la matrice del workflow. [Compilazione PowerPC](https://github.com/ulustario/Jet2/actions/runs/52821595772/job/163508570219) avviata. Nessun risultato runtime attribuito al test in questa fase.
+
+### Esito del batch 35 — 30 dicembre 2026
+
+[31/32 job riusciti](https://github.com/ulustario/Jet2/actions/runs/52821595772). La [build PowerPC](https://github.com/ulustario/Jet2/actions/runs/52821595772/job/163508570219) ha prodotto l’eseguibile principale e il [pacchetto isolato di spawn](https://github.com/ulustario/Jet2/actions/runs/52821595772/artifacts/18270847398). I 19 file del manifest di missione coincidono con quelli generati localmente, per dimensione, SHA-256 e contenuto. Il controllo host ha respinto nove variazioni dello script o dei marker, inclusi slot di rimozione errato, durate e flag alterati.
+
+Il [job di spawn](https://github.com/ulustario/Jet2/actions/runs/52821595772/job/163511142126) ha completato setup3, CMD45 e CMD52. Nel [dump di Xenia](https://github.com/ulustario/Jet2/actions/runs/52821595772/artifacts/18271416813), PC `0x826B9EE4` corrisponde a `copy_forward`, LR `0x826B9F1C` a `memcpy` e il ritorno `0x823E752C` a `CSysColiManager::createColliderSphere`. Il registro r4 contiene l’offset `0x2D68` invece del puntatore alla prima parte. r5 vale `0x24`, la dimensione di una parte. Nessuna attestazione di fisica o rimozione in questa run.
+
+### Batch 36 — 30 dicembre 2026, 20:32 CET
+
+Il [loader](https://github.com/ulustario/Jet2/blob/5b4ca3fc5b1b1ea7a3fecf6a104efa151090ba38/src/JSRF/Files/Xbox360PlayerBin.hpp) ora risolve su PPC32 i riferimenti di collider e liste dei flag dopo la validazione delle sezioni e prima della pubblicazione. Il test host ASan/UBSan ha verificato basi distinte, campi nulli, record inattivi e dati originali invariati. [Prova su target](https://github.com/ulustario/Jet2/actions/runs/52824094041) avviata.
+
+Il [controllo di avvio](https://github.com/ulustario/Jet2/blob/5b4ca3fc5b1b1ea7a3fecf6a104efa151090ba38/ports/xbox360/game_build/include/native_boot_media.hpp) precede la creazione del dispositivo. L’XEX principale richiede diagnosi ed esito 24 senza dati e 25 con un font corto. Nel test di sequenza i quattro file sintetici devono superare il controllo e il motore deve completare Init. Nessuna ISO o risorsa commerciale pubblicata.
 
 ## Verifiche ancora aperte
 

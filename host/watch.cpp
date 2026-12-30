@@ -3,6 +3,9 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include "host.h"
+#ifdef JET2_XBOX360_TARGET
+#include "xbox360/game_heap.hpp"
+#endif
 
 extern "C" void * HostLowAlloc(void * address, SIZE_T bytes, DWORD type, DWORD protect);   // posix/memory.cpp
 
@@ -68,8 +71,17 @@ extern "C" int __stdcall HostVirtualFree(void * address, SIZE_T bytes, DWORD typ
 	return VirtualFree(address, bytes, type);
 }
 
+#ifdef JET2_XBOX360_TARGET
+extern "C" void * __stdcall HostHeapAlloc(HANDLE, DWORD, SIZE_T bytes) {
+	return jet2::xbox360::GameHeapAllocate(bytes);
+}
+extern "C" int __stdcall HostHeapFree(HANDLE, DWORD, void * p) {
+	return jet2::xbox360::GameHeapRelease(p) ? TRUE : FALSE;
+}
+#else
 extern "C" void * __stdcall HostHeapAlloc(HANDLE, DWORD, SIZE_T bytes) { return malloc(bytes); }   // zeroed (crt.cpp)
 extern "C" int __stdcall HostHeapFree(HANDLE, DWORD, void * p) {
 	free(p);
 	return TRUE;
 }
+#endif

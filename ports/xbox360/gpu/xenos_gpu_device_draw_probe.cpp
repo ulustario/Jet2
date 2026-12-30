@@ -55,6 +55,14 @@ int main() {
             std::fclose(f);
         }
     }
+    gpu::XenosReuseStats reuse{};
+    if(!gpu::XenosReadReuseStats(dev,reuse)||reuse.pipeline_hits!=1||reuse.pipeline_misses!=1||reuse.pipeline_entries!=1||
+       reuse.sampler_hits!=1||reuse.sampler_misses!=1||reuse.sampler_entries!=1||reuse.uniform_allocations!=1||
+       reuse.uniform_retained_bytes!=256)++errors;
+    std::printf("XENON DEVICE REUSE: pipeline hits=%llu misses=%llu sampler hits=%llu misses=%llu uniform_allocs=%llu bytes=%llu\n",
+        static_cast<unsigned long long>(reuse.pipeline_hits),static_cast<unsigned long long>(reuse.pipeline_misses),
+        static_cast<unsigned long long>(reuse.sampler_hits),static_cast<unsigned long long>(reuse.sampler_misses),
+        static_cast<unsigned long long>(reuse.uniform_allocations),static_cast<unsigned long long>(reuse.uniform_retained_bytes));
     const auto counts=v4x_shader_counts();
     if(counts.compiled||counts.read)++errors;
     dev->Release(geometry);dev->Release(texture);dev->Release(target);delete dev;

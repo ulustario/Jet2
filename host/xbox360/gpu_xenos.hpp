@@ -14,4 +14,13 @@ struct XenosPresentCounters {
 };
 bool XenosReadPresentCounters(Device*,XenosPresentCounters&);
 bool XenosWaitVBlank(Device*,std::uint32_t previous,std::uint32_t timeout_ms,XenosPresentCounters&);
+// Contatori diagnostici, solo per Device delle factory Xenos. Retention
+// limitata per oggetti e due buffer uniform; non misura frame rate.
+struct XenosReuseStats {
+    std::uint64_t pipeline_hits=0,pipeline_misses=0,pipeline_evictions=0;
+    std::uint64_t sampler_hits=0,sampler_misses=0,sampler_evictions=0;
+    std::uint64_t uniform_allocations=0,uniform_retained_bytes=0;
+    std::uint32_t pipeline_entries=0,sampler_entries=0;
+};
+bool XenosReadReuseStats(Device*,XenosReuseStats&);
 }

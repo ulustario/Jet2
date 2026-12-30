@@ -847,7 +847,7 @@ BOOL SetWaitableTimer(HANDLE handle, const LARGE_INTEGER * due, LONG, void *, vo
 	return TRUE;
 }
 
-DWORD WaitForMultipleObjectsEx(DWORD count, const HANDLE * handles, BOOL all, DWORD milliseconds, BOOL alertable) {
+static DWORD WaitObjectsInternal(DWORD count, const HANDLE * handles, BOOL all, DWORD milliseconds, BOOL alertable) {
 	Thread * self = Self();
 	uint64_t deadline = milliseconds == INFINITE ? 0 : Nanoseconds() + (uint64_t)milliseconds * 1000000ull;
 	std::deque<Apc> calls;
@@ -863,6 +863,9 @@ DWORD WaitForMultipleObjectsEx(DWORD count, const HANDLE * handles, BOOL all, DW
 			uint64_t now = Nanoseconds(), next = deadline;
 			DWORD ready = 0, first = count;
 			bool bad = false;
+#ifdef JET2_XBOX360_TARGET
+            DWORD waitError=ERROR_INVALID_HANDLE;
+#endif
 			for (DWORD i = 0; i < count; i++) {
 				Object * object = Find(handles[i]);
 				bool is = false;
@@ -874,12 +877,20 @@ DWORD WaitForMultipleObjectsEx(DWORD count, const HANDLE * handles, BOOL all, DW
 					is = timer->set && now >= timer->due;
 					if (timer->set && !is && (!next || timer->due < next)) next = timer->due;
 				}
+#ifdef JET2_XBOX360_TARGET
+                // Il provider implementa eventi, thread e timer, non mutex
+                // abbandonati o attesa su file. Non falsificare TIMEOUT.
+                else if(object){bad=true;waitError=50;} // ERROR_NOT_SUPPORTED
+#endif
 				if (is) {
 					ready++;
 					if (first == count) first = i;
 				}
 			}
 			if (bad) {
+#ifdef JET2_XBOX360_TARGET
+                self->lastError=waitError;
+#endif
 				result = WAIT_FAILED;
 				break;
 			}
@@ -903,6 +914,16 @@ DWORD WaitForMultipleObjectsEx(DWORD count, const HANDLE * handles, BOOL all, DW
 	return result;
 }
 
+DWORD WaitForMultipleObjectsEx(DWORD count, const HANDLE * handles, BOOL all, DWORD milliseconds, BOOL alertable) {
+#ifdef JET2_XBOX360_TARGET
+    if(!count||count>MAXIMUM_WAIT_OBJECTS||!handles) {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return WAIT_FAILED;
+    }
+#endif
+    return WaitObjectsInternal(count,handles,all,milliseconds,alertable);
+}
+
 DWORD WaitForMultipleObjects(DWORD count, const HANDLE * handles, BOOL all, DWORD milliseconds) {
 	return WaitForMultipleObjectsEx(count, handles, all, milliseconds, FALSE);
 }
@@ -913,7 +934,7 @@ DWORD WaitForSingleObject(HANDLE handle, DWORD milliseconds) { return WaitForMul
 
 DWORD SleepEx(DWORD milliseconds, BOOL alertable) {
 	if (alertable) {
-		DWORD result = WaitForMultipleObjectsEx(0, nullptr, FALSE, milliseconds, TRUE);
+		DWORD result = WaitObjectsInternal(0, nullptr, FALSE, milliseconds, TRUE);
 		return result == WAIT_IO_COMPLETION ? WAIT_IO_COMPLETION : 0;
 	}
 	sys::Rest((uint64_t)milliseconds * 1000000ull);

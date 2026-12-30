@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 17:30 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 17:36 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,7 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-Ultima campagna [52789979872](https://github.com/ulustario/Jet2/actions/runs/52789979872), [commit 649ff313](https://github.com/ulustario/Jet2/commit/649ff31355bc7e43da6a3dfd626dd93724d25479): audit shader riuscito; 18 job Xenia indipendenti riusciti. Core, loader e renderer precedentemente compilati sono confermati; il gate hardware integrato è ora effettivamente tentato e resta bloccato in compilazione dell'input legacy e costanti ABI. **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a compilazione riuscita. Il ramo principale resta invariato.
+Ultima campagna [52792038301](https://github.com/ulustario/Jet2/actions/runs/52792038301), [commit 08fd3ab1](https://github.com/ulustario/Jet2/commit/08fd3ab178fa9b677cc8915cbe0655655625a355): audit shader riuscito, 18 job Xenia indipendenti riusciti. Core, loader, renderer originale e ora archivio audio/input compilati; il gate hardware integrato resta bloccato su tre errori del livello renderer host, prima del linker. **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a collegamento completo. Il ramo principale resta invariato.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -65,12 +65,14 @@ Ultima campagna [52789979872](https://github.com/ulustario/Jet2/actions/runs/527
 ## Prossimo gate di inizializzazione (ramo isolato)
 - [d210bff3](https://github.com/ulustario/Jet2/commit/d210bff3633727599ffd8889f4a83dd794651680) aggiunge un percorso distinto dal test del costruttore: fixture sintetiche per Progress, font e SYS bank 8, `CActMan::Init` e sequenza reale fino a `CTextRenderer` e prima di `StartBuildCache`. Decoder originali verificati con ASan/UBSan, incluse fixture troncate; sintassi TU host riuscita, gate PowerPC/Xenia ancora da provare. [Dossier](https://github.com/ulustario/Jet2/blob/d210bff3633727599ffd8889f4a83dd794651680/ports/xbox360/game_build/SYNTHETIC_SEQUENCE.md). Non è un titolo completo né una prova di asset reali.
 
-## Campagna 23 — 30 dicembre, 17:30 CET (in corso)
-- [Commit 08fd3ab1](https://github.com/ulustario/Jet2/commit/08fd3ab178fa9b677cc8915cbe0655655625a355), [run 52792038301](https://github.com/ulustario/Jet2/actions/runs/52792038301): correzione [input legacy](https://github.com/ulustario/Jet2/commit/6fdbf55dc1f71f40d876adfc15939a8592ecb696) tramite provider XAM esistente, tipi ABI Xbox e mappatura chiamate, gestione apertura/chiusura/rumble. Verifica sintattica host sui sorgenti staged `CGamepad/CDirectInput8/CDirectInput8Factory` riuscita (permissività LP64 host solo per cast preesistente, nessuna modifica dei flag PPC). [Costanti ABI](https://github.com/ulustario/Jet2/commit/4aed21a0335003f841777172151631e6b85bbd00) aggiunte, compilazione host staged CEventGroup riuscita. Esito PPC e link ancora da verificare.
+## Campagna 23 — 30 dicembre, 17:36 CET (risultato verificato)
+- [Commit 08fd3ab1](https://github.com/ulustario/Jet2/commit/08fd3ab178fa9b677cc8915cbe0655655625a355), [run 52792038301](https://github.com/ulustario/Jet2/actions/runs/52792038301): correzione [input legacy](https://github.com/ulustario/Jet2/commit/6fdbf55dc1f71f40d876adfc15939a8592ecb696) tramite provider XAM esistente, tipi ABI Xbox e mappatura chiamate, gestione apertura/chiusura/rumble. Verifica sintattica host sui sorgenti staged `CGamepad/CDirectInput8/CDirectInput8Factory` riuscita (permissività LP64 host solo per cast preesistente, nessuna modifica dei flag PPC). [Costanti ABI](https://github.com/ulustario/Jet2/commit/4aed21a0335003f841777172151631e6b85bbd00) aggiunte, compilazione host staged CEventGroup riuscita. Esito: archivio audio/input compilato, nessuna nuova diagnostica legacy. Il link non è ancora raggiunto.
 - Verificato separatamente su host [controllo WAIT_FAILED e regressione](https://github.com/ulustario/Jet2/commit/178503cfd33d06f52a1a629070142bd55f520e04) (tre cicli UBSan, `XENON_WAIT_ABI PASS`); da integrare nella successiva campagna insieme ai gate indipendenti, senza rilanciare inutilmente quella attuale.
 
+- [Diagnostica campagna 23](https://github.com/ulustario/Jet2/actions/runs/52792038301/artifacts/18258961673): `host/snow.cpp:487` INT_MIN non dichiarato, `host/device.cpp:1834` s_ticked non dichiarato, `host/device.cpp:4870` overload decode_indices incompatibile con `WORD*`. Tutti i fallimenti delle prove full/boot/audioinit/ADX/preinit discendono dagli stessi due TU host renderer. Correzioni assegnate, nessun errore di linker effettivo ancora disponibile.
+
 ## Errori aperti e prossima campagna
-- Verificare il nuovo adattatore API controller/input legacy e le costanti di sincronizzazione sulla toolchain PowerPC; analizzare soltanto errori effettivi rimanenti nel gate hardware. Test host e guest distinti.
+- Correggere i tre errori effettivi nei TU host renderer, integrare i gate regressione controller e bootstrap/sequence preparati e ritentare il gate hardware; analizzare soltanto errori effettivi rimanenti. Test host e guest distinti.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area

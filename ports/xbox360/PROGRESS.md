@@ -55,7 +55,7 @@ Ultima campagna [52786627024](https://github.com/ulustario/Jet2/actions/runs/527
 
 ## Campagna 21 — 30 dicembre, 17:12 CET
 - [Run 52786627024](https://github.com/ulustario/Jet2/actions/runs/52786627024): core, loader nativi effettivi (step 80), renderer (81), CRI/ADX (110) compilati; solo archivio audio/input (112) fallito. 18 job Xenia eseguiti e riusciti. Le prove grafiche non selezionate in questa campagna restano distinte da quelle riuscite nelle campagne precedenti.
-- [Diagnostica compatta](https://github.com/ulustario/Jet2/actions/runs/52786627024/artifacts/18257120499); collegamento finale hardware non ancora tentato in questo run. Correzione del blocco audio effettivo in corso.
+- [Diagnostica compatta](https://github.com/ulustario/Jet2/actions/runs/52786627024/artifacts/18257120499); collegamento finale hardware non ancora tentato in questo run. Il log riporta tre diagnostiche in due punti: `CStreamSound.cpp:685` (`GetTickCount` non dichiarato) e `RiffReader.cpp:1055` (due accessi all'implementazione privata `_Mynode` dell'iteratore VC7). Correzione in corso; va verificata sulla toolchain PowerPC.
 
 ## Errori aperti e prossima campagna
 - Isolare e correggere l'errore effettivo rimasto nell'archivio audio/input della campagna 21, verificare staging e rilanciare una singola build con diagnostiche compatte. Test host e guest distinti.

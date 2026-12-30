@@ -59,5 +59,6 @@ Nella run 52770368316, quattro step non concluse: Frame mixer, loader nativi, in
 - [Avvio sintetico del costruttore originale](progress/BOOT_SYNTHETIC.md)
 - [Stress CPU e memoria](progress/CPU_STRESS.md)
 - [Criteri di qualità, integrazione e rilascio](progress/QUALITY.md)
+- [Ricerca tecnica continua: port, toolchain e infrastruttura](progress/RESEARCH.md)
 
 Questo documento è l'indice ufficiale di avanzamento: non usa percentuali arbitrarie basate sul semplice numero di sorgenti.

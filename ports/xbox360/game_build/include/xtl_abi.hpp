@@ -222,3 +222,43 @@ extern "C" DWORD XLaunchNewImageA(const char*,LAUNCH_DATA*);
 struct SYSTEMTIME { WORD wYear,wMonth,wDayOfWeek,wDay,wHour,wMinute,wSecond,wMilliseconds; };
 static_assert(sizeof(SYSTEMTIME)==16,"ABI SYSTEMTIME");
 extern "C" void GetLocalTime(SYSTEMTIME*);
+
+// Layout concordato con host/posix/windows.h, solo il primo slot è il lock.
+struct CRITICAL_SECTION { void* lock; ULONG_PTR unused[3]; LONG LockCount,RecursionCount; HANDLE OwningThread; };
+#if defined(JET2_XBOX360_TARGET)
+static_assert(sizeof(CRITICAL_SECTION)==28 && offsetof(CRITICAL_SECTION,LockCount)==16,"ABI critical section PPC32");
+#endif
+extern "C" void InitializeCriticalSection(CRITICAL_SECTION*);
+extern "C" void EnterCriticalSection(CRITICAL_SECTION*);
+extern "C" void LeaveCriticalSection(CRITICAL_SECTION*);
+extern "C" void DeleteCriticalSection(CRITICAL_SECTION*);
+#define RtlInitializeCriticalSection InitializeCriticalSection
+#define RtlEnterCriticalSection EnterCriticalSection
+#define RtlLeaveCriticalSection LeaveCriticalSection
+inline constexpr DWORD WAIT_OBJECT_0=0, WAIT_TIMEOUT=258, WAIT_FAILED=0xffffffffu, INFINITE=0xffffffffu;
+extern "C" DWORD WaitForMultipleObjects(DWORD,const HANDLE*,BOOL,DWORD);
+extern "C" DWORD WaitForMultipleObjectsEx(DWORD,const HANDLE*,BOOL,DWORD,BOOL);
+extern "C" DWORD WaitForSingleObjectEx(HANDLE,DWORD,BOOL);
+extern "C" HANDLE CreateEventA(void*,BOOL,BOOL,const char*);
+extern "C" BOOL SetEvent(HANDLE);
+extern "C" BOOL ResetEvent(HANDLE);
+extern "C" DWORD GetCurrentThreadId();
+extern "C" DWORD SleepEx(DWORD,BOOL);
+#define GetCurrentThread() reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(-2))
+
+inline constexpr HRESULT CO_E_ALREADYINITIALIZED=static_cast<HRESULT>(0x800401f1u);
+inline constexpr HRESULT HRESULT_FROM_WIN32(DWORD code) noexcept {
+    return static_cast<HRESULT>(code)<=0 ? static_cast<HRESULT>(code) : static_cast<HRESULT>((code & 0xffffu) | 0x80070000u);
+}
+extern "C" HANDLE GetProcessHeap();
+extern "C" void* RtlAllocateHeap(HANDLE,DWORD,SIZE_T);
+#define HeapAlloc RtlAllocateHeap
+extern "C" BOOL HeapFree(HANDLE,DWORD,void*);
+extern "C" BOOL HeapDestroy(HANDLE);
+extern "C" char* lstrcpyA(char*,const char*);
+extern "C" char* lstrcatA(char*,const char*);
+extern "C" int lstrlenA(const char*);
+extern "C" int lstrcmpA(const char*,const char*);
+extern "C" int lstrcmpiA(const char*,const char*);
+extern "C" int GetThreadPriority(HANDLE);
+extern "C" BOOL SetThreadPriorityBoost(HANDLE,BOOL);

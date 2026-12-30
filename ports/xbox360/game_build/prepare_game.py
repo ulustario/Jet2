@@ -794,6 +794,7 @@ def inventory(repo, native_endian=False, native_renderer=False):
     spec.loader.exec_module(desktop)
     endian = None
     native_save = None
+    native_async = None
     render_flow = None
     if native_renderer:
         flow_path=repo / "ports/xbox360/game_build/native32_render_flow.py"
@@ -809,6 +810,11 @@ def inventory(repo, native_endian=False, native_renderer=False):
         endian = importlib.util.module_from_spec(endian_spec)
         endian_spec.loader.exec_module(endian)
         save_path=repo / "ports/xbox360/game_build/native32_save.py"
+        async_path=repo / "ports/xbox360/game_build/native32_async.py"
+        if async_path.is_file():
+            async_spec=importlib.util.spec_from_file_location("jet2_native_async",async_path)
+            native_async=importlib.util.module_from_spec(async_spec)
+            async_spec.loader.exec_module(native_async)
         if save_path.is_file():
             save_spec=importlib.util.spec_from_file_location("jet2_native_save",save_path)
             native_save=importlib.util.module_from_spec(save_spec)
@@ -828,6 +834,8 @@ def inventory(repo, native_endian=False, native_renderer=False):
             data = apply_header_fixups(rel, data)
             data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
             data = apply_core_fixups(rel, data)
+            if native_async:
+                data=native_async.apply_async_fixups(rel,data)
             if render_flow and rel in ("JSRF/Event/Action.cpp","JSRF/Event/ActMan.cpp"):
                 data=render_flow.apply_render_flow_fixups(rel,data.decode("latin1")).encode("latin1")
             # L'overlay moderno ha precedenza come nel build desktop; nessun widening x64.
@@ -855,10 +863,24 @@ def inventory(repo, native_endian=False, native_renderer=False):
                           sha256=hashlib.sha256(data).hexdigest(), input_sha256=None,
                           patched=True, replaces_original=False, reverted_overlay=False)
         sources[rel]=data
+    game_aliases = []
+    if native_endian and native_renderer:
+        alias_path=repo / "ports/xbox360/game_build/native32_game_aliases.py"
+        if not alias_path.is_file():
+            raise ValueError("Integrare prima gli alias del gioco/factory")
+        spec_game=importlib.util.spec_from_file_location("jet2_game_aliases",alias_path)
+        game_mod=importlib.util.module_from_spec(spec_game)
+        spec_game.loader.exec_module(game_mod)
+        for rel,data in sorted(game_mod.generate_game_aliases(repo,desktop.functions,sources).items()):
+            records[rel]=dict(path=rel,role="native-data",origin="generated-alias",tags=[],
+                              sha256=hashlib.sha256(data).hexdigest(),input_sha256=None,
+                              patched=True,replaces_original=False,reverted_overlay=False)
+            sources[rel]=data
+            game_aliases.append(rel)
     for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE + MENU_BATCH + ACTOR_BATCH + PLAY_BATCH + (NATIVE_DATA if native_endian else ())):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 9, "native_save": native_save is not None, "native_render_flow": render_flow is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": list(NATIVE_DATA) if native_endian else [], "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "actor_batch": list(ACTOR_BATCH), "play_batch": list(PLAY_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 9, "native_save": native_save is not None, "native_async": native_async is not None, "native_render_flow": render_flow is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": (list(NATIVE_DATA) + game_aliases) if native_endian else [], "native_game_aliases": game_aliases, "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "actor_batch": list(ACTOR_BATCH), "play_batch": list(PLAY_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources

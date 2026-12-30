@@ -795,6 +795,7 @@ def inventory(repo, native_endian=False, native_renderer=False):
     endian = None
     native_save = None
     native_async = None
+    native_audio = None
     render_flow = None
     dyn_texel = None
     xgraphics = None
@@ -822,6 +823,11 @@ def inventory(repo, native_endian=False, native_renderer=False):
         endian_spec.loader.exec_module(endian)
         save_path=repo / "ports/xbox360/game_build/native32_save.py"
         async_path=repo / "ports/xbox360/game_build/native32_async.py"
+        audio_path=repo / "ports/xbox360/game_build/native32_audio.py"
+        if audio_path.is_file():
+            audio_spec=importlib.util.spec_from_file_location("jet2_native_audio",audio_path)
+            native_audio=importlib.util.module_from_spec(audio_spec)
+            audio_spec.loader.exec_module(native_audio)
         if async_path.is_file():
             async_spec=importlib.util.spec_from_file_location("jet2_native_async",async_path)
             native_async=importlib.util.module_from_spec(async_spec)
@@ -845,6 +851,8 @@ def inventory(repo, native_endian=False, native_renderer=False):
             data = apply_header_fixups(rel, data)
             data = apply_unit_fixups(rel, data, desktop.replace_asm_functions, desktop.functions)
             data = apply_core_fixups(rel, data)
+            if native_audio:
+                data=native_audio.apply_audio_fixups(rel,data)
             if native_async:
                 data=native_async.apply_async_fixups(rel,data)
             if render_flow and rel in ("JSRF/Event/Action.cpp","JSRF/Event/ActMan.cpp"):
@@ -895,7 +903,7 @@ def inventory(repo, native_endian=False, native_renderer=False):
     for rel in set(CORE + BATCH + BOOTSTRAP + CLOSURE + MENU_BATCH + ACTOR_BATCH + PLAY_BATCH + (NATIVE_DATA if native_endian else ())):
         if rel not in records or (rel in CORE and records[rel]["origin"] != "submodule"):
             raise ValueError("Unità selezionata assente o sostituita: riesaminare " + rel)
-    result = {"schema": 9, "native_save": native_save is not None, "native_async": native_async is not None, "native_render_flow": render_flow is not None, "native_dynamic_texel": dyn_texel is not None, "native_xgraphics": xgraphics is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": (list(NATIVE_DATA) + game_aliases) if native_endian else [], "native_game_aliases": game_aliases, "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "actor_batch": list(ACTOR_BATCH), "play_batch": list(PLAY_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
+    result = {"schema": 9, "native_save": native_save is not None, "native_async": native_async is not None, "native_audio": native_audio is not None, "native_render_flow": render_flow is not None, "native_dynamic_texel": dyn_texel is not None, "native_xgraphics": xgraphics is not None, "native_renderer": native_renderer, "native_endian": native_endian, "native_data": (list(NATIVE_DATA) + game_aliases) if native_endian else [], "native_game_aliases": game_aliases, "bootstrap": list(BOOTSTRAP), "closure": list(CLOSURE), "menu_batch": list(MENU_BATCH), "actor_batch": list(ACTOR_BATCH), "play_batch": list(PLAY_BATCH), "legacy_headers": {name: hashlib.sha256((repo / "x64/include" / name).read_bytes()).hexdigest() for name in LEGACY_DECLARATIONS}, "profile": "native32-candidate",
               "candidate_batch": list(BATCH), "files": [records[k] for k in sorted(records)]}
     result["counts"] = dict(sorted(Counter(r["role"] for r in records.values()).items()))
     return result, sources

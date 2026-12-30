@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cstdarg>
 
 #include "xtl_calling.hpp"
 using BYTE = std::uint8_t;
@@ -192,7 +193,8 @@ extern "C" DWORD XCalculateSignatureUpdate(HANDLE,const BYTE*,ULONG);
 extern "C" DWORD XCalculateSignatureEnd(HANDLE,XCALCSIG_SIGNATURE*);
 extern "C" BOOL GetDiskFreeSpaceExA(const char*,ULARGE_INTEGER*,ULARGE_INTEGER*,ULARGE_INTEGER*);
 #define GetDiskFreeSpaceEx GetDiskFreeSpaceExA
-extern "C" DWORD XGetDiskSectorSize(const char*);
+extern "C" DWORD XGetDiskSectorSizeA(const char*);
+#define XGetDiskSectorSize XGetDiskSectorSizeA
 extern "C" void OutputDebugStringA(const char*);
 template<class T,class U> inline T InterlockedExchange(volatile T* value,U desired) noexcept {
 #if defined(JET2_XBOX360_TARGET)
@@ -262,3 +264,14 @@ extern "C" int lstrcmpA(const char*,const char*);
 extern "C" int lstrcmpiA(const char*,const char*);
 extern "C" int GetThreadPriority(HANDLE);
 extern "C" BOOL SetThreadPriorityBoost(HANDLE,BOOL);
+
+inline constexpr UINT GPTR=0x40;
+extern "C" HANDLE GlobalAlloc(UINT,SIZE_T);
+extern "C" HANDLE LocalFree(HANDLE);
+#define GlobalFree LocalFree
+extern "C" BOOL SetRect(RECT*,int,int,int,int);
+extern "C" BOOL CopyRect(RECT*,const RECT*);
+extern "C" DWORD XGetAVPack();
+extern "C" DWORD XGetAudioFlags();
+extern "C" int wvsprintfA(char*,const char*,va_list);
+extern "C" char* _gcvt(double,int,char*);

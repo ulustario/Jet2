@@ -36,6 +36,25 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
                 ('g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, this->file->bytes[1]);',
                  'g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, jet2::xbox360::disc::demo_mission_chapter(this->file->missionCode));')
             ])
+        if rel=="JSRF/Files/TitleFiles.cpp":
+            # Le chiamate Wide sono già inserite dai fixup sopra. Un formato
+            # rifiutato non è un read asincrono in attesa: libera tutto ed
+            # entra nello stato terminale non-loaded (default FALSE).
+            for check in (
+                "WideParseTitleDat(&this->title,this->titleDat,this->fileSize)",
+                "WideParseTitleBin(&this->title,this->title.bin,this->fileSize)",
+                "WideLoadDemoSized(&this->playdemo,this->playdemo.file,this->fileSize)",
+            ):
+                selected.append(("if (!"+check+") return FALSE;",
+                                 "if (!"+check+") { this->freeTitle(0); this->titleState=7; return FALSE; }"))
+            # FinishRead non libera il buffer. Anche AbandonRead chiude
+            # soltanto l'handle: freeTitle è l'owner del DAT ancora pending.
+            selected.append(("void FileManager::freeTitle(DWORD id) {",
+                "void FileManager::freeTitle(DWORD id) {\n"
+                "\tif (this->titleDat != NULL) {\n"
+                "\t\tVirtualFree(this->titleDat, 0, MEM_RELEASE);\n"
+                "\t\tthis->titleDat = NULL;\n"
+                "\t}"))
     elif rel=="JSRF/Files/CacheCarEndingFiles.cpp":
         selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b]
         selected += [("\t\tSCacheTable * fbuf = this->cacheTableFileBuf;\n\t\tfbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);\n\t\tfor (UINT i = 0; i < this->cacheTableFileBuf->count; i++) {\n\t\t\tUINT * path = (UINT *)&this->cacheTableFileBuf->paths[i];\n\t\t\t*path = *path + (UINT)fbuf;\n\t\t}\n","\t\tif (!WideRelocateCacheTable(this->cacheTableFileBuf,this->fileSize)) {\n\t\t\tVirtualFree(this->cacheTableFileBuf,0,MEM_RELEASE); this->cacheTableFileBuf=NULL;\n\t\t\tthis->cacheTableReadState=2; return FALSE;\n\t\t}\n"),
@@ -65,6 +84,10 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
         selected=[('#include "FileSection.hpp"\n','#include "FileSection.hpp"\n#include "WideFiles.hpp"\n')]
     elif rel=="JSRF/Files/FileTypeReaders.cpp":
         selected=[('readSize = GetFileSize(file, NULL);','readSize = this->fileSize = GetFileSize(file, NULL);')]
+        selected.append(("memset(&this->title, 0, sizeof(this->title));",
+                         "memset(&this->title, 0, sizeof(this->title));\n"
+                         "\tthis->titleState = 0; this->titleDat = NULL;\n"
+                         "\tmemset(&this->playdemo, 0, sizeof(this->playdemo));"))
     elif rel=="JSRF/Mission/RacePathManager.hpp":
         # In PPC32 si può mantenere StageBin::StageBin originale, che effettua
         # relocation in place sulla nostra copia nativa. Non serve StageBuilt

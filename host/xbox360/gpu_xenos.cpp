@@ -1,6 +1,6 @@
 // Primo backend concreto gpu::Device per Vulkan4Xenon. Synchronous gate,
 // offscreen: nessun percorso SDL o finto present. Solo build Xbox 360.
-#include "../gpu.h"
+#include "gpu_xenos.hpp"
 #include "../../ports/xbox360/gpu/xenos_device.hpp"
 #include "../../ports/xbox360/gpu/xenos_draw_backend.hpp"
 
@@ -14,6 +14,10 @@
 #include <vector>
 #ifdef JET2_XENOS_DISPLAY
 #include "jet2_present_sources.h"
+#include "../../ports/xbox360/gpu/xenos_vblank.hpp"
+#include <xsdk/present.h>
+#include <xsdk/thread.h>
+#include <time.h>
 #endif
 namespace gpu {
 namespace x=jet2::xbox360::graphics;
@@ -552,6 +556,32 @@ public:
     }
     void Submit(const Draw& r) override {if(!submit(r))fail("Submit unsupported or failed");}
     UINT Samples(UINT) override {return 1;}
+    bool present_counters(XenosPresentCounters& out) {
+        out={};
+#ifdef JET2_XENOS_DISPLAY
+        if(!display_enabled||!swapchain)return false;
+        XsdkPresentStats stats{};xsdk_present_stats(&stats);
+        out={stats.vblanks,stats.flips,stats.missed,stats.late,stats.system_frames};
+        return true;
+#else
+        return false;
+#endif
+    }
+    bool wait_vblank(std::uint32_t previous,std::uint32_t timeout_ms,XenosPresentCounters& out) {
+#ifdef JET2_XENOS_DISPLAY
+        if(!display_enabled||!swapchain){out={};return false;}
+        auto poll=[this](XenosPresentCounters& c){return present_counters(c);};
+        auto pause=[](){return NT_SUCCESS(xsdk_thread_sleep(1));};
+        auto clock=[](std::uint64_t& ms) {
+            timespec t{};
+            if(clock_gettime(CLOCK_MONOTONIC,&t)!=0||t.tv_sec<0||t.tv_nsec<0||t.tv_nsec>=1000000000)return false;
+            ms=std::uint64_t(t.tv_sec)*1000+std::uint64_t(t.tv_nsec)/1000000;return true;
+        };
+        return x::wait_real_vblank(previous,timeout_ms,out,poll,pause,clock);
+#else
+        (void)previous;(void)timeout_ms;out={};return false;
+#endif
+    }
     bool scale_copy(Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh) {
 #ifdef JET2_XENOS_DISPLAY
         if(!to||!from||to==from||!from->initialized||!dw||!dh||!sw||!sh||
@@ -624,6 +654,12 @@ public:
         // la risoluzione massima, EndFrame centra e ridimensiona il back.
     }
 };
+}
+bool XenosReadPresentCounters(Device* device,XenosPresentCounters& out) {
+    out={};return device&&static_cast<XenosDevice*>(device)->present_counters(out);
+}
+bool XenosWaitVBlank(Device* device,std::uint32_t previous,std::uint32_t timeout_ms,XenosPresentCounters& out) {
+    out={};return device&&static_cast<XenosDevice*>(device)->wait_vblank(previous,timeout_ms,out);
 }
 bool XenosScaledCopy(Device* device,Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh) {
     return device&&static_cast<XenosDevice*>(device)->scale_copy(to,dw,dh,from,sw,sh);

@@ -36,6 +36,8 @@ int main() {
     auto* texture=dev->CreateTexture(input,&data);
     if(!texture){std::puts("XENON HARDWARE DISPLAY FAIL: pattern upload");delete dev;return 1;}
     std::puts("XENON HARDWARE DISPLAY: pattern uploaded");
+    gpu::XenosPresentCounters before{},after{};
+    if(!gpu::XenosReadPresentCounters(dev,before)){std::puts("XENON HARDWARE DISPLAY FAIL: physical counter");return 1;}
     // Almeno cinque secondi a refresh 60 Hz. Prima pieno schermo, poi
     // immagine centrata 960x540 su guard band nera. Non misuriamo FPS.
     constexpr unsigned frames=360;
@@ -46,7 +48,19 @@ int main() {
         if(frame==0)std::puts("XENON HARDWARE DISPLAY: first acquire/fence/submit/present returned");
         if(frame==frames/2)std::puts("XENON HARDWARE DISPLAY: centred acquire/fence/submit/present returned");
     }
+    // Present queues a flip. Verify completion in actual interrupt counters,
+    // with finite wait, before closing the display.
+    bool counted=gpu::XenosReadPresentCounters(dev,after);
+    for(unsigned attempt=0;counted&&after.flips-before.flips<frames&&attempt<10;++attempt)
+        counted=gpu::XenosWaitVBlank(dev,after.vblanks,100,after);
+    const auto flipped=after.flips-before.flips;
+    std::printf("XENON HARDWARE DISPLAY COUNTERS: vblanks=%u flips=%u missed=%u late=%u system=%u\n",
+        after.vblanks-before.vblanks,flipped,after.missed-before.missed,after.late-before.late,
+        after.system_frames-before.system_frames);
     dev->Release(texture);delete dev;
+    if(!counted||flipped!=frames) {
+        std::puts("XENON HARDWARE DISPLAY FAIL: real flip completion");return 1;
+    }
     std::printf("XENON HARDWARE DISPLAY PRESENT PASS: frames=%u path=%s; visual verification required\n",frames,mode);
     return 0;
 }

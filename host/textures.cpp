@@ -10,16 +10,20 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#if !defined(JET2_XBOX360_TARGET)
 #include <mutex>
-#include <string>
 #include <thread>
+#endif
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include "host.h"
 #include "png.h"
+#if !defined(JET2_XBOX360_TARGET)
 #include "sheets.h"
 #include "skin.h"
+#endif
 #include "glow.h"
 #include "texture_bytes.h"
 
@@ -117,6 +121,36 @@ UINT XLevelOffset(const XTextureInfo & info, UINT face, UINT level) {
 }
 
 UINT XTextureBytes(const XTextureInfo & info) { return FaceSize(info) * (info.cube ? 6 : 1); }
+#if defined(JET2_XBOX360_TARGET)
+// Verifica l'intera estensione prima di usare gli offset DWORD legacy.
+// Conserva i payload originali LE (incluse texture registrate, cubemap e BC).
+bool XNativeTextureBytes(const XTextureInfo &info, UINT &out) {
+    out=0;
+    if(!info.width||!info.height||!info.depth||!info.levels||info.width>4096||info.height>4096||
+       info.depth>512||info.levels>15||(info.cube&&(info.volume||info.width!=info.height))||
+       (!info.volume&&info.depth!=1)||(info.linear&&info.levels!=1))return false;
+    const bool bc=XIsCompressed(info.format);
+    const uint64_t bits=XBitsPerPixel(info.format);
+    uint64_t face=0,expanded=0;
+    for(UINT level=0;level<info.levels;++level) {
+        const uint64_t w=Max1(info.width>>level),h=Max1(info.height>>level),d=Max1(info.depth>>level);
+        uint64_t pitch=bc?((w+3)/4)*(info.format==0x0C?8:16):w*bits/8;
+        if(!pitch)return false;
+        if(info.linear){if(info.pitch<pitch)return false;pitch=info.pitch;}
+        const uint64_t height=bc?(h+3)/4:h;
+        face+=pitch*height*d;
+        expanded+=bc?pitch*height*d:w*h*d*4;
+    }
+    const unsigned faces=info.cube?6:1;
+    if(info.cube)face=(face+127)&~uint64_t(127);
+    const uint64_t bytes=face*faces;
+    // Un singolo upload non può monopolizzare i 512 MiB della console.
+    constexpr uint64_t budget=128ull*1024*1024;
+    if(!bytes||bytes>budget||expanded*faces>budget)return false;
+    out=UINT(bytes);
+    return out==XTextureBytes(info);
+}
+#endif
 
 // Swizzled textures interleave the bits of x, y and z, each while its dimension has bits left.
 static void SwizzleMasks(UINT width, UINT height, UINT depth, UINT & mx, UINT & my, UINT & mz) {
@@ -158,6 +192,7 @@ static uint64_t Hash(const void * data, size_t bytes, uint64_t seed) {
 	return texture_bytes::hash((const uint8_t *)data, bytes, seed);
 }
 
+#if !defined(JET2_XBOX360_TARGET)
 static std::wstring ExecutableFolder() {
 	wchar_t path[MAX_PATH];
 	GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -486,6 +521,8 @@ static gpu::Texture * OnlineTexture() {
 	return texture;
 }
 
+#endif // HD/skin/custom graffiti/texture mods: solo desktop.
+
 struct CacheKey {
 	size_t data;
 	DWORD format, size;
@@ -616,6 +653,7 @@ const GlowMap * HostGlowMap(const Glow * glow) {
 	return it == s_glowMaps.end() ? nullptr : &it->second;
 }
 
+#if !defined(JET2_XBOX360_TARGET)
 static void MakeGlowMap(const Glow * glow, const XTextureInfo & info, const uint8_t * data) {
 	if (!glow || info.cube || info.volume || !XIsCompressed(info.format) || info.width < 4 || info.height < 4 || s_glowMaps.count(glow)) return;
 	GlowMap & map = s_glowMaps[glow];
@@ -640,6 +678,8 @@ static void MakeGlowMap(const Glow * glow, const XTextureInfo & info, const uint
 	for (int i = 0; i < GlowMap::SIDE * GlowMap::SIDE; i++)
 		for (float & c : map.light[i / GlowMap::SIDE][i % GlowMap::SIDE]) c /= std::max(count[i], 1u);
 }
+
+#endif
 
 bool HostTextureShows(const XPixelContainer * texture, unsigned made, const float * at, UINT width, const std::vector<uint32_t> & indices, bool strip) {
 	XTextureInfo info = XDecodeTexture(texture);
@@ -667,16 +707,30 @@ bool HostTextureShows(const XPixelContainer * texture, unsigned made, const floa
 }
 
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
+#if defined(JET2_XBOX360_TARGET)
+    if(!texture||IsBadReadPtr(texture,sizeof(XPixelContainer)))return false;
+#endif
 	if (!texture->Data) return false;
 	XTextureInfo info = XDecodeTexture(texture);
 	if (XIsDepth(info.format) || info.width > 4096 || info.height > 4096) return false;
+#if defined(JET2_XBOX360_TARGET)
+    UINT nativeBytes;
+    if(!XNativeTextureBytes(info,nativeBytes))return false;
+#endif
 	CacheKey key = { texture->Data, texture->Format & ~3u, texture->Size };
 	CacheEntry & entry = s_cache[key];
 	if (entry.checked != s_frame) {
+#if defined(JET2_XBOX360_TARGET)
+        const uint8_t* data=reinterpret_cast<const uint8_t*>(texture->Data);
+        UINT bytes=nativeBytes;
+        if(IsBadReadPtr(data,bytes))return false;
+        entry.checked=s_frame;
+#else
 		entry.checked = s_frame;
 		const uint8_t * data = (const uint8_t *)texture->Data;
 		UINT bytes = XTextureBytes(info);
 		if (IsBadReadPtr(data, bytes)) return false;
+#endif
 		double start;
 		// like the geometry in device.cpp: unchanged ones get a full check every 16th frame, a sampled one in between
 		static const bool check = getenv("JSRF_KEEPCHECK");
@@ -702,12 +756,19 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 			g_gpu->Release(entry.texture);
 			entry.texture = nullptr;
 			start = HostSeconds();
+#if defined(JET2_XBOX360_TARGET)
+            entry.skin=-1;
+            entry.hd=false;
+            entry.menu=false;
+            entry.glow=nullptr;
+#else
 			Dump(info, data, hash);
 			entry.skin = info.cube || info.volume ? -1 : HostSkinPictureOf(data, bytes, info.width, info.height, info.format);
 			// not a character's, nor the light on all of them (never DXT): other players would change too
 			if (!info.cube && !info.volume && entry.skin < 0 && XIsCompressed(info.format)) entry.texture = ModTexture(hash);
 			bool mod = entry.texture != nullptr;
 			entry.hd = mod || CreateReplacement(info, hash, entry.texture);
+#endif
 			entry.solid = false;
 			static unsigned last;
 			entry.made = ++last;
@@ -716,10 +777,12 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 			g_spentCount[SPENT_CREATE]++;
 			if (!made) return false;
 			entry.hash = hash;
+#if !defined(JET2_XBOX360_TARGET)
 			const Sheet * sheet = SheetOf(hash);
 			entry.menu = !mod && sheet && sheet->file == s_menu;
 			entry.glow = GlowOf(hash);
 			MakeGlowMap(entry.glow, info, data);
+#endif
 		}
 	}
 	if (!entry.texture) return false;
@@ -731,11 +794,13 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	out.solid = entry.solid && entry.skin < 0;
 	out.made = entry.made;
 	out.glow = entry.glow;
+#if !defined(JET2_XBOX360_TARGET)
 	if (entry.menu && !s_plainSheet && HostPlayStation())
 		if (gpu::Texture * sheet = PadTexture()) out.texture = sheet, out.hd = true;
 	if (s_onlineSheet)
 		if (gpu::Texture * sheet = OnlineTexture()) out.texture = sheet, out.hd = true;
 	if (entry.skin >= 0)
 		if (gpu::Texture * skin = HostSkinTexture(entry.skin)) out.texture = skin, out.hd = true;
+#endif
 	return true;
 }

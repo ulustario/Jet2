@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#if !defined(JET2_XBOX360_TARGET)
 #include <thread>
+#endif
 #include <unordered_map>
 #include <vector>
 #include "snow.h"
@@ -169,12 +171,21 @@ static Map * MakeMap(const std::vector<float> & corners, bool low) {
 	Near<std::min<float>>(h);
 	Near<std::max<float>>(h);
 	static std::vector<uint8_t> slopes;
+#if defined(JET2_XBOX360_TARGET)
+    if(slopes.empty())slopes=MakeSlopes();
+#else
 	std::thread slope([] { if (slopes.empty()) slopes = MakeSlopes(); });
+#endif
 	const int reach = std::clamp((int)lroundf(7 * m->scale), 2, 5), about = std::clamp((int)lroundf(11 * m->scale), 2, 16);
 	std::vector<uint8_t> edge((size_t)MAP * MAP);
 	std::vector<float> away((size_t)MAP * MAP, 1e6f), & lowest = m->lowest = h;   // away: squared distance to a drop, in
 																				  // texels
-	std::thread under([&] { Lines(lowest, [&](const float * v, int i, int) { return *std::min_element(v + std::max(i - about, 0), v + std::min(i + about + 1, MAP)); }); });
+	auto underJob=[&] { Lines(lowest, [&](const float * v, int i, int) { return *std::min_element(v + std::max(i - about, 0), v + std::min(i + about + 1, MAP)); }); };
+#if defined(JET2_XBOX360_TARGET)
+    underJob();
+#else
+    std::thread under(underJob);
+#endif
 	for (int z = 1; z < MAP - 1; z++) for (int x = 1; x < MAP - 1; x++) {
 		size_t i = (size_t)z * MAP + x;
 		for (int j : { 1, MAP }) {
@@ -189,7 +200,9 @@ static Map * MakeMap(const std::vector<float> & corners, bool low) {
 		for (int k = 1; k <= far; k++) least = std::min({ least, v[std::max(i - k, 0)] + k * k, v[std::min(i + k, MAP - 1)] + k * k });
 		return least;
 	});
+#if !defined(JET2_XBOX360_TARGET)
 	slope.join(), under.join();
+#endif
 	for (int z = 0; z < MAP; z++) for (int x = 0; x < MAP; x++) {
 		size_t i = (size_t)z * MAP + x;
 		// thin near a drop, piled up against walls
@@ -220,6 +233,9 @@ static gpu::Shader * s_stampVs, * s_stamp, * s_clear, * s_fall, * s_puff, * s_fl
 static void MakeShaders(bool low);
 
 extern "C" int HostSnowStage(uint64_t key) {
+#if defined(JET2_XBOX360_TARGET)
+    if(!HostSnow())return 0; // configurazione stock senza effetto neve moderno
+#endif
 	if ((key == s_stage && s_mapMode == HostSnow()) || s_making) return 0;
 	s_stage = key;
 	s_mapMode = HostSnow();
@@ -230,7 +246,7 @@ extern "C" void HostSnowTriangle(const float * corners) { s_corners.insert(s_cor
 extern "C" void HostSnowStageDone(void) {
 	if (s_corners.empty()) return;
 	s_making = 1;
-	std::thread([corners = std::move(s_corners), stage = s_stage, low = s_mapMode == SNOW_LOW] {
+	auto job=[corners = std::move(s_corners), stage = s_stage, low = s_mapMode == SNOW_LOW] {
 		double start = HostSeconds();
 		Map * m = MakeMap(corners, low);
 		HostLog("snow: a map of %zu triangles, %.1f units a texel, in %.0f ms", corners.size() / 9, 1 / m->scale, (HostSeconds() - start) * 1000);
@@ -239,7 +255,12 @@ extern "C" void HostSnowStageDone(void) {
 		m->coarse = low;
 		s_made = m;
 		s_making = 0;
-	}).detach();
+	};
+#if defined(JET2_XBOX360_TARGET)
+    job(); // nessun pthread richiesto dal codice HLSL comune
+#else
+    std::thread(std::move(job)).detach();
+#endif
 	s_corners = {};
 }
 

@@ -116,6 +116,9 @@ UINT XLevelPitch(const XTextureInfo & info, UINT level);
 UINT XLevelSize(const XTextureInfo & info, UINT level);
 UINT XLevelOffset(const XTextureInfo & info, UINT face, UINT level);
 UINT XTextureBytes(const XTextureInfo & info);
+#ifdef JET2_XBOX360_TARGET
+bool XNativeTextureBytes(const XTextureInfo &info, UINT &out);
+#endif
 
 struct Glow;
 struct HostTexture {

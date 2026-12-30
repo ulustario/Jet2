@@ -1,6 +1,8 @@
 // The Xbox D3D8 device on Vulkan, or Metal on a Mac (gpu.h). Draws read D3D__RenderState and D3D__TextureState, which
 // the game keeps current.
+#if !defined(JET2_XBOX360_TARGET)
 #include <SDL3/SDL_video.h>
+#endif
 #include <atomic>
 #include <bit>
 #include <chrono>
@@ -28,6 +30,14 @@
 #include "host.h"
 #include "snow.h"
 #include "png.h"
+#if defined(JET2_XBOX360_TARGET)
+#include "xbox360/native_hash.hpp"
+// L’oggetto renderer nativo può essere costruito e verificato senza SDL.
+// La factory offscreen è solo per i test; manca ancora il display fisico.
+#if defined(JET2_XBOX360_OFFSCREEN_RENDERER) || defined(JET2_XBOX360_DISPLAY_RENDERER)
+#include "xbox360/gpu_xenos.hpp"
+#endif
+#endif
 #ifdef JET2_XBOX360_TARGET
 #include "xbox360/native_vertex_bridge.hpp"
 #endif
@@ -40,6 +50,9 @@ bool HostPlaying();
 // malloc, because _aligned_malloc's heap can be anywhere in the 64-bit address space and the game gets this memory
 // (host/posix/memory.cpp)
 static void * AlignedAlloc(size_t bytes, size_t alignment) {
+#if defined(JET2_XBOX360_TARGET)
+	if (!alignment || (alignment & (alignment - 1)) || alignment > SIZE_MAX - sizeof(void *) || bytes > SIZE_MAX - alignment - sizeof(void *)) return nullptr;
+#endif
 	char * raw = (char *)malloc(bytes + alignment + sizeof(void *));
 	if (!raw) return nullptr;
 	char * p = (char *)(((size_t)raw + sizeof(void *) + alignment - 1) & ~(alignment - 1));
@@ -58,7 +71,15 @@ static bool s_menu;   // no gameplay HUD last frame (HostPlaying): 2D stays 4:3
 static bool s_stage;  // a stage was up last frame, maybe under a menu (HostStageUp)
 bool HostStageUp();   // host/start.cpp
 
+#if defined(JET2_XBOX360_TARGET)
+extern "C" WORD * D3D__IndexData; // Tipo esatto dei simboli guest (xtl_d3d8.h).
+#if UINTPTR_MAX == UINT32_MAX
+static_assert(sizeof(XResource)==12 && sizeof(XPixelContainer)==20 && sizeof(XHostResource)==32);
+static_assert(sizeof(XPresentParameters)==52 && sizeof(XViewport)==24);
+#endif
+#else
 extern "C" DWORD * D3D__IndexData;
+#endif
 extern float g_viewVolume[4][2];          // MUSASHI's culling planes
 struct _D3DMATRIX { float m[4][4]; };
 extern _D3DMATRIX g_projectionBuffer;     // MUSASHI's projection matrix
@@ -318,7 +339,13 @@ static XHostResource * NewTexture(DWORD type, UINT width, UINT height, UINT dept
 	XHostResource * t = NewResource(type);
 	EncodeTexture(t, width, height, depth, levels, format, 0);
 	XTextureInfo info = XDecodeTexture(t);
+#if defined(JET2_XBOX360_TARGET)
+    UINT bytes=0;
+    if(!XNativeTextureBytes(info,bytes))HostFatal("Xenos invalid texture layout %ux%u format %x",info.width,info.height,info.format);
+    t->memory=ContiguousAlloc(bytes);
+#else
 	t->memory = ContiguousAlloc(XTextureBytes(info));
+#endif
 	t->Data = (size_t)t->memory;
 	ForgetTargets(t->Data);
 	s_sceneTargets.erase(t->Data);
@@ -527,7 +554,12 @@ unsigned g_spentCount[SPENT_KINDS];
 static struct { unsigned long long draws, vertices, indices, cached, culled; } s_stats;
 // JSRF_SLOW=ms: logs every frame whose work took longer: draws, cached draws, newly cached geometry and where the
 // time went
+#if defined(JET2_XBOX360_TARGET)
+// I contatori di cicli x86 del profilo desktop non sono disponibili su Xenon.
+static constexpr double s_slow = 0;
+#else
 static const double s_slow = getenv("JSRF_SLOW") ? atof(getenv("JSRF_SLOW")) / 1000 : 0;
+#endif
 static struct { unsigned draws, kept, made, streamed; double draw, watch, first, last, gap; ULONG64 cycles, clock, ranAtFirst, clockAtFirst; } s_frameStats;
 static void GeometryFrame();
 static size_t GeometryKept();
@@ -550,7 +582,12 @@ static void WaitUntil(double time, bool spin = true) {
 		} else if (left > 0.002 || !spin) {
 			Sleep(1);
 		} else {
+#if defined(JET2_XBOX360_TARGET)
+			// Sleep/yield reale dal livello kernel, niente istruzione x86/ARM.
+			Sleep(0);
+#else
 			YieldProcessor();
+#endif
 		}
 	}
 }
@@ -582,6 +619,7 @@ static unsigned __stdcall VBlankThread(void *) {
 	}
 }
 
+#if !defined(JET2_XBOX360_TARGET)
 static void SavePng(gpu::Texture * texture, const wchar_t * path) {
 	std::vector<uint8_t> bgra;
 	UINT width, height;
@@ -715,7 +753,7 @@ static void Burst(gpu::Texture * texture) {
 	static UINT width, height;
 	// JSRF_BURST=seconds: F10 at that game time
 	static const char * at = getenv("JSRF_BURST");
-	if (at && HostGameSeconds() >= atof(at)) at = nullptr, g_burstRequested = true;
+	if (at && HostGameSeconds() >= atof(at)) { at = nullptr; g_burstRequested = true; }
 	if (g_burstRequested && frames.empty()) frames.reserve(BURST);
 	if (!g_burstRequested) return;
 	frames.emplace_back();
@@ -775,6 +813,8 @@ static void Screenshot(gpu::Texture * texture) {
 	}
 }
 
+#endif // screenshot/report desktop
+
 static HANDLE s_gameThread;
 static volatile DWORD s_lastPresent;
 
@@ -808,11 +848,13 @@ static void OutputSize(UINT & width, UINT & height) {
 	width = (UINT)g_options.width;
 	height = (UINT)g_options.height;
 	if (!g_options.fullscreen) return;
+#if !defined(JET2_XBOX360_TARGET)
 	int mw, mh;
 	HostMonitorSize(mw, mh);
 	if (mw <= 0 || mh <= 0) return;
 	if ((double)mw / mh > (double)width / height) width = (UINT)((double)height * mw / mh + 0.5);
 	else height = (UINT)((double)width * mh / mw + 0.5);
+#endif
 }
 void HostFinishDrawing() { if (g_gpu) g_gpu->Finish(); }
 
@@ -874,6 +916,9 @@ double HostTestTime(const char * text) {
 
 // JSRF_TRACE=1: writes the first player's state to trace.txt after each 60 Hz frame of play, to compare builds and
 // update rates. 2: after every tick.
+#if defined(JET2_XBOX360_TARGET)
+extern "C" int HostTraceOn(void) { return 0; } // La traccia CLI del launcher non esiste nel target stock.
+#else
 extern "C" int HostTraceOn(void) { static int on = getenv("JSRF_TRACE") && atoi(getenv("JSRF_TRACE")); return on; }
 static void Trace(unsigned long ticks) {
 	static FILE * file = getenv("JSRF_TRACE") && atoi(getenv("JSRF_TRACE")) ? fopen("trace.txt", "w") : nullptr;
@@ -906,6 +951,8 @@ static void StateHash(unsigned long ticks) {
 	net::Checkpoint(ticks, hash);
 }
 
+#endif // Trace/StateHash desktop e rete
+
 void InputLogFrame();
 void HostLogWhere();   // host/start.cpp
 void HostDiscordFrame();   // host/discord.cpp
@@ -917,6 +964,12 @@ extern "C" int HostPlayerPlace(const float * at, int angleY);
 extern "C" void HostGraphicsChange(int item, int direction);   // host/window.cpp
 void HostCrashTest(const char * how);
 static void TestFrame() {
+#if defined(JET2_XBOX360_TARGET)
+    if(s_playStart<0&&!s_menu){
+        s_playStart=HostGameSeconds();
+        HostLog("play at %.2f s",s_playStart);
+    }
+#else
 	// JSRF_CRASH=how: crashes that way once play begins (host/log.cpp, HostCrashTest)
 	static const char * crashHow = getenv("JSRF_CRASH");
 	if (crashHow && s_playStart >= 0 && HostGameSeconds() > s_playStart + 1) HostCrashTest(crashHow);
@@ -956,6 +1009,7 @@ static void TestFrame() {
 		fflush(nullptr);
 		TerminateProcess(GetCurrentProcess(), 0);
 	}
+#endif
 }
 
 
@@ -965,16 +1019,22 @@ extern "C" int HostSkipDraw(void) {
 	static int skipped;
 	s_unseen = false;
 	// every tick, drawn or not, or a hitch at boot can send a test into the intros
+#if !defined(JET2_XBOX360_TARGET)
 	HostSkipToMission();
 	HostScriptTick();   // host/script.cpp: one step of the test script
 	Trace(s_ticks);
 	StateHash(s_ticks);
+#endif
 	s_ticks++;
 	s_ticked = true;
 	ApplyTickRate();
 	// Network sessions draw every tick, because drawing decides what a player can touch (below). A slow machine slows
 	// everyone down instead.
+#if defined(JET2_XBOX360_TARGET)
+    if(!s_device||s_fast)return 0;
+#else
 	if (!s_device || s_fast || net::Session()) return 0;
+#endif
 	// Always draw one tick of every 60 Hz frame, unseen when late. Stage objects, pickups and doors only collide if the
 	// previous frame drew them, so players would fall through the ground.
 	static bool drawn;
@@ -1013,6 +1073,9 @@ extern "C" int HostSkipDraw(void) {
 
 // Updates the window title twice a second: frame rate, 1% lows over two seconds, render size and update rate
 static void WindowTitle(double now, double interval) {
+#if defined(JET2_XBOX360_TARGET)
+	(void)now; (void)interval; // Nessuna finestra desktop sul target.
+#else
 	static std::vector<double> intervals;   // last two seconds, oldest first
 	static std::vector<double> times;
 	static double lastTitle;
@@ -1035,6 +1098,7 @@ static void WindowTitle(double now, double interval) {
 	snprintf(title, sizeof title, "Jet2 - %.0f fps (1%% low %.0f) - %ux%u - %d Hz update - %s", recent / 0.5, low,
 	         back->hostWidth, back->hostHeight, g_options.logic, g_gpu->Name());
 	HostWindowTitle(title);
+#endif
 }
 
 static void NextScene();
@@ -1096,9 +1160,11 @@ static float s_hdrWhite = 200, s_hdrDesktop = 200;
 
 // Updates the peak and the HDR10 metadata. Runs every frame because a Mac's peak changes with its brightness.
 static void HdrSettle() {
+#if !defined(JET2_XBOX360_TARGET)
 	float peak = 0;
 	// Linux reports 10000 for displays that don't say
 	if (s_hdr10 && gpu::DisplayHdr(g_window, &peak, &s_hdrDesktop)) s_hdrAuto = peak >= 1 && peak < 9900 ? peak : 1000;
+#endif
 	s_hdrPeak = g_options.hdrPeak > 0 ? (float)g_options.hdrPeak : s_hdrAuto;
 	s_hdrWhite = (float)g_options.paperWhite;
 	if (s_hdr10 && g_gpu->HdrLinear()) s_hdrPeak = std::min(s_hdrPeak, s_hdrAuto);
@@ -1129,8 +1195,13 @@ void HostHdrChanged() {
 
 // Called after the settings or the window changed. Remakes the window's buffers and the targets.
 static void UpdateHdr() {
+#if defined(JET2_XBOX360_TARGET)
+	static constexpr bool forced = false;
+	const bool wanted = false; // Il percorso Xenos iniziale è SDR.
+#else
 	static const bool forced = getenv("JSRF_HDR") && atoi(getenv("JSRF_HDR"));
 	bool wanted = g_options.hdr;
+#endif
 	bool was = s_hdr;
 	s_hdr10 = g_gpu->SetHdr(wanted);
 	s_hdr = s_hdr10 || forced;
@@ -1527,6 +1598,16 @@ static bool s_scaleScene, s_scaleOverlay;
 // Copies a picture to another size. When shrinking, each pixel averages as many taps per side as the scale (two at
 // 200%, four at 400%), centred on their share of the pixel or neighbours would bleed in.
 static void ScaledCopy(gpu::Texture * to, UINT toWidth, UINT toHeight, gpu::Texture * from, UINT fromWidth, UINT fromHeight, uint8_t spent = 0) {
+#if defined(JET2_XBOX360_TARGET)
+    (void)spent;
+#if defined(JET2_XBOX360_DISPLAY_RENDERER) || defined(JET2_XBOX360_OFFSCREEN_RENDERER)
+    if(!gpu::XenosScaledCopy(g_gpu,to,toWidth,toHeight,from,fromWidth,fromHeight))
+        HostFatal("Xenos scaled copy %ux%u -> %ux%u failed",fromWidth,fromHeight,toWidth,toHeight);
+#else
+    (void)to;(void)from;(void)toWidth;(void)toHeight;(void)fromWidth;(void)fromHeight;
+    HostFatal("Xenos scaled copy requires backend");
+#endif
+#else
 	static gpu::Shader * ps;
 	if (!ps) {
 		static const char pixel[] =
@@ -1546,6 +1627,7 @@ static void ScaledCopy(gpu::Texture * to, UINT toWidth, UINT toHeight, gpu::Text
 	k[1] = fromHeight > toHeight ? 1.0f / toHeight : 0;
 	k[2] = (float)std::clamp((int)std::max((fromWidth + toWidth - 1) / toWidth, (fromHeight + toHeight - 1) / toHeight), 1, 4);
 	DrawOver(to, toWidth, toHeight, from, ps, k, sizeof k, false, nullptr, nullptr, nullptr, spent);
+#endif
 }
 
 static void ShowAtPictureSize() {
@@ -1612,8 +1694,10 @@ static void Present() {
 	if (next < now - 0.1) next = now;
 	NextScene();
 	Target * back = BackTarget();
+#if !defined(JET2_XBOX360_TARGET)
 	static const bool view = getenv("JSRF_HDRVIEW") && atoi(getenv("JSRF_HDRVIEW"));
 	Screenshot(s_hdr && view ? HdrView(back->texture, back->hostWidth, back->hostHeight) : back->texture);
+#endif
 	// the front surface has no picture, the game only asks for its size
 	if (s_hdr10) HdrSettle();
 	g_gpu->EndFrame(s_hdr ? HdrPicture(back->texture) : back->texture, s_pictureWidth, s_pictureHeight);
@@ -1627,7 +1711,11 @@ static void Present() {
 	s_hdrShowing = -1;
 	// one frame per logic tick, at the Xbox's 59.94/60 pace
 	// Pace keeps the machines of a network session together
+#if defined(JET2_XBOX360_TARGET)
+    next += 1.0 / (REFRESH * g_options.logic / 60);
+#else
 	next += 1.0 / (REFRESH * g_options.logic / 60) * net::Pace() / (s_fast && s_fastTimes > 1 ? s_fastTimes : 1);
+#endif
 	s_swapCount = s_swapCount + 1;
 	if (s_fast) {
 		// one vblank per frame, which the game counts to wait (CActMan::RunFrame)
@@ -1639,21 +1727,30 @@ static void Present() {
 	}
 	HostTextureFrame();
 	GeometryFrame();
+#if !defined(JET2_XBOX360_TARGET)
 	HostSkipToMission();
+#endif
 	s_menu = !HostPlaying();
 	s_stage = HostStageUp();
 	if (!s_ticked) {
 		s_ticks++;
+#if !defined(JET2_XBOX360_TARGET)
 		Trace(s_ticks);
+#endif
 	}
 	s_ticked = false;
 	TestFrame();
+#if defined(JET2_XBOX360_TARGET)
+    HostLogWhere();    // game flow provider reale
+    HostFrameRecord(); // flight recorder nativo
+#else
 	InputLogFrame();   // host/inputlog.cpp
 	HostLogWhere();    // host/start.cpp: logs the player's position when it changes
 	HostDiscordFrame();   // host/discord.cpp: Discord status and joining friends
 	HostSyncFrame();      // host/sync.cpp: story save sync between the player's devices
 	HostFrameRecord(); // host/log.cpp: this frame's flight recorder line
 	HostPumpMessages();
+#endif
 	ApplyDisplaySettings();
 	// log frames that took over two refreshes, and where the time went
 	static double lastFrame, lastPresent;
@@ -1665,7 +1762,9 @@ static void Present() {
 	lastFrame = now;
 	double took = lastPresent ? now - lastPresent : 0;   // the game's work since the last Present
 	lastPresent = Seconds();
+#if !defined(JET2_XBOX360_TARGET)
 	if (HostSpecs() && s_playStart >= 0) HostSpecsFrame(now, took);
+#endif
 	if (s_slow && took > s_slow)
 		HostLog("slow frame %.2f ms (logic %.2f of which running %.0f%%, drawing %.2f, longest between draws %.2f, after %.2f, present %.2f): %u draws, %u kept, %u newly kept, %u vertices sent, draws %.2f ms, watch %.2f ms, texture hash %.2f ms, create %.2f ms x%u",
 		        took * 1000, (s_frameStats.first - (now - took)) * 1000,
@@ -1675,7 +1774,9 @@ static void Present() {
 	s_frameStats = {};
 	if (s_slow) {
 		QueryThreadCycleTime(GetCurrentThread(), &s_frameStats.cycles);
+#if !defined(JET2_XBOX360_TARGET)
 		s_frameStats.clock = __rdtsc();
+#endif
 	}
 	memset(g_spent, 0, sizeof g_spent);
 	memset(g_spentCount, 0, sizeof g_spentCount);
@@ -1747,10 +1848,26 @@ void HostDecodeSheets();   // host/textures.cpp
 
 static void InitDevice() {
 	if (s_device) return;
+#if !defined(JET2_XBOX360_TARGET)
 	HostCreateWindow();
+#endif
 	QueryPerformanceFrequency(&s_frequency);
 	QueryPerformanceCounter(&s_start);
-#if defined(__APPLE__)
+#if defined(JET2_XBOX360_TARGET)
+#if defined(JET2_XBOX360_OFFSCREEN_RENDERER)
+#if defined(JET2_XENIA_EXPAND_INDICES)
+	g_gpu = gpu::CreateXenosOffscreen(true);
+#else
+	g_gpu = gpu::CreateXenosOffscreen(false);
+#endif
+	const char * why = "Xenos offscreen test device creation failed.";
+#elif defined(JET2_XBOX360_DISPLAY_RENDERER)
+	g_gpu = gpu::CreateXenosDisplay(false);
+	const char * why = "Xenos display device creation failed.";
+#else
+	const char * why = "Native Xenos display factory not integrated yet.";
+#endif
+#elif defined(__APPLE__)
 	// JSRF_RENDERER=vulkan uses Vulkan through MoltenVK instead of Metal 4, for comparison
 	if (getenv("JSRF_RENDERER") && !strcmp(getenv("JSRF_RENDERER"), "vulkan")) g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
 	else g_gpu = !g_window ? nullptr : gpu::CreateMetal(g_window, OutputWidth(), OutputHeight());
@@ -1770,16 +1887,24 @@ static void InitDevice() {
 #endif
 #endif
 	if (!g_gpu) HostFatal("%s", why);
+#if !defined(JET2_XBOX360_TARGET)
 	g_gpu = gpu::CreateThreaded(g_gpu);
+#endif
+#if !defined(JET2_XBOX360_TARGET)
 	if (HostSpecs()) s_fast = true;
 	HostDecodeSheets();
+#endif
 	HostLog("renderer %s", g_gpu->Name());
 	if (g_options.msaa > 1) {
 		UINT can = g_gpu->Samples(g_options.msaa);
 		if (can != (UINT)g_options.msaa) HostLog("anti-aliasing: this card only supports up to %ux MSAA (asked for %dx)", can, g_options.msaa);
 		g_options.msaa = can;
 	}
+#if defined(JET2_XBOX360_TARGET) && defined(JET2_XBOX360_OFFSCREEN_RENDERER)
+    g_gpu->SetVSync(false); // test risorse, nessun refresh fisico
+#else
 	g_gpu->SetVSync(g_options.vsync);
+#endif
 	UpdateHdr();
 	HostLog("anti-aliasing %dx MSAA, render scale %d%%, vsync %d", g_options.msaa, g_options.renderScale, g_options.vsync);
 	s_device = true;
@@ -1831,7 +1956,11 @@ static void ResetSizes(const XPresentParameters * pp) {
 static struct { bool pending; int width, height; bool fullscreen; } s_display;
 
 extern "C" void HostApplyDisplaySettings(int width, int height, bool fullscreen) {
+#if defined(JET2_XBOX360_TARGET)
+    if(width!=640||height!=480||!fullscreen){HostLog("Xenos: fixed original 640x480 render size");return;}
+#else
 	if (width < 640 || height < 480) return;
+#endif
 	s_display = { true, width, height, fullscreen };
 }
 
@@ -1849,7 +1978,9 @@ static void ApplyDisplaySettings() {
 	g_options.width = s_display.width;
 	g_options.height = s_display.height;
 	g_options.fullscreen = s_display.fullscreen;
+#if !defined(JET2_XBOX360_TARGET)
 	HostResizeWindow();
+#endif
 	UpdateBackBufferSize();
 	ForgetTargets(s_backSurface->Data);
 	ForgetTargets(s_frontSurface->Data);
@@ -1866,7 +1997,9 @@ static void ApplyDisplaySettings() {
 	for (size_t data : scenes) ForgetTargets(data);
 	ResizeSwapBuffers();
 	UpdateHdr();
+#if !defined(JET2_XBOX360_TARGET)
 	HostSaveDisplayOptions();
+#endif
 	HostLog("display %dx%d%s, %dx MSAA, render scale %d%%", g_options.width, g_options.height, g_options.fullscreen ? ", fullscreen" : "",
 	        g_options.msaa, g_options.renderScale);
 }
@@ -2172,7 +2305,11 @@ void __stdcall D3DDevice_SetStreamSource(UINT stream, XResource * buffer, UINT s
 }
 
 void __stdcall D3DDevice_SetIndices(XResource * indices, UINT base) {
+#if defined(JET2_XBOX360_TARGET)
+	D3D__IndexData = indices ? reinterpret_cast<WORD *>(indices->Data) : nullptr;
+#else
 	D3D__IndexData = indices ? (DWORD *)indices->Data : nullptr;
+#endif
 	s_baseVertex = base;
 }
 
@@ -2500,6 +2637,9 @@ static void SeenDraw(const gpu::State &, bool, bool) {}
 static SRWLOCK s_shaderLock = SRWLOCK_INIT;
 static std::unordered_map<std::string, gpu::Shader *> s_vertexShaders;
 static std::unordered_map<std::string, gpu::Shader *> s_pixelShaders;
+#if defined(JET2_XBOX360_TARGET)
+int HostCompiling() { return 0; } // Nessun compilatore runtime: pacchetto shader offline.
+#else
 static std::vector<std::function<void()>> s_compileJobs;
 static std::atomic<int> s_compiling;
 int HostCompiling() { return s_compiling; }
@@ -2536,6 +2676,7 @@ static void QueueCompile(std::function<void()> job) {
 	g_spentCount[SPENT_COMPILE]++;
 	WakeConditionVariable(&s_compileReady);
 }
+#endif
 
 static gpu::Shader * ShaderFor(std::unordered_map<std::string, gpu::Shader *> & shaders, const std::string & key,
                                gpu::Stage stage, uint16_t attributes, const std::function<std::string()> & write) {
@@ -2555,16 +2696,21 @@ static gpu::Shader * ShaderFor(std::unordered_map<std::string, gpu::Shader *> & 
 		shaders[key] = shader;
 		ReleaseSRWLockExclusive(&s_shaderLock);
 	};
+#if !defined(JET2_XBOX360_TARGET)
 	if (!s_seeing && !g_gpu->ShaderCached(stage, source)) {
 		QueueCompile(std::move(job));
 		ReleaseSRWLockExclusive(&s_shaderLock);
 		return nullptr;
 	}
+#endif
 	ReleaseSRWLockExclusive(&s_shaderLock);
 	job();
 	AcquireSRWLockShared(&s_shaderLock);
 	gpu::Shader * shader = shaders[key];
 	ReleaseSRWLockShared(&s_shaderLock);
+#if defined(JET2_XBOX360_TARGET)
+	if (!shader) HostFatal("Xenos shader package lacks %s shader", stage == gpu::STAGE_VERTEX ? "vertex" : "pixel");
+#endif
 	return shader;
 }
 
@@ -3015,8 +3161,11 @@ static void out(const char * format, ...) {
 	va_start(args, format);
 	vsnprintf(line, sizeof line, format, args);
 	va_end(args);
+#if !defined(JET2_XBOX360_TARGET)
 	if (s_dumpToReport) fprintf(s_report, "%s\n", line);
-	else HostLog("%s", line);
+	else
+#endif
+    HostLog("%s", line);
 }
 
 // JSRF_DUMP=n (or tSECONDS) logs the state of every draw in that frame and writes each shader to dumpNNN.hlsl. F12
@@ -3030,13 +3179,21 @@ static bool Dumping() {
 	// JSRF_DUMP=t47: the first frame after 47 seconds
 	static double after = [] { const char * v = getenv("JSRF_DUMP"); return v && *v == 't' ? atof(v + 1) : -1.0; }();
 	if (after >= 0 && frame < 0 && Seconds() >= after) frame = (long)s_swapCount + 1;
+#if defined(JET2_XBOX360_TARGET)
+    return (long)s_swapCount==frame;
+#else
 	return (long)s_swapCount == frame || (s_report && (long)s_swapCount == s_reportFrame);
+#endif
 }
 
 static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed, uint16_t attributes,
                      const uint32_t * pixelKey, Place place) {
 	if (!Dumping()) return;
+#if defined(JET2_XBOX360_TARGET)
+    const bool report=false;
+#else
 	bool report = s_report && (long)s_swapCount == s_reportFrame;
+#endif
 	s_dumpToReport = report;
 	static std::map<std::string, int> written;
 	auto save = [&](const std::string & source) {
@@ -3697,9 +3854,13 @@ extern "C" int HostHudWidthLimit(int most) {
 // keep to the window's edge everywhere.
 BOOL PauseSettingsSeeThrough();   // src/JSRF/Menu/PauseSettings.cpp
 extern "C" float HostHudX(int gauges) {
+#if defined(JET2_XBOX360_TARGET)
+    (void)gauges;return 0.0f; // originale 4:3
+#else
 	if (!CurrentTargets().colour->wide || (gauges && s_menu && !PauseSettingsSeeThrough())) return 0;
 	float side = HudSide() * std::clamp(g_options.hudWidth, HostHudWidthLimit(0), HostHudWidthLimit(1)) / 100;
 	return side - HUD_SIDE - (gauges ? 0 : HudNearer());
+#endif
 }
 extern "C" float HostHudY(void) { return 2.0f * (g_options.hudHeight - 100); }
 
@@ -3719,7 +3880,12 @@ extern "C" int HostTouchShown(void);    // host/pads.cpp
 extern "C" float HostKeyboard(void);
 static float ScreenShape(float * fromSide, float * fromTop) {
 	int width = 0, height = 0;
+#if defined(JET2_XBOX360_TARGET)
+	// Dimensioni del bersaglio, non uno schermo SDL inesistente.
+	width = (int)OutputWidth(); height = (int)OutputHeight();
+#else
 	SDL_GetWindowSizeInPixels(g_window, &width, &height);
+#endif
 	if (width <= 0 || height <= 0 || !s_pictureWidth || !s_pictureHeight) return 2;
 	float scale = std::min((float)width / s_pictureWidth, (float)height / s_pictureHeight), shown = s_pictureHeight * scale;
 	float across = std::min(shown / 480, s_pictureWidth * scale / 640);   // narrower than 4:3 is squeezed
@@ -3729,12 +3895,17 @@ static float ScreenShape(float * fromSide, float * fromTop) {
 }
 // How far the bottom right's parts move in, to be left of X
 extern "C" float HostTouchRoom(void) {
+#if defined(JET2_XBOX360_TARGET)
+    return 0; // nessun input touch sulla console
+#else
 	float side = 0.50f;
 	if (!HostTouchShown()) return 0;
 	ScreenShape(&side, nullptr);
 	return std::max(0.0f, side - 14);
+#endif
 }
 // Where the chat's lowest row is, from the picture's left side, and how many rows fit above it
+#if !defined(JET2_XBOX360_TARGET)
 extern "C" int HostChatPlace(float * left, float * foot) {
 	float side = 0.50f, keyboard = 1 - HostKeyboard();
 	float shape = ScreenShape(&side, &keyboard);
@@ -3750,6 +3921,8 @@ extern "C" int HostChatPlace(float * left, float * foot) {
 	*left = std::max(*left, side);
 	return 12;
 }
+#endif
+
 
 // PlaceQuick places a draw from the state alone, or returns PLACE_UNKNOWN when it depends on the vertices, which
 // PlaceOf looks at.
@@ -4002,7 +4175,9 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 			if (!s_frameStats.first) {
 				s_frameStats.first = start;
 				QueryThreadCycleTime(GetCurrentThread(), &s_frameStats.ranAtFirst);
+#if !defined(JET2_XBOX360_TARGET)
 				s_frameStats.clockAtFirst = __rdtsc();
+#endif
 			}
 			else s_frameStats.gap = std::max(s_frameStats.gap, start - s_frameStats.last);
 			s_frameStats.last = end;
@@ -4113,6 +4288,7 @@ static uint16_t Fetch(UINT first, UINT count, const BYTE * up, UINT upStride) {
 
 static uint64_t Rotate(uint64_t v, int n) { return v << n | v >> (64 - n); }
 
+#if !defined(JET2_XBOX360_TARGET)
 static uint64_t Fold(uint64_t a, uint64_t b) {
 	unsigned __int128 r = (unsigned __int128)a * b;
 	return (uint64_t)r ^ (uint64_t)(r >> 64);
@@ -4153,12 +4329,17 @@ __attribute__((always_inline)) static inline uint64_t HashBytes(const void * dat
 #ifdef __x86_64__
 __attribute__((target("avx2"))) static uint64_t HashBytesAvx2(const void * data, size_t bytes) { return HashBytes(data, bytes); }
 #endif
+#endif // desktop hash
 uint64_t HostHashBytes(const void * data, size_t bytes) {
+#if defined(JET2_XBOX360_TARGET)
+	return jet2::xbox360::graphics::hash_bytes(data, bytes);
+#else
 #ifdef __x86_64__
 	static const bool avx2 = __builtin_cpu_supports("avx2");
 	if (avx2) return HashBytesAvx2(data, bytes);
 #endif
 	return HashBytes(data, bytes);
+#endif
 }
 
 // Samples sixteen words and the last one, to notice memory that was reused or moved

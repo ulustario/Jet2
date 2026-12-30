@@ -103,6 +103,7 @@ class XenosDevice final : public Device {
     bool acquired=false;
     Shader* present_vs=nullptr;Shader* present_ps=nullptr;
     Geometry* present_geometry=nullptr;
+    Shader* scale_ps[4]{};
     Texture* blank=nullptr;
     Sampler lastSamplers[4]{};
     std::atomic_flag shaderLock=ATOMIC_FLAG_INIT;
@@ -551,6 +552,33 @@ public:
     }
     void Submit(const Draw& r) override {if(!submit(r))fail("Submit unsupported or failed");}
     UINT Samples(UINT) override {return 1;}
+    bool scale_copy(Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh) {
+#ifdef JET2_XENOS_DISPLAY
+        if(!to||!from||to==from||!from->initialized||!dw||!dh||!sw||!sh||
+           dw>1920||dh>1080||sw>1920||sh>1080||
+           to->desc.width!=dw||to->desc.height!=dh||from->desc.width!=sw||from->desc.height!=sh)return false;
+        if(!present_geometry&&!init_compositor())return false;
+        const unsigned n=std::clamp(std::max((sw+dw-1)/dw,(sh+dh-1)/dh),1u,4u);
+        if(!scale_ps[n-1]) {
+            const char* sources[]{jet2_scale_ps1,jet2_scale_ps2,jet2_scale_ps3,jet2_scale_ps4};
+            const std::size_t sizes[]{sizeof(jet2_scale_ps1),sizeof(jet2_scale_ps2),sizeof(jet2_scale_ps3),sizeof(jet2_scale_ps4)};
+            scale_ps[n-1]=CreateShader(STAGE_PIXEL,std::string(sources[n-1],sizes[n-1]),0);
+        }
+        if(!scale_ps[n-1])return false;
+        const float k[]{sw>dw?1.0f/dw:0,sh>dh?1.0f/dh:0,float(n),0};
+        Draw r{};r.colour=to;r.textures[0]=from;r.vertexShader=present_vs;r.pixelShader=scale_ps[n-1];
+        r.geometry=present_geometry;r.viewport[2]=float(dw);r.viewport[3]=float(dh);
+        r.scissor={0,0,long(dw),long(dh)};
+        r.samplers[0].address[0]=r.samplers[0].address[1]=ADDRESS_CLAMP;
+        r.samplers[0].minLinear=r.samplers[0].magLinear=1;
+        r.state.topology=TOPOLOGY_TRIANGLES;r.state.writeMask=15;
+        r.state.depthFunc=r.state.stencilFunc=7;r.state.srcColour=r.state.srcAlpha=BLEND_ONE;
+        r.pixelConstants=k;r.pixelConstantBytes=sizeof(k);r.whole=true;
+        return submit(r);
+#else
+        (void)to;(void)dw;(void)dh;(void)from;(void)sw;(void)sh;return false;
+#endif
+    }
     bool compose_probe(Texture* front,Texture* back,UINT w,UINT h) {
 #ifdef JET2_XENOS_DISPLAY
         if(display_enabled)return false;
@@ -596,6 +624,9 @@ public:
         // la risoluzione massima, EndFrame centra e ridimensiona il back.
     }
 };
+}
+bool XenosScaledCopy(Device* device,Texture* to,UINT dw,UINT dh,Texture* from,UINT sw,UINT sh) {
+    return device&&static_cast<XenosDevice*>(device)->scale_copy(to,dw,dh,from,sw,sh);
 }
 bool XenosComposeOffscreenProbe(Device* device,Texture* front,Texture* back,UINT w,UINT h) {
     // Solo per Device creato dalla factory XenosOffscreen, test del

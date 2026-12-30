@@ -36,6 +36,22 @@ def material_metadata(bindings,pairing):
         else:raise ShaderError("descriptor ignoto")
     return uniforms,textures,samplers
 
+def scale_shader_source(n):
+    if n not in (1,2,3,4):raise ShaderError("scala non supportata")
+    # ScaledCopy originale: ordine dei tap y/x e alpha forzata a 1.
+    # Specializziamo n costante per evitare loop e VertexID dinamici.
+    lines=["Texture2D t : register(t0); SamplerState s : register(s0);",
+           "cbuffer K : register(b1) { float4 k; };",
+           "struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };",
+           "float4 main(V2P i) : SV_Target {",
+           "  float4 c = 0;"]
+    for y in range(n):
+        for x in range(n):
+            lines.append(f"  c += t.Sample(s, i.uv + ((float2({x}, {y}) + 0.5) / {n}.0 - 0.5) * k.xy);")
+    lines.append(f"  return float4(c.rgb / {n*n}.0, 1);")
+    lines.append("}")
+    return ("\n".join(lines)+"\n").encode("utf-8")
+
 def write_lookup(out,entries):
     lines=['// Generato da pack_shader_catalog.py, non modificare.',
            '#include "xenos_shader_lookup.h"','#include "jet2_shader_bundle.h"',
@@ -148,6 +164,31 @@ def main():
                     "source_crc32":source_key[2],"source_bytes":source_key[3],"source_sha256":sha(source),
                     "spirv_sha256":sha(spv),"symbol":symbol,"uniform_mask":u,"texture_mask":t,"samplers":s})
             header.append(f"static const char jet2_present_{stage}[] = {{")
+            for i in range(0,len(source),16):
+                header.append("  "+", ".join(str(x) for x in source[i:i+16])+",")
+            header.append("};")
+        for n in (1,2,3,4):
+            source=scale_shader_source(n)
+            words,info=compile_stage(args.dxc,args.spirv_val,source.decode("utf-8"),"ps")
+            spv=struct.pack("<"+"I"*len(words),*words)
+            u,t,s=material_metadata(info["bindings"],info["pairing"])
+            symbol=dedup.get(spv)
+            if symbol is None:
+                symbol=f"jet2_scale_ps{n}"
+                container,literals,resources,clip=v4x.lower(args.xost.resolve(),spv,Path(symbol),True,False)
+                shaders.append({"name":symbol,"spirv":spv,"hash":v4x.fnv1a_64(spv),
+                    "container":container,"literals":literals,"resources":resources,"clip_planes":clip,"instanced":False})
+                dedup[spv]=symbol
+                sources.append(Path(symbol))
+            source_key=(1,fnv(source),zlib.crc32(source),len(source))
+            if source_key in keys and keys[source_key]!=sha(source):
+                raise ShaderError("collisione source scale")
+            if source_key not in keys:
+                keys[source_key]=sha(source)
+                entries.append({"stage":1,"index":-3-n,"source_hash":source_key[1],"source_crc32":source_key[2],
+                    "source_bytes":source_key[3],"source_sha256":sha(source),"spirv_sha256":sha(spv),
+                    "symbol":symbol,"uniform_mask":u,"texture_mask":t,"samplers":s})
+            header.append(f"static const char jet2_scale_ps{n}[] = {{")
             for i in range(0,len(source),16):
                 header.append("  "+", ".join(str(x) for x in source[i:i+16])+",")
             header.append("};")

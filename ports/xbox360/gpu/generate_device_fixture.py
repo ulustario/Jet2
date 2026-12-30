@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 import zlib
 from compile_hlsl_xenos import compile_stage,ShaderError
-from pack_shader_catalog import fnv,material_metadata,write_lookup
+from pack_shader_catalog import fnv,material_metadata,write_lookup,scale_shader_source
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--dxc",required=True)
@@ -39,9 +39,25 @@ def main():
         for i in range(0,len(source),16):
             sample.append("  "+", ".join(str(x) for x in source[i:i+16])+",")
         sample.append("};")
+    scale=[]
+    for n in (1,2,3,4):
+        source=scale_shader_source(n)
+        words,info=compile_stage(args.dxc,args.spirv_val,source.decode("utf-8"),"ps")
+        u,t,s=material_metadata(info["bindings"],info["pairing"])
+        spv=struct.pack("<"+"I"*len(words),*words)
+        symbol=f"scale_fixture_ps{n}"
+        container,literals,resources,clip=v4x.lower(args.xost.resolve(),spv,Path(symbol),True,False)
+        shaders.append({"name":symbol,"spirv":spv,"hash":v4x.fnv1a_64(spv),
+            "container":container,"literals":literals,"resources":resources,"clip_planes":clip,"instanced":False})
+        paths.append(Path(symbol))
+        entries.append({"stage":1,"index":-n,"source_hash":fnv(source),"source_crc32":zlib.crc32(source),
+            "source_bytes":len(source),"symbol":symbol,"uniform_mask":u,"texture_mask":t,"samplers":s})
+        scale.append(f"static const char jet2_scale_ps{n}[] = {{")
+        for i in range(0,len(source),16):scale.append("  "+", ".join(str(x) for x in source[i:i+16])+",")
+        scale.append("};")
     v4x.write_outputs(args.out/"jet2_shader_bundle",shaders,paths,"v4x_shader_bundle")
     write_lookup(args.out,entries)
     (args.out/"jet2_shader_pack_sample.h").write_text("\n".join(sample)+"\n")
-    (args.out/"jet2_present_sources.h").write_text("\n".join(sample).replace("sample_vs","jet2_present_vs").replace("sample_ps","jet2_present_ps")+"\n")
-    print("XENON DEVICE FIXTURE: offline native HLSL shaders=2")
+    (args.out/"jet2_present_sources.h").write_text("\n".join(sample).replace("sample_vs","jet2_present_vs").replace("sample_ps","jet2_present_ps")+"\n"+"\n".join(scale)+"\n")
+    print("XENON DEVICE FIXTURE: offline native HLSL shaders=6")
 if __name__=="__main__":main()

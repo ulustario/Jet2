@@ -1,6 +1,7 @@
 // Compositore stesso di EndFrame, senza swapchain finta.
 #include "../../../host/xbox360/gpu_xenos.hpp"
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 int main() {
     auto* dev=gpu::CreateXenosOffscreen(true);
@@ -39,7 +40,39 @@ int main() {
             std::fclose(f);
         }
     }
-    dev->Release(front);dev->Release(back);delete dev;
+    dev->Release(front);dev->Release(back);
+    // Verifica ScaledCopy originale specializzato n=1,2,3,4, incluso
+    // alpha=1 e numero di tap (pattern alternato ad alta frequenza).
+    unsigned scale_errors=0,scale_pixels=0;
+    for(unsigned n=1;n<=4;++n) {
+        const unsigned sw=n==3?48:64,dw=sw/n;
+        gpu::TextureDesc input{};input.width=input.height=sw;
+        std::vector<uint8_t> src(sw*sw*4);
+        for(unsigned y=0;y<sw;++y)for(unsigned x=0;x<sw;++x) {
+            auto* p=src.data()+(y*sw+x)*4;const bool blue=(x+y)&1;
+            p[0]=blue?255:0;p[1]=0;p[2]=blue?0:255;p[3]=50;
+        }
+        const gpu::SubData data{src.data(),sw*4,sw*sw*4};
+        auto* from=dev->CreateTexture(input,&data);
+        gpu::TextureDesc output{};output.width=output.height=dw;output.target=true;
+        auto* to=dev->CreateTexture(output,nullptr);
+        if(!from||!to||!gpu::XenosScaledCopy(dev,to,dw,dw,from,sw,sw)||
+           !dev->Read(to,pixels,w,h)||w!=dw||h!=dw||pixels.size()!=dw*dw*4)++scale_errors;
+        else for(unsigned y=0;y<dw;++y)for(unsigned x=0;x<dw;++x) {
+            unsigned blue=0;
+            for(unsigned dy=0;dy<n;++dy)for(unsigned dx=0;dx<n;++dx)blue+=((x*n+dx+y*n+dy)&1);
+            const int b=int((blue*255u+n*n/2)/(n*n)),r=255-b;
+            const auto* p=pixels.data()+(y*dw+x)*4;++scale_pixels;
+            // Roundoff hardware massimo 1 livello sui canali interpolati.
+            if(std::abs(int(p[0])-b)>1||p[1]!=0||std::abs(int(p[2])-r)>1||p[3]!=255)++scale_errors;
+        }
+        if(to)dev->Release(to);
+        if(from)dev->Release(from);
+    }
+    std::printf("XENON SCALE checked=%u errors=%u\n",scale_pixels,scale_errors);
+    if(!scale_errors)std::puts("XENON SCALE PASS: original ScaledCopy n1/n2/n3/n4");
+    errors+=scale_errors;
+    delete dev;
     std::printf("XENON COMPOSE checked=%u errors=%u\n",checked,errors);
     if(!errors)std::puts("XENON COMPOSE PASS: centred, bilinear, upright with black guard");
     return errors?1:0;

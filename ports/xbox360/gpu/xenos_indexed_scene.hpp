@@ -4,6 +4,9 @@
 #include "xenos_buffer.hpp"
 #include "xenos_render_state.hpp"
 #include "geometry_pixels.hpp"
+#ifdef JET2_XENOS_GEOMETRY_EXPANDED
+#include "xenos_expand_indices.hpp"
+#endif
 namespace jet2::xbox360::graphics {
 struct IndexedScene {
     VkBuffer vertices=VK_NULL_HANDLE,indices=VK_NULL_HANDLE,wide_indices=VK_NULL_HANDLE;
@@ -118,6 +121,18 @@ inline VkResult create_scene_pipeline(VkDevice d,VkRenderPass pass,VkExtent2D ex
 inline VkResult create_scene(VkDevice d,VkPhysicalDevice physical,VkRenderPass pass,VkExtent2D extent,IndexedScene& out) {
     VkPhysicalDeviceMemoryProperties memories{};vkGetPhysicalDeviceMemoryProperties(physical,&memories);
     constexpr auto vertices=make_scene_vertices();
+#ifdef JET2_XENOS_GEOMETRY_EXPANDED
+    std::array<float,scene_draws*6*8> expanded{};
+    for(unsigned i=0;i<scene_draws;++i) {
+        ExpansionPlan plan{};
+        if(!expand_indexed_vertices(vertices.data(),vertices.size()*sizeof(float),scene_draws*4,32,
+                scene_indices,sizeof(scene_indices)/sizeof(scene_indices[0]),3,6,static_cast<std::int32_t>(4*i),false,
+                expanded.data()+i*6*8,6*8*sizeof(float),plan)||plan.bytes!=6*32)
+            return VK_ERROR_INITIALIZATION_FAILED;
+    }
+    auto r=upload_buffer(d,memories,VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,expanded.data(),expanded.size()*sizeof(float),out.vertices,out.vertex_memory);
+    if(r!=VK_SUCCESS)return r;
+#else
     std::uint16_t indices[sizeof(scene_indices)/sizeof(scene_indices[0])]{};
     if(!narrow_indices(scene_indices,sizeof(indices)/sizeof(indices[0]),4,indices,sizeof(indices)/sizeof(indices[0])))
         return VK_ERROR_INITIALIZATION_FAILED;
@@ -127,6 +142,7 @@ inline VkResult create_scene(VkDevice d,VkPhysicalDevice physical,VkRenderPass p
     if(r!=VK_SUCCESS)return r;
     r=upload_buffer(d,memories,VK_BUFFER_USAGE_INDEX_BUFFER_BIT,scene_indices,sizeof(scene_indices),out.wide_indices,out.wide_index_memory);
     if(r!=VK_SUCCESS)return r;
+#endif // indexed/expanded
 #ifdef JET2_XENOS_INDEX_DIAG
     constexpr std::uint16_t native16[]={1,3,2,3,0,2};
     constexpr std::uint32_t native32[]={1,3,2,3,0,2};
@@ -188,11 +204,19 @@ inline void diagnostic_index_format(VkCommandBuffer cmd,const IndexedScene& s,un
 inline void draw_indexed_scene(VkCommandBuffer cmd,const IndexedScene& s) {
     const VkDeviceSize offset=0;
     vkCmdBindVertexBuffers(cmd,0,1,&s.vertices,&offset);
+#ifndef JET2_XENOS_GEOMETRY_EXPANDED
     vkCmdBindIndexBuffer(cmd,s.indices,0,VK_INDEX_TYPE_UINT16);
+#endif
     for(unsigned i=0;i<scene_draws;++i) {
+#ifndef JET2_XENOS_GEOMETRY_EXPANDED
         if(i==scene_draws-1)vkCmdBindIndexBuffer(cmd,s.wide_indices,0,VK_INDEX_TYPE_UINT32);
+#endif
         vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,scene_quads[i].transparent?s.transparent:s.opaque);
+#ifdef JET2_XENOS_GEOMETRY_EXPANDED
+        vkCmdDraw(cmd,6,1,i*6,0);
+#else
         vkCmdDrawIndexed(cmd,6,1,3,static_cast<std::int32_t>(4*i),0);
+#endif
     }
 }
 }

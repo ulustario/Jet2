@@ -1,8 +1,16 @@
 #pragma once
 // Questa directory viene inclusa esclusivamente dal target Xbox 360.
 // Nessun override delle implementazioni x86 o sse2neon su desktop.
-#if !defined(__powerpc__) && !defined(__ppc__) && !defined(JET2_XBOX360_SIMD_TEST)
+#include <stdint.h>
+// Il target xsdk può non dichiarare i consueti alias __powerpc__/__ppc__.
+// L'abilitazione esplicita richiede comunque ABI a 32 bit e big-endian.
+#if !defined(JET2_XBOX360_SIMD_TEST)
+#if !defined(JET2_XBOX360_TARGET) && !defined(__powerpc__) && !defined(__ppc__)
 #error "SSE shim solo per PPC Xbox 360 (o test host esplicito)"
+#endif
+#if UINTPTR_MAX != UINT32_MAX || !defined(__BYTE_ORDER__) || __BYTE_ORDER__ != __ORDER_BIG_ENDIAN__
+#error "SSE shim nativo richiede PPC32 big-endian"
+#endif
 #endif
 #include "portable_sse.hpp"
 using __m128=jet2::xbox360::sse::Vec;

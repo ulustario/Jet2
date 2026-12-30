@@ -1,7 +1,7 @@
 #pragma once
 #include "xmmintrin.h"
 // Riusa gli Interlocked e __nop del port, che sono gia' C++/GCC portabili.
-#if defined(__powerpc__) || defined(__ppc__)
+#if !defined(JET2_XBOX360_SIMD_TEST) && (defined(JET2_XBOX360_TARGET) || defined(__powerpc__) || defined(__ppc__))
 #include "../posix/intrin.h"
 // Time base monotona: non pretendere la frequenza del TSC Pentium III.
 static inline uint64_t __rdtsc(){

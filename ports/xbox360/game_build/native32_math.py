@@ -1,5 +1,6 @@
 """Correzioni MUSASHI in staging PPC32. Nessuna modifica alle sorgenti."""
 import re
+from native32_mesh import apply_mesh_fixups
 
 MATH_UNITS = frozenset(
     "MUSASHI/" + name + ".cpp"
@@ -49,6 +50,7 @@ def apply_unit_fixups(rel, data, replace_asm_functions, functions):
         # Il sostitutore perde lo static originale; DrawObjects ha un
         # CopyRows pubblico distinto che altrimenti produce doppio simbolo.
         src = one(src, "void __cdecl CopyRows(", "static void __cdecl CopyRows(")
+        src = apply_mesh_fixups(src, functions)
     # I fold sono solo filler per layout binario x86.
     src = re.sub(r'^#include "fold_[^"]+"\s*$', '// fold x86 escluso per PPC', src, flags=re.M)
     src = re.sub(r"__declspec\(align\((\d+)\)\)", r"__attribute__((aligned(\1)))", src)

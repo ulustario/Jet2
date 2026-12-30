@@ -1,4 +1,4 @@
-name: Xbox 360 - prova toolchain
+name: Xbox 360 - prova dati e Xenia
 on:
   push:
     branches: [xbox360-port]
@@ -74,7 +74,7 @@ jobs:
           New-Item -ItemType Directory -Force $download | Out-Null
           $archive = Join-Path $download 'xenia_canary_windows.7z'
           if (!(Test-Path $archive)) {
-            Invoke-WebRequest 'https://github.com/xenia-canary/xenia-canary/releases/download/1abdb0b/xenia_canary_windows.7z' -OutFile $archive
+            Invoke-WebRequest 'https://github.com/ulustario/Jet2/releases/download/tools-xenia-canary-1abdb0b/xenia_canary_windows.7z' -OutFile $archive
           }
           $expected = '43204eb2fcf12c8e0ffaca3c2fa9f399f4f00bc8ef689b8c30f1d4d5ab18c3b3'
           if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expected) {
@@ -84,6 +84,18 @@ jobs:
           $dest = Join-Path $env:RUNNER_TEMP 'xenia'
           & 'C:\Program Files\7-Zip\7z.exe' x $archive "-o$dest" -y
           if ($LASTEXITCODE -ne 0) { throw 'Estrazione Xenia fallita' }
+      - name: Configurazione primo avvio su runner effimero
+        shell: pwsh
+        run: |
+          # Il messaggio iniziale propone di aprire la guida (sì/no).
+          # Nel CI senza utente si usa solo il nostro XEX sintetico e non si apre il browser.
+          # Xenia 1abdb0b, emulator.h: EmulatorFlagDisclaimerAcknowledged = 1 << 0.
+          # emulator.cc salva il bit in HKCU:SOFTWARE\\Xenia\\XEFLAGS dopo la risposta.
+          $key = 'HKCU:\Software\Xenia'
+          New-Item -Path $key -Force | Out-Null
+          $old = (Get-ItemProperty -Path $key -Name XEFLAGS -ErrorAction SilentlyContinue).XEFLAGS
+          New-ItemProperty -Path $key -Name XEFLAGS -PropertyType QWord -Value ([long]$old -bor 1) -Force | Out-Null
+          Get-ItemProperty -Path $key -Name XEFLAGS
       - name: Avvio XEX e verifica del log guest
         shell: pwsh
         run: |
@@ -97,7 +109,7 @@ jobs:
           $logs = Join-Path $env:RUNNER_TEMP 'xenia-logs'
           New-Item -ItemType Directory -Force $logs | Out-Null
           $hostLog = Join-Path $logs 'xenia.log'
-          $argsList = @('"' + $title + '"', '--headless=true', '--gpu=null', '--mount_cache=true', '--allow_game_relative_writes=true', '--log_file="' + $hostLog + '"')
+          $argsList = @('"' + $title + '"', '--headless=true', '--gpu=null', '--flush_log=true', '--mount_cache=true', '--allow_game_relative_writes=true', '--log_file="' + $hostLog + '"')
           $p = Start-Process -FilePath $exe.FullName -ArgumentList $argsList -WorkingDirectory $exe.DirectoryName -PassThru
           $marker = 'Jet2 probe: puntatori 32 bit, PowerPC big endian; decodifica LE32 OK'
           $passed = $false
@@ -108,7 +120,7 @@ jobs:
               $candidates = @(Get-ChildItem $dest,'probe',$logs -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
               foreach ($file in $candidates) {
                 try { $body = Get-Content $file.FullName -Raw -ErrorAction Stop } catch { continue }
-                if ($body -and $body.Contains($marker) -and $body -match 'exit: status 0(?:\D|$)') { $passed = $true; break }
+                if ($body -and $body.Contains($marker) -and $body.Contains('JET2_DATA_PROBE PASS: scalar, motion, camera, texture, grind path, allocation') -and $body -match 'exit: status 0(?:\D|$)') { $passed = $true; break }
               }
               $p.Refresh()
             } while (!$passed -and !$p.HasExited -and (Get-Date) -lt $deadline)

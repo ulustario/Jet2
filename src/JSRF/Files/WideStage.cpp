@@ -1,3 +1,6 @@
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#include "Xbox360GrindPath.hpp"
+#endif
 #include <string.h>
 #include "WideStage.hpp"
 #include "FileTypeReaders.hpp"
@@ -108,6 +111,10 @@ TagData * LoadTagRecord(void * block, UINT size) {
 }
 
 ObjectGrindPathFile * LoadGrindPathRecord(void * block, UINT size) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	// PowerPC: converte header e tutti i vettori del record, senza alterare il buffer originale.
+	return jet2::xbox360::disc::build_grind_path<ObjectGrindPathFile, GrindPathNode>(block, size);
+#else
 	BYTE * base = (BYTE *)block;
 	if (base == NULL || size < sizeof(GrindPathRecordDisc)) return NULL;
 	const GrindPathRecordDisc * d = (const GrindPathRecordDisc *)base;
@@ -120,4 +127,5 @@ ObjectGrindPathFile * LoadGrindPathRecord(void * block, UINT size) {
 		r->nodeCnt = d->nodeCnt;
 	}
 	return r;
+#endif
 }

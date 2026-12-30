@@ -31,4 +31,10 @@ for rel,origin,expected,rejected in (
 rel="JSRF/Sound/CTrtADXStreamManagerXbox.cpp"
 raw=(repo/"Jet2Decomp/src"/rel).read_bytes()
 assert b"ShuffleRandom(" not in raw and apply_audio_fixups(rel,raw)==raw
+rel="JSRF/Sound/PlayerSounds.cpp"
+raw=(repo/"src"/rel).read_bytes()
+result=apply_audio_fixups(rel,raw)
+assert result.count(b"SfxBankToken(this->")==50 and b"NetGhostSound(" not in result
+raw=(repo/"Jet2Decomp/src"/rel).read_bytes()
+assert apply_audio_fixups(rel,raw)==raw
 print("JET2_NATIVE32_AUDIO_STAGING_PASS")

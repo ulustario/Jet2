@@ -15,7 +15,7 @@ def apply_audio_fixups(rel,data):
         "MUSASHI/CSoundBuffer.hpp","MUSASHI/CStreamSound.hpp",
         "MUSASHI/CSoundBuffer.cpp","MUSASHI/CStreamSound.cpp",
         "JSRF/Sound/SoundBankPlay.cpp","JSRF/Sound/CStageSoundQueue.cpp",
-        "JSRF/Sound/CTrtADXStreamManagerXbox.cpp"):
+        "JSRF/Sound/CTrtADXStreamManagerXbox.cpp","JSRF/Sound/PlayerSounds.cpp"):
         return data
     text=data.decode("latin1").replace("\r\n","\n")
     if rel=="JSRF/Sound/SoundBankPlay.cpp":
@@ -43,6 +43,20 @@ def apply_audio_fixups(rel,data):
         QueryPerformanceCounter(&tick);
         state = (unsigned __int64)tick.QuadPart | 1;
     }""")
+    elif rel=="JSRF/Sound/PlayerSounds.cpp":
+        # Originale usa due void* per piccoli ID banco restituiti da FileGet
+        # (CURRENT_PLAYER y=9/10), non puntatori da dereferenziare.
+        # L'overlay desktop li usa come UINT dopo il widening x64.
+        if "static void PlayArmEnd(" not in text:
+            return data # originale contiene gia' i cast VC7
+        text=one(text,'#include "../Player/PlayerTick.hpp"','#include "../Player/PlayerTick.hpp"\n#include <cstdint>\n\nstatic UINT SfxBankToken(const void* token) noexcept {\n    return static_cast<UINT>(reinterpret_cast<std::uintptr_t>(token));\n}')
+        text,n=re.subn(r"this->(?:player|common)SfxFileID",lambda m:"SfxBankToken("+m.group(0)+")",text)
+        if n!=50:
+            raise RuntimeError(f"Audio native32: source sound bank calls changed: {n} vs 50")
+        # Target offline: la notifica NetGhost aggiunta nel port PC non
+        # appartiene al gioco originale. Conserva FollowSound/playSound.
+        text=one(text,"void NetGhostSound(const CPlayer * player, UINT sound);   // Player/NetGhost.cpp\n","")
+        text=one(text,"\tNetGhostSound(player, bank == player->playerSfxFileID ? 0x80 | cue : cue);\n","")
     elif rel=="MUSASHI/CSoundBuffer.hpp":
         # Stesse correzioni di risultato già usate nel port Jet2 x64.
         text=one(text,"GetVolumeFractionInline(int * out) {\n\t\tHRESULT hr;",

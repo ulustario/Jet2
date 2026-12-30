@@ -110,6 +110,11 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
         if text.count(old.encode())!=2: raise RuntimeError("Mission tag spawn pointer expected two sites")
         text=text.replace(old.encode(),new.encode())
         return text.replace(b"\n",b"\r\n") if crlf else text
+    if rel=="JSRF/Mission/CMission.cpp":
+        # Il campo contiene un offset disco DWORD prima della relocation, non
+        # un indirizzo: il test unsigned > 0 della routine originale è nonzero.
+        selected.append(("static __forceinline void ResolveCmdList(MissionBin * bin, OffCnt & header) {\n\tif (header.offset.p > 0) {",
+                         "static __forceinline void ResolveCmdList(MissionBin * bin, OffCnt & header) {\n\tif (header.offset.o != 0) {"))
     if rel=="JSRF/Files/PlayerFileLoaders.cpp":
         # Il contatore del ciclo precedente (texture) è già fuori scope: due
         # cicli di distruzione indipendenti, come nel ramo dei personaggi caricati.

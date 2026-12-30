@@ -29,6 +29,33 @@ int run_mission_bin_endian_test(){
     u(0x38,0xFFFFFFFE);assert(!mission_bin_plan(raw,1024,p));a=before;
     u(0x50,1);assert(!mission_bin_plan(raw,1024,p));a=before; // tabella enemy senza offset non valida.
     assert(!mission_bin_plan(raw,0x367,p));
+    // Three native records from a bounded LE mission, two wildcard players.
+    // Stock count+9 would reserve 12 slots; valid worst case requires 19.
+    struct NativeResource {std::uint32_t resType,dwResId,padding[6];};
+    static_assert(sizeof(NativeResource)==32);
+    std::array<std::uint8_t,0x280> wildcardRaw{}, wildcardNative{};
+    Writer ww(wildcardRaw.data(),wildcardRaw.size());
+    auto word=[&](unsigned at,std::uint32_t value){assert(ww.integer(at,Order::Little,value));};
+    word(0x34,0x220);word(0x38,3);
+    word(0x220,2);word(0x224,0xffffffffu);
+    word(0x240,17);word(0x244,42);
+    word(0x260,2);word(0x264,0xffffffffu);
+    assert(mission_bin_plan(wildcardRaw.data(),wildcardRaw.size(),p));
+    assert(normalize_mission_bin(wildcardRaw.data(),wildcardRaw.size(),p,wildcardNative.data()));
+    std::array<NativeResource,3> native{};
+    std::memcpy(native.data(),wildcardNative.data()+0x220,sizeof(native));
+    std::size_t capacityBytes=0;
+    assert(mission_resource_bytes(native.data(),native.size(),capacityBytes));
+    assert(capacityBytes==19*sizeof(NativeResource));
+    assert(mission_resource_bytes(native.data(),2,capacityBytes)&&capacityBytes==10*sizeof(NativeResource));
+    assert(mission_resource_bytes(static_cast<const NativeResource*>(nullptr),0,capacityBytes)&&capacityBytes==sizeof(NativeResource));
+    assert(!mission_resource_bytes(static_cast<const NativeResource*>(nullptr),1,capacityBytes)&&!capacityBytes);
+    assert(!mission_resource_bytes(native.data(),mission_resource_limit+1,capacityBytes)&&!capacityBytes);
+    native[2].resType=33;
+    assert(!mission_resource_bytes(native.data(),native.size(),capacityBytes)&&!capacityBytes);
+    word(0x260,33);
+    assert(!mission_bin_plan(wildcardRaw.data(),wildcardRaw.size(),p));
+    std::puts("JET2_MISSION_RESOURCE_CAPACITY PASS: 2 wildcards + ordinary, single wildcard, malformed");
     std::puts("Xbox360 mission script resources, pedestrian, record and raw bytes PASS");
     return 0;
 }

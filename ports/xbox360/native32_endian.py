@@ -42,6 +42,25 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
                 ('g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, this->file->bytes[1]);',
                  'g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, jet2::xbox360::disc::demo_mission_chapter(this->file->missionCode));')
             ])
+        if rel=="JSRF/Files/TitleFiles.cpp":
+            # Le chiamate Wide sono già inserite dai fixup sopra. Un formato
+            # rifiutato non è un read asincrono in attesa: libera tutto ed
+            # entra nello stato terminale non-loaded (default FALSE).
+            for check in (
+                "WideParseTitleDat(&this->title,this->titleDat,this->fileSize)",
+                "WideParseTitleBin(&this->title,this->title.bin,this->fileSize)",
+                "WideLoadDemoSized(&this->playdemo,this->playdemo.file,this->fileSize)",
+            ):
+                selected.append(("if (!"+check+") return FALSE;",
+                                 "if (!"+check+") { this->freeTitle(0); this->titleState=7; return FALSE; }"))
+            # FinishRead non libera il buffer. Anche AbandonRead chiude
+            # soltanto l'handle: freeTitle è l'owner del DAT ancora pending.
+            selected.append(("void FileManager::freeTitle(DWORD id) {",
+                "void FileManager::freeTitle(DWORD id) {\n"
+                "\tif (this->titleDat != NULL) {\n"
+                "\t\tVirtualFree(this->titleDat, 0, MEM_RELEASE);\n"
+                "\t\tthis->titleDat = NULL;\n"
+                "\t}"))
     elif rel=="JSRF/Files/CacheCarEndingFiles.cpp":
         selected=[(a,b) for a,b in wide[rel] if "__ORDER_BIG_ENDIAN__" in b]
         selected += [("\t\tSCacheTable * fbuf = this->cacheTableFileBuf;\n\t\tfbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);\n\t\tfor (UINT i = 0; i < this->cacheTableFileBuf->count; i++) {\n\t\t\tUINT * path = (UINT *)&this->cacheTableFileBuf->paths[i];\n\t\t\t*path = *path + (UINT)fbuf;\n\t\t}\n","\t\tif (!WideRelocateCacheTable(this->cacheTableFileBuf,this->fileSize)) {\n\t\t\tVirtualFree(this->cacheTableFileBuf,0,MEM_RELEASE); this->cacheTableFileBuf=NULL;\n\t\t\tthis->cacheTableReadState=2; return FALSE;\n\t\t}\n"),
@@ -71,6 +90,10 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
         selected=[('#include "FileSection.hpp"\n','#include "FileSection.hpp"\n#include "WideFiles.hpp"\n')]
     elif rel=="JSRF/Files/FileTypeReaders.cpp":
         selected=[('readSize = GetFileSize(file, NULL);','readSize = this->fileSize = GetFileSize(file, NULL);')]
+        selected.append(("memset(&this->title, 0, sizeof(this->title));",
+                         "memset(&this->title, 0, sizeof(this->title));\n"
+                         "\tthis->titleState = 0; this->titleDat = NULL;\n"
+                         "\tmemset(&this->playdemo, 0, sizeof(this->playdemo));"))
     elif rel=="JSRF/Mission/RacePathManager.hpp":
         # In PPC32 si può mantenere StageBin::StageBin originale, che effettua
         # relocation in place sulla nostra copia nativa. Non serve StageBuilt
@@ -123,8 +146,21 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
         old,new=selected.pop()
         if text.count(old.encode())!=2: raise RuntimeError("Mission tag spawn pointer expected two sites")
         text=text.replace(old.encode(),new.encode())
-        return text.replace(b"\n",b"\r\n") if crlf else text
+        # VC7 emetteva copie esterne di queste funzioni inline del .cpp.
+        # GCC puo' eliminarle: le dichiarazioni nell'header sono non-inline.
+        selected=[("inline BOOL CSysTagManager::IsTagActive(UINT id)", "BOOL CSysTagManager::IsTagActive(UINT id)"),
+                  ("inline CSysTagManagerChild * CSysTagManager::FindTag(UINT id)", "CSysTagManagerChild * CSysTagManager::FindTag(UINT id)")]
+    if rel=="JSRF/Hud/CTextRenderer.cpp":
+        selected=[("inline int CTextRenderer::FindKanjiGlyph(WORD code)", "int CTextRenderer::FindKanjiGlyph(WORD code)")]
     if rel=="JSRF/Mission/CMission.cpp":
+        # Le condizioni e le scritture dello script si alternano: non fare un
+        # pre-pass che le esegua. Calcolare solo la capacita massima strutturale.
+        selected += [
+            ('#include "CMission.hpp"', '#include "CMission.hpp"\n#include "../Files/Xbox360MissionResource.hpp"\n#include <cstdio>\n#include <cstdlib>\n\nstatic Resource * AllocateNativeMissionResources(const MissionBin * bin) {\n\tstatic_assert(eFILETYPE_PLAYER == 2, "player resource ABI");\n\tstd::size_t bytes=0;\n\tconst Resource * entries=(const Resource *)bin->resources.offset.p;\n\tif (!jet2::xbox360::disc::mission_resource_bytes(entries,bin->resources.count,bytes)) {\n\t\tstd::fputs("JET2_MISSION_RESOURCE invalid capacity\\n", stderr); std::abort();\n\t}\n\tResource * out=(Resource *)operator new(bytes);\n\tif (!out) { std::fputs("JET2_MISSION_RESOURCE allocation failed\\n", stderr); std::abort(); }\n\treturn out;\n}'),
+            ('\n\t\tresources = (Resource *)operator new((bin->resources.count + 9) * sizeof(Resource));',
+             '\n\t\tresources = AllocateNativeMissionResources(bin);'),
+            ('\n\tresources = (Resource *)operator new((bin->resources.count + 9) * sizeof(Resource));',
+             '\n\tresources = AllocateNativeMissionResources(bin);')]
         # Il campo contiene un offset disco DWORD prima della relocation, non
         # un indirizzo: il test unsigned > 0 della routine originale è nonzero.
         selected.append(("static __forceinline void ResolveCmdList(MissionBin * bin, OffCnt & header) {\n\tif (header.offset.p > 0) {",

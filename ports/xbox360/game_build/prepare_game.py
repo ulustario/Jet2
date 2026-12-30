@@ -11,12 +11,13 @@ from pathlib import Path
 import re
 
 UNITS = ("JSRF/", "MUSASHI/", "CRI/", "XDK/Uuid/")
-NATIVE_REVERT = frozenset(("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp"))
-BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", *sorted(NATIVE_REVERT))
+NATIVE_REVERT = frozenset(("JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp",
+                           "JSRF/Stage/CSysTagManager.cpp", "JSRF/Input/Rumble.cpp"))
+BOOTSTRAP = ("JSRF/Jet2.cpp", "JSRF/Musashi.cpp", "JSRF/Event/ActMan.cpp", "JSRF/Event/Action.cpp", "JSRF/Menu/CTitleScreen.cpp")
 NATIVE_DATA = ("JSRF/Files/FileManager.cpp", "JSRF/Files/FileTypeReaders.cpp",
                "JSRF/Core/CTextureSlots.cpp", "JSRF/Files/WideFiles.cpp",
                "JSRF/Files/MapStageLoaders.cpp", "JSRF/Files/PlayerFileLoaders.cpp",
-               "JSRF/Files/StageBin.cpp")
+               "JSRF/Files/StageBin.cpp", "JSRF/Stage/CSysTagManager.cpp")
 LEGACY_DECLARATIONS = ("xtl_d3d8.h", "xtl_dsound.h", "xgraphics.h")
 SUFFIXES = {".c", ".cpp", ".h", ".hpp", ".inl", ".inc", ".asm"}
 # Lista positiva: solo queste unità sono ammesse al primo target.
@@ -64,7 +65,11 @@ CORE = ("JSRF/Core/FRNG.cpp", "JSRF/Mission/KeyNames.cpp",
         "JSRF/Hud/Timer.cpp",
         "JSRF/Mission/ModelMeshDraw.cpp",
         "JSRF/Actor/CSysPortalManager.cpp",
-        "JSRF/Actor/CSysTeleporterManager.cpp")
+        "JSRF/Actor/CSysTeleporterManager.cpp",
+        "JSRF/Input/Rumble.cpp",
+        "JSRF/data_0020C750.cpp",
+        "JSRF/data_001F97A8.cpp",
+        "JSRF/Effect/LightStack.cpp")
 # Candidati del prossimo gruppo: ciascuno viene compilato indipendentemente da audit_batch.py.
 BATCH = (
     "JSRF/Stage/CSysBoxRegionManager.cpp",
@@ -146,6 +151,9 @@ CLOSURE = (
     "MUSASHI/MatrixStack.cpp",
     "MUSASHI/MatrixQuaternions.cpp",
     "MUSASHI/LinearCurve.cpp",
+    "JSRF/data_0020C750.cpp",
+    "JSRF/data_001F97A8.cpp",
+    "JSRF/Effect/LightStack.cpp",
 )
 PATTERNS = {
     "x86": r"(?i)\b(?:__asm|_asm|__m128\w*|_mm_\w+|__rdtsc)\b",

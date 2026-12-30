@@ -345,3 +345,34 @@ l'helper verificato dell'agente SIMD (provenienza aliases.asm, nessuna
 definizione fittizia). Testato inventario SHA e staging BE+renderer
 sul checkpoint a3e208c3 con helper 92ea10cc. Il modulo renderer statico
 separato dovrà includere questa unità generata, evitando doppioni math.
+
+## Gate renderer e bootstrap controllato
+
+Lo staging --native-renderer usa il generatore degli alias dal binario
+originale; CMake include renderer_runtime.cmake dell'agente SIMD e aggiunge
+solo le unità mancanti rispetto a core/bootstrap, senza duplicare math.
+Il target `jet2_game_renderer_inventory` rileva simboli duplicati e
+produce elenco import. Il link completo richiede tre gate:
+--native-endian, --native-renderer e JET2_USE_REAL_MATH, su PPC32.
+Il vero backend audio/input SDL-xenon si integra tramite
+audio_runtime.cmake nel target gioco; SDL3::SDL3-static deve essere
+disponibile. Gli altri backend CPU/storage/GPU restano librerie esplicite
+JET2_BOOTSTRAP_LIBRARIES. Le calling convention MSVC sono adattate per
+i sorgenti host target senza includere i tipi XTL nei file xsdk.
+
+Inizializzazione nativa: CMusashi mantiene ordine e valori originali
+ma verifica ogni risultato e puntatore prima di dereferire, con log
+dello stadio che fallisce (math, matrice, grafica, input, font, batch,
+gamma, audio, ADX e vertex buffer). CActMan non prosegue dopo un
+errore d'inizializzazione, e il distruttore evita ReleaseTexture quando
+il setup non è avvenuto. Il five-unit bootstrap è stato ricompilato
+su staging BE+renderer (host 5/5 oggetti); esecuzione reale da verificare.
+Il test_inventory ora usa argparse: i flag sono validi anche senza
+argomento repo esplicito, correzione del fallimento CLI del run 52766365531.
+
+Verifica ulteriore sul checkpoint e8dd9d64 integrato: test_inventory con
+solo --native-endian --native-renderer (senza positional repo) PASS, 5/5
+bootstrap, 21/30 closure, nessuna unità core ammessa fallita. Core 51
+originali: Rumble originale, dati talk/save globali e LightStack. CSysTagManager
+originale resta in gate PPC32 native-data, non nel core host: altri
+texture handle sono puntatori rappresentati in UINT nativi (LP64 rifiuta).

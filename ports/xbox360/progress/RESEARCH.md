@@ -64,3 +64,55 @@ Le fonti xsdk e V4X indicano differenze fra emulatori e console reale: cache wri
 - Informati i filoni build/CPU/GPU/SIMD/audio delle evidenze applicabili; nessuna modifica codice o workflow in questa passata.
 - Fonte da approfondire nella prossima passata: confrontare Engine360 D3D9 state e offscreen harness con il nostro; cost counters/calibrazione Cuphead360, schema per trace Jet2 e invarianti di runtime; eventuali nuovi riferimenti non ancora trattati (non ripollare questi stessi documenti senza motivo).
 - Riferimenti già noti dalla ricerca precedente: EduDicaseGameplay X360 v44 MIT, jet2-vita, Jet2Classic, ModTool, Dusklight, ioQuake360; non contati come scoperte nuove.
+
+## Passata 2 — 30 dicembre 2026: analisi dei sorgenti reali e proposta telemetria minima
+
+### Calibrazione: lettura dei quattro script Cuphead360
+
+Sorgenti consultati direttamente (blob SHA registrati per riproducibilità):
+
+| Script | Blob SHA | Dato utile |
+|---|---|---|
+| [level_costs.py](https://github.com/dougieprishpreed/cuphead360/blob/main/tools/level_costs.py) | `7f519123c6fbf36744d22c2b9e418c5518ad22b4` | raccoglie finestre PC, filtra caricamenti e momenti fuori scena, misura costo PC/console della medesima fase su scene comuni, usa mediana dei rapporti |
+| [perf_report.py](https://github.com/dougieprishpreed/cuphead360/blob/main/tools/perf_report.py) | `536ea5d7180c37bc2bef1f0c0b3fda860b36cabc` | legge i log scene/window, trova frame lenti e fase dominante; nota che la media dei percentili su finestre non è il percentile dell'intera sessione |
+| [compare_runs.py](https://github.com/dougieprishpreed/cuphead360/blob/main/tools/compare_runs.py) | `82d8f7c4b401375fe50961957b27cbb22773d641` | confronta visita alla stessa scena, hitches su 1000 frame, picchi player/texture/heap, underrun |
+| [texture_cache_sim.py](https://github.com/dougieprishpreed/cuphead360/blob/main/tools/texture_cache_sim.py) | `4a014324c9ab879d5ac5fe87db84f84b64a272c3` | modello di residencies LRU e caricamento prioritario sulla sequenza di richieste; dimensioni e bandwidth parametriche |
+
+Loro distinguono finestre host da 600 frame e console da circa 300, escludono finestre che attraversano un cambio scena/caricamento. Calibrano le fasi separatamente perché un rapporto CPU generico non descrive collisioni, script, draw e letture disco. Il loro fallback numerico non calibrato, le soglie e il modello di fixed step dipendono da Cuphead: **non trasferire i coefficienti a Jet2**. La cache simulator esclude alcune cause reali (ad es. sincronizzazione e GPU dinamica) se non presenti nel trace; non trattare le sue previsioni come misura.
+
+### Jet2: riusare i contatori che esistono
+
+Verifica dell'overlay corrente `host/device.cpp` (blob `d35addcf846e5118c8bd661091b0357130f65cc0` al momento della lettura): sono già presenti `s_stats` (draw, vertici, indici, cache geometry, cull), `g_spent[]` e `g_spentCount[]` per shader/texture, contatori per-frame `s_frameStats`, clock nativo QueryPerformanceCounter, riepilogo ogni ~2 s (FPS, lavoro medio/max, GPU, geometria), log hitch e `HostLogWhere`/`HostFrameRecord` anche sul percorso target. `s_slow=0` disabilita la costosa profilazione per draw desktop sul target; non riattivare contatori x86 o nuovi timer in ogni draw.
+
+Minimo intervento suggerito, dopo conferma del link del gioco:
+
+1. Nello stesso punto di Present in cui calcola già `now-lastFrame` e `took`, accumulare due istogrammi (intervallo completo frame e lavoro CPU, separati dal tempo GPU). Una tabella a contatori interi da 1 ms fino a 100/250 ms più overflow e max esatto richiede pochi KiB statici. Un solo campione per frame, nessuna nuova query per draw, niente alloc dinamica.
+2. Stampare **un solo record di finestra da 120/300 frame** o al cambio flow/chapter/mission usando le informazioni di `HostLogWhere`. Esempio formato nostro, non implementato: `JET2_PERF v1 frame0=... frame1=... scene=... mode=... dt_p50_us=... dt_p95_us=... work_p95_us=... gpu_mean_us=... draws=... verts=... indices=... tex_upload_n=... tex_upload_bytes=... heap_peak=... fd_peak=... underruns=...`.
+3. Contare in memoria le fasi non coperte (collision query/cast, skeleton, read/decode) al confine del modulo soltanto, snapshot una volta per finestra da statistiche già esposte dagli agenti CPU/GPU/audio, con flag diagnostico per l'eventuale dettaglio. Distinguere fasi simultanee: non sommare tempi CPU e GPU in parallelo come latenza seriale.
+4. Per il primo carico sintetico usare i marker del gate `jet2_360_asset_fixture` (scales 1/4) oltre a frame/scene. Per correlazione PC/console, assegnare ID scenario, seed, build SHA e numero frame, es. `dense_model`, non nomi asset personali. Nessun contenuto originale nei log/artefatti pubblici.
+5. Confronto PC/console per stessa workload e scena. Stimare on-host solo dopo almeno una misura fisica e verificarla con un altro scenario. Misurare regressioni relative, non FPS hardware da Xenia. Se si conserva solo un percentile per finestra, non mediare per ottenere il percentile globale: aggregare istogrammi o riportare distribuzione delle finestre. Misurare l'overhead con logging minimo vs logging completo. Il vecchio `host/log.cpp` documenta un flight recorder (frame + eventi memoria/file) che non va duplicato; controllare la specifica implementazione del provider target prima di estenderlo.
+
+### CTR360: sorgenti reali boot, conversione, test, logging
+
+| Sorgente | Blob SHA | Riscontro |
+|---|---|---|
+| [platform/xsdk/main_xsdk.c](https://github.com/dougieprishpreed/ctr360/blob/main/platform/xsdk/main_xsdk.c) | `a7c2c2d6f662b66c6ebbe2f41ed12d9c1bbf0dd2` | marker prima della risoluzione asset, verifica, save root, piattaforma, scratchpad, pointer repair, ingresso logica; fallimento chiude e ritorna errore |
+| [platform/native_assets.c](https://github.com/dougieprishpreed/ctr360/blob/main/platform/native_assets.c) | `e0e9aa385be3f354ea3fd3b71980c6b244595f14` | risorse di base obbligatorie, media opzionali separate; manifest audio con count bounded prima delle moltiplicazioni, non nasconde override illeggibile |
+| [platform/native_disc_image.c](https://github.com/dougieprishpreed/ctr360/blob/main/platform/native_disc_image.c) | `0592ddbb27771888b65b29de20eefa4307152b95` | traccia open e root disc separatamente, conserva errno prima di altri I/O |
+| [tools/ctr360/cook_disc.py](https://github.com/dougieprishpreed/ctr360/blob/main/tools/ctr360/cook_disc.py) | `436a344bc5dab3fa20794b35ab3eaff44272b621` | usa la mappa di relocation del formato come fonte delle parole puntatore, trasforma campi scalari per schema e controlla che la trasformazione inversa restituisca i byte originali |
+| [tools/xsdk/test_disc_cook.py](https://github.com/dougieprishpreed/ctr360/blob/main/tools/xsdk/test_disc_cook.py) | `4380e1d0b53cc4ee805ec5a17867912b6d579b84` | esercita lo stesso converter C con immagini/settori sintetici, CRC e input errati; output non creato in caso di fallimento |
+| [tools/xsdk/build.sh](https://github.com/dougieprishpreed/ctr360/blob/main/tools/xsdk/build.sh) | `3c5154018153eda68ff13fc55866a73fe7639ee0` | audit fonti endian e gate dei moduli grafici, IO, log, shader prima del link; ELF e mappa per diagnosi |
+| [tools/xsdk/test_log_buffer.py](https://github.com/dougieprishpreed/ctr360/blob/main/tools/xsdk/test_log_buffer.py) | `1436179a5fcec2b6a91cba6fda2c32821ee0be43` | prova in host il logger reale con batch di routine, flush warning/errore/boot, quattro writer concurrenti, watchdog senza frame che preserva le ultime righe |
+| [platform/native_perf.c](https://github.com/dougieprishpreed/ctr360/blob/main/platform/native_perf.c) | `7851b1017e9378a596e793c800c7ec615ba132da` | modalità profiling con CSV e tempi per bucket, riepilogo e frame peggiori |
+
+**Applicazione**: usare un preflight locale `check-only` degli asset posseduti con conteggi e dimensioni, non un converter in-place. Per file sintetici separare risorsa obbligatoria da opzionale esplicitamente; servirebbe un inventario di sostituti reali senza inventare parti mancanti. Per formati JSRF con copy-native esistente non cambiare strategia: aggiungere una prova di round-trip degli scalari quando il formato lo consente, distinguendo relocation (offset→puntatore non reversibile senza metadata) da endian conversion (reversibile). Loggare il marker prima della fase e dopo; un errore include code/bytes/offset, non dati del gioco. Non implementare adesso nuove feature grafiche/interpolazione.
+
+### Conferma warning descrittori sul pin effettivo
+
+[File slot xsdk al pin](https://github.com/xenosworks/xsdk/blob/6fc921789543ca47eb869419dfef9fac35912999/src/file.c), blob `93a6c0b5ede941521c822d2e3a2f71e71c6ee7d1`: 32 slot di file condivisi anche con directory, console descriptor 0–2, inizio socket verificato da static assertion, claim/release atomici. Non è lo stesso difetto di non-thread-safety di Sonic3AIR, ma la stessa risorsa limitata. [Dir streams al pin](https://github.com/xenosworks/xsdk/blob/6fc921789543ca47eb869419dfef9fac35912999/src/dir.c), blob `f8216030aba19a605f7290f4d3ed9f27b7a8312b95`, conferma che aprire directory consuma descriptor. Esiste già il contatore `xsdk_file_flushes()`, utile per quantificare costo dei flush senza strumentare ogni riga. Prima misurare e correggere leak/reload; se occorre aumentare il pool, modificare insieme il confine socket e verificare invarianti del runtime (non cambiare solo una costante). Test stress 100+ cicli, foto dei descriptor live e peak ogni finestra, letture/audio/save simultanei, close-before-rename; confrontare con [caso reale Sonic3AIR](https://github.com/MDashK/sonic3air-xbox360/blob/main/x360/README.md#lost-music-and-saves-during-play-1910). Comunicati a CPU/root.
+
+### Prossimi approfondimenti non ripetitivi
+
+- Engine360 direct D3D9: audit delle semantiche di render target, texture delivery e capture rispetto alla bridge attuale; nessun code import automatico.
+- Ricercare come testare sinteticamente i casi di texture residenti e uso memoria (contabilità/stress LRU, non benchmark con asset commerciali), partendo dai limiti già verificati.
+- Studio mirato di asset conversion/check-only e smoke perate (p.es. ulteriori progetti source-based di fine 2026), evitare ripetere queste fonti senza cambiamento o nuova domanda.

@@ -1789,6 +1789,9 @@ WIDE = {
          '\t\t\t\t\tif ((this->enemyReader.modelFlags[i] & 8) != 0) {'),
     ],
     'JSRF/Files/FileManager.cpp': [
+        # Il loader Misc.bin usa la lunghezza appena acquisita, senza relocation del container LE.
+        ('this->ParseMiscBin(this->miscFilesLoading->fileBuf, this->miscFilesLoading);',
+         '#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\n\t\tif (!WideParseMiscBin(this->miscFilesLoading->fileBuf, this->fileSize, this->miscFilesLoading->motions, this->miscFilesLoading->cameraMotions)) return FALSE;\n#else\n\t\tthis->ParseMiscBin(this->miscFilesLoading->fileBuf, this->miscFilesLoading);\n#endif'),
         ('this->missionDatReading->recordHeads = (MissionDatRecordHead * __ptr32 *)operator new(this->missionDatReading->count * 4);',
          'this->missionDatReading->recordHeads = (MissionDatRecordHead * __ptr32 *)operator new(this->missionDatReading->count * sizeof(*this->missionDatReading->recordHeads));'),
         ('memset(this->missionDatReading->recordHeads, 0, this->missionDatReading->count * 4);',

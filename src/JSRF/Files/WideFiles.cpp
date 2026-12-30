@@ -1,6 +1,7 @@
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #include "Xbox360Motion.hpp"
 #include "Xbox360Camera.hpp"
+#include "Xbox360MiscBin.hpp"
 #endif
 #include <string.h>
 #include "WideFiles.hpp"
@@ -243,6 +244,14 @@ CameraAnim * WideLoadCameraSized(const CameraDisc * disc, UINT entrySize, UINT p
 	return WideLoadCamera(disc);
 #endif
 }
+
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+bool WideParseMiscBin(const void * data, UINT size, Motion * (&motions)[9], CameraAnim * (&cameras)[5]) {
+	return jet2::xbox360::disc::load_misc_animations<Motion, BoneKeys, D3DVECTOR, AngleTriple,
+		CameraAnim, CameraPath, CameraKeyVector, CameraKeyValue>(data, size, motions, cameras,
+		[](const void * source, void * built) { WideOwn(source, built); });
+}
+#endif
 
 #include <xtl.h>
 

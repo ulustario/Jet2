@@ -90,6 +90,10 @@ struct CameraAnim;
 CameraAnim * WideLoadCamera(const CameraDisc * disc);
 // La dimensione include l'eventuale prefisso del record (tipicamente 8 byte nei .bin).
 CameraAnim * WideLoadCameraSized(const CameraDisc * disc, UINT entrySize, UINT prefixSize);
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+// Misc.bin: vista bounded del container e copie native, senza modifiche al file.
+bool WideParseMiscBin(const void * data, UINT size, Motion * (&motions)[9], CameraAnim * (&cameras)[5]);
+#endif
 
 // Records that `built` (from operator new) is deleted when the file block containing inFile is freed. Call it for
 // each allocation.

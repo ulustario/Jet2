@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import struct
@@ -60,7 +61,17 @@ def main():
     parser.add_argument("--include-present",action="store_true",help="aggiunge il compositore display 720p")
     parser.add_argument("--dxc")
     parser.add_argument("--spirv-val")
+    parser.add_argument("--extra-shader-dir",type=Path,help="cartella locale privata: *.vert.hlsl / *.frag.hlsl")
+    parser.add_argument("--private-local",action="store_true",help="conferma che input/output non vanno pubblicati")
     args=parser.parse_args()
+    if args.extra_shader_dir:
+        if not args.private_local or os.getenv("GITHUB_ACTIONS","").lower()=="true":
+            raise ShaderError("shader da cattura consentiti solo localmente, mai in GitHub Actions")
+        root=args.repo.resolve()
+        if args.out.resolve().is_relative_to(root) or args.extra_shader_dir.resolve().is_relative_to(root):
+            raise ShaderError("input e output privati devono stare fuori dal checkout pubblico")
+        if not args.dxc or not args.spirv_val:
+            raise ShaderError("shader extra richiedono DXC e SPIR-V validator")
     args.out.mkdir(parents=True,exist_ok=True)
     spec=importlib.util.spec_from_file_location("v4x_build_shaders",args.v4x/"tools/build_shaders.py")
     v4x=importlib.util.module_from_spec(spec);spec.loader.exec_module(v4x)
@@ -142,6 +153,41 @@ def main():
             header.append("};")
         (args.out/"jet2_present_sources.h").write_text("\n".join(header)+"\n")
         extra_files.append("jet2_present_sources.h")
+    private_added=0
+    if args.extra_shader_dir:
+        folder=args.extra_shader_dir.resolve()
+        extra=sorted(set(folder.glob("*.vert.hlsl"))|set(folder.glob("*.frag.hlsl")))
+        if not extra or len(extra)>2048:raise ShaderError("numero shader locali fuori limite")
+        for path in extra:
+            stage="vs" if path.name.endswith(".vert.hlsl") else "ps"
+            if path.is_symlink() or path.parent.resolve()!=folder or not path.is_file() or path.stat().st_size>1048576:
+                raise ShaderError("file shader locale non regolare o troppo grande")
+            try:
+                source=path.read_bytes().replace(b"\r\n",b"\n")
+                if not source or b"\r" in source or b"\0" in source:
+                    raise ShaderError("HLSL locale non testuale/normalizzato")
+                source_key=(int(stage=="ps"),fnv(source),zlib.crc32(source),len(source))
+                if source_key in keys:
+                    if keys[source_key]!=sha(source):raise ShaderError("collisione source locale")
+                    continue
+                words,info=compile_stage(args.dxc,args.spirv_val,source.decode("utf-8"),stage)
+                spv=struct.pack("<"+"I"*len(words),*words)
+                u,t,s=material_metadata(info["bindings"],info["pairing"])
+                symbol=dedup.get(spv)
+                if symbol is None:
+                    symbol=f"jet2_private_{stage}_{private_added}"
+                    container,literals,resources,clip=v4x.lower(args.xost.resolve(),spv,path,True,False)
+                    shaders.append({"name":symbol,"spirv":spv,"hash":v4x.fnv1a_64(spv),
+                        "container":container,"literals":literals,"resources":resources,"clip_planes":clip,"instanced":False})
+                    dedup[spv]=symbol
+                    sources.append(path)
+                keys[source_key]=sha(source)
+                entries.append({"stage":source_key[0],"index":-2,"source_hash":source_key[1],
+                    "source_crc32":source_key[2],"source_bytes":source_key[3],"source_sha256":sha(source),
+                    "spirv_sha256":sha(spv),"symbol":symbol,"uniform_mask":u,"texture_mask":t,"samplers":s})
+                private_added+=1
+            except (ShaderError,OSError,UnicodeError,KeyError,SystemExit) as exc:
+                failures.append({"stage":stage,"index":-2,"error":str(exc)})
     v4x.write_outputs(args.out/"jet2_shader_bundle",shaders,sources,"v4x_shader_bundle")
     write_lookup(args.out,entries)
     sample_lines=["// Generato; due HLSL reali per verificare lookup e identity."]
@@ -156,6 +202,7 @@ def main():
     manifest={"summary":{"entries":len(entries),"unique_spirv":len(shaders),"stages":counts,"failures":len(failures)},
               "audit_sha256":sha((args.audit/"shader_audit.json").read_bytes()),
               "tools":report["tools"],"present":bool(args.include_present),
+              "private_capture":bool(args.extra_shader_dir),"private_added":private_added,
               "pins":{"v4x":run(["git","-C",args.v4x,"rev-parse","HEAD"]).strip(),
                       "xsdk":run(["git","-C",args.xost.parent,"rev-parse","HEAD"]).strip()},
               "files":{f:sha((args.out/f).read_bytes()) for f in ["jet2_shader_bundle.c","jet2_shader_bundle.h","jet2_shader_lookup.c","jet2_shader_pack_sample.h"]+extra_files},

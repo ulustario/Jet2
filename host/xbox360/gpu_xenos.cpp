@@ -450,7 +450,13 @@ public:
         const auto status=x::create_cached_shader(v.handle,stage,source.data(),source.size(),shader->cached);
         if(status==VK_SUCCESS)shaders.push_back(shader);
         shaderLock.clear(std::memory_order_release);
-        if(status!=VK_SUCCESS){delete shader;return nullptr;}
+        if(status!=VK_SUCCESS){
+            // Identifica shader mancante senza pubblicarne il testo o gli asset.
+            std::fprintf(stderr,"JET2 XENOS shader missing: stage=%u attr=%04x fnv=%016llx crc=%08x bytes=%zu\n",
+                unsigned(stage),unsigned(attributes),static_cast<unsigned long long>(x::source_hash(source.data(),source.size())),
+                unsigned(x::source_crc32(source.data(),source.size())),source.size());
+            delete shader;return nullptr;
+        }
         return shader;
     }
     std::vector<Shader*> shaders;

@@ -15,6 +15,7 @@ def apply_lifecycle_fixups(rel,data):
 #include "../MUSASHI/Curves.hpp"
 
 extern "C" void jet2_core_log(const char*);
+extern "C" bool HostShutdownAudio();
 extern "C" void KernelDrainEndedThreads();
 extern "C" unsigned KernelPendingThreadJoins();
 extern "C" unsigned KernelActiveThreads();
@@ -76,6 +77,12 @@ extern "C" void Jet2LifecycleFault(const char* reason) {
     // Il provider ADX nativo rende ShutdownAdx idempotente anche prima di StartADX.
     ShutdownAdx();
     drop(g_soundSystem,"JSRF SHUTDOWN: sound system still referenced");
+    // Il mixer e il thread di query appartengono al provider host: join
+    // prima di distruggere le restanti risorse e verificare i contatori.
+    if(!HostShutdownAudio()) {
+        Jet2LifecycleFault("JSRF SHUTDOWN: audio worker teardown failed");
+        return; // il worker non e' confermato fermo: non liberare altro
+    }
     drop(g_gammaRamp,"JSRF SHUTDOWN: gamma ramp still referenced");
     for(auto*& p:this->pixelShaders) drop(p,"JSRF SHUTDOWN: pixel shader still referenced");
     drop(this->shockRingShader,"JSRF SHUTDOWN: shock shader still referenced");

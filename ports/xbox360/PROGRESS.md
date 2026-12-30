@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 17:38 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 17:49 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,7 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-Ultima campagna [52792038301](https://github.com/ulustario/Jet2/actions/runs/52792038301), [commit 08fd3ab1](https://github.com/ulustario/Jet2/commit/08fd3ab178fa9b677cc8915cbe0655655625a355): audit shader riuscito, 18 job Xenia indipendenti riusciti. Core, loader, renderer originale e ora archivio audio/input compilati; il gate hardware integrato resta bloccato su tre errori del livello renderer host, prima del linker. **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a collegamento completo. Il ramo principale resta invariato.
+Ultima campagna [52793662098](https://github.com/ulustario/Jet2/actions/runs/52793662098), [commit 18c0e932](https://github.com/ulustario/Jet2/commit/18c0e9325336ccad81b25d02a65123d205767562): audit shader riuscito; 18 job Xenia indipendenti riusciti. Core, loader, renderer originale, audio/input e renderer host compilati. Per la prima volta è stato raggiunto il linker del XEX completo: rimangono 14 simboli della logica originale di gioco, nessuno del renderer GPU. **Il gioco completo non è ancora collegato né avviato.** Tutte le 410 unità originali non filler sono assegnate ai provider: 282 core + 2 overlay matematici (284 compilati), 61 dati originali + supporto e alias, 15 renderer, 47 audio, 5 bootstrap. La copertura dell'inventario non equivale a collegamento completo. Il ramo principale resta invariato.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -71,13 +71,15 @@ Ultima campagna [52792038301](https://github.com/ulustario/Jet2/actions/runs/527
 
 - [Diagnostica campagna 23](https://github.com/ulustario/Jet2/actions/runs/52792038301/artifacts/18258961673): `host/snow.cpp:487` INT_MIN non dichiarato, `host/device.cpp:1834` s_ticked non dichiarato, `host/device.cpp:4870` overload decode_indices incompatibile con `WORD*`. Tutti i fallimenti delle prove full/boot/audioinit/ADX/preinit discendono dagli stessi due TU host renderer. Correzioni assegnate, nessun errore di linker effettivo ancora disponibile.
 
-## Campagna 24 — 30 dicembre, 17:38 CET (in corso)
-[Run 52793662098](https://github.com/ulustario/Jet2/actions/runs/52793662098) in corso. Verifica aggiuntiva: intero device.cpp compilato come oggetto host con target DISPLAY e header reali, GCC14, exit0; resta la prova PowerPC.
+## Campagna 24 — 30 dicembre, 17:49 CET (esito verificato)
+[Run 52793662098](https://github.com/ulustario/Jet2/actions/runs/52793662098) concluso: 18 test Xenia riusciti, renderer host compilato, linker effettivo raggiunto. Verifica aggiuntiva: intero device.cpp compilato come oggetto host con target DISPLAY e header reali, GCC14, exit0; resta la prova PowerPC.
 - [Commit integrato 18c0e932](https://github.com/ulustario/Jet2/commit/18c0e9325336ccad81b25d02a65123d205767562). [Renderer host](https://github.com/ulustario/Jet2/commit/912e7b8f1fb496aec18a9a612909533e106aa842): stato `s_ticked` limitato al desktop, preservata logica di scheduling; aggiunto argomento `expand` mancante alla chiamata effettiva di decode_indices. [Staging integrato](https://github.com/ulustario/Jet2/commit/2c48b1f7439076413779ca114e5f60ac85cf0e07): snow.cpp include `<climits>`, gate legacy input reali CGamepad/CDirectInput e fixture XAM scripted per il confine hardware, sequence con progress/font/SYS8 sintetici, attese native e correzione chapter di playdemo da `missionCode` numerico. Verifica esatta staging 410/410, inventario, PyYAML e matrice 67 gate univoci, diff check PASS. Generatore/decoder sequence integrato host ASan/UBSan PASS (11769 byte sintetici). Le prove XEX e il link del gioco restano da verificare.
 - [Consolidamento futura campagna](https://github.com/ulustario/Jet2/commit/917b1d66896ee2015fb8767749ea8dbd218711e9): cleanup titleDat e inizializzazione ownership su parser malformati, regression host ASan/UBSan PASS. Separato per non ritardare il tentativo di link attuale, non ancora nel ramo di compilazione.
 
+- [Diagnostica linker](https://github.com/ulustario/Jet2/actions/runs/52793662098/artifacts/18258553559): 14 simboli univoci non definiti: `CPlayer::{IsInPlay,StickMagnitude,StickAngle,GetButtons,CountHolders,Pitch,Roll,Yaw,Elevation}`, `CSysTagManager::{FindTag,IsTagActive}`, `CTextRenderer::FindKanjiGlyph`, `g_playerStep`, `g_playerFrame`. Nessun errore di compilazione residuo in questi target. I primi 12 sono corpi originali presenti ma dichiarati inline in file .cpp e non emessi; i due globali provengono da adattamento desktop PlayerSounds, valutare sorgenti originali per il percorso stock. [Fix tag/Kanji](https://github.com/ulustario/Jet2/commit/2de3f031486c7aee1aa96d28a55a43a1ea6f29c4) emissione 3 simboli forti confermata su host; CPlayer/audio in correzione. Nessun mock per le funzioni del gioco.
+ 
 ## Errori aperti e prossima campagna
-- Verificare il renderer host corretto, i gate legacy input/sequence/wait e il tentativo di collegamento hardware; analizzare solo errori effettivi rimanenti. Test host e guest distinti.
+- Integrare i provider originali dei quattordici simboli del linker; verificare emissione e risoluzione effettiva, insieme ai gate legacy input/sequence/wait. Nessun XEX completo da dichiarare prima di esito target. Test host e guest distinti.
 - Collegare l'eseguibile completo, produrre artefatti riproducibili e smoke hardware. Poi testare schermata titolo, navigazione, salvataggi, caricamenti, missioni, continuità audio, prestazioni e stabilità sui livelli con copia originale autorizzata. Rilasciare solo dopo collaudo; preservare sorgenti e cache selettiva.
 
 ## Dossier per area

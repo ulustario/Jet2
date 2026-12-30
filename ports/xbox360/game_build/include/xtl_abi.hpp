@@ -157,7 +157,8 @@ template<class T> inline T _InterlockedDecrement(volatile T* value) noexcept {
 // Root e backend file/input forniranno i simboli operativi.
 inline constexpr DWORD ERROR_SUCCESS=0, GENERIC_READ=0x80000000u, GENERIC_WRITE=0x40000000u;
 inline constexpr DWORD FILE_SHARE_READ=1, FILE_SHARE_WRITE=2, CREATE_ALWAYS=2, OPEN_EXISTING=3, OPEN_ALWAYS=4;
-inline constexpr DWORD FILE_ATTRIBUTE_NORMAL=0x80, FILE_FLAG_NO_BUFFERING=0x20000000u, FILE_CURRENT=1;
+inline constexpr DWORD FILE_ATTRIBUTE_NORMAL=0x80, FILE_FLAG_NO_BUFFERING=0x20000000u;
+inline constexpr DWORD FILE_BEGIN=0, FILE_CURRENT=1, FILE_END=2;
 #define INVALID_HANDLE_VALUE reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(-1))
 extern "C" BOOL KernelReadFile(HANDLE,void*,DWORD,DWORD*,OVERLAPPED*);
 extern "C" BOOL KernelWriteFile(HANDLE,const void*,DWORD,DWORD*,OVERLAPPED*);

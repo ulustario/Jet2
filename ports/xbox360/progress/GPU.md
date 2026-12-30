@@ -1,6 +1,6 @@
 # Jet2 Xbox 360 — Grafica / GPU / uscita video
 
-**Aggiornato:** 30 dicembre 2026, 19:51 CET.
+**Aggiornato:** 30 dicembre 2026, 20:00 CET.
 **Perimetro:** renderer nativo PowerPC/Xenos, compatibilità grafica del gioco originale, test riproducibili. Questo documento non contiene asset del gioco. Le modifiche sono state pubblicate su rami dedicati; il checkpoint del coordinatore integra i delta secondo l'esito dei gate.
 
 ## 1. Stato verificato in breve
@@ -11,7 +11,8 @@
 | Vulkan4Xenon 1.0, device/queue, memoria e readback | **PASS su Xenia** | Clear reale e 8.192 pixel verificati; poi triangolo RGB, upload e campionamento texture. |
 | Texture BGRA8, BC1, BC2, BC3 | **PASS su Xenia** | Fixture sintetiche, formato nativo, alpha/readback. Non è verifica di tutti gli asset JSRF. |
 | HLSL originale → SPIR-V 1.0 → Xenos | **PASS (offline e runtime fixture)** | DXC ufficiale, spirv-val e xost fissato; prova UBO/texture/sampler con shader sintetici. |
-| Catalogo degli shader | **Audit e test host superati** | [Batch 33](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163492301932) con 97 VS e 172 PS compilati. Il pacchetto completo ha 192 voci e 183 moduli distinti. La prova del frame su Xenia è in corso. |
+| Catalogo degli shader | **PASS su Xenia** | [Batch 33](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495920663) con 76 VS e 116 PS, zero errori e nessuna compilazione o lettura a runtime. |
+| Due frame CStage | **In verifica** | [Batch 33](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495917360) con frame nascosto corretto e visibile traslato di +80 pixel. [Batch 34](https://github.com/ulustario/Jet2/actions/runs/52818542326) con traslazione del nodo sintetico corretta. |
 | Geometria indicizzata in Xenia | **FAIL identificato** | DMA index 16/32-bit non disegna anche tramite SDK diretto in questa configurazione Xenia. Non è dimostrato un difetto hardware. |
 | Fallback geometria espansa | **PASS su Xenia** | Stessi indici, attributi, ordine, depth e alpha; 2.448 pixel verificati. Percorso hardware indicizzato preservato. |
 | Vero `gpu::Device`, risorse | **PASS su Xenia** | Clear parziale, copy/readback 4.096 pixel, lookup shader e geometria espansa. |
@@ -19,8 +20,8 @@
 | Compositore + ScaledCopy originale | **PASS su Xenia offscreen** | Compositore 3.808 pixel, ScaledCopy 5.632 pixel n=1…4, 0 errori. Non è uscita HDMI fisica. |
 | Stencil, maschere, depthFailOp | **PASS su Xenia** | [Campagna 17](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18251646580), 4.096 pixel verificati, zero errori. |
 | WSI fisica e vblank | **IMPLEMENTATO, hardware da verificare** | Acquire/fence/present reali, 720p FIFO, contatori interrupt; i gate offscreen non fingono display o vblank fisico. |
-| Riuso pipeline, sampler e UBO | **IMPLEMENTATO, runtime da verificare** | Cache limitate, sincronizzazione invariata; nessuna affermazione di FPS. |
-| Main originale del gioco | **IN INTEGRAZIONE** | Provider GPU reale pronto; compilazione/link del main e avvio con copia legittima restano da confermare. |
+| Riuso pipeline, sampler e UBO | **PASS su Xenia** | [Device Draw](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495920654) registra un hit e un miss sia per pipeline sia per sampler. Una sola allocazione UBO da 256 byte. |
+| Main originale del gioco | **Link riuscito** | [Candidato XEX](https://github.com/ulustario/Jet2/actions/runs/52816836487/artifacts/18267708597) da provare sulla console con una copia locale autorizzata. |
 
 **Distinzione importante:** molti test sopra eseguono davvero un XEX PowerPC, con driver Vulkan4Xenon e rendering emulato, e verificano readback numerico; i dati geometrici/texture usati come oracle sono **sintetici**. Non sono screenshot o prova di gameplay completo di JSRF. Windows WARP produce immagini emulando la GPU via CPU, non misura le prestazioni di Xbox 360. L'uscita fisica richiede collaudo indipendente.
 
@@ -63,6 +64,7 @@ Il percorso nativo hardware resta quello indicizzato; non si sostituiscono gli i
 - [Run 52766365531](https://github.com/ulustario/Jet2/actions/runs/52766365531): **97/97 fixed VS, 171/171 PS baseline**, 268 abbassamenti Xenos nativi riusciti. Restano 47 hash-only VS senza bytecode disponibile; snow moderno e varianti moderne esclusi dal profilo stock.
 - [Package 4b40647](https://github.com/ulustario/Jet2/commit/4b4064711983f27c54a4a6b8705f4a317d90aa32), [run 52768385216](https://github.com/ulustario/Jet2/actions/runs/52768385216): **185 sorgenti**, 75 VS + 110 PS, **176 SPIR-V unici**, 0 failures; ciascun output è verificato SHA-256. Xenia ha creato tutti i moduli usati dal gate, runtime-compilation=0/runtime-read=0/errori=0. [Artefatto pack](https://github.com/ulustario/Jet2/actions/runs/52768385216/artifacts/18248214441).
 - Con il compositore e ScaledCopy, [run 52770368316](https://github.com/ulustario/Jet2/actions/runs/52770368316): **191 sorgenti, 182 SPIR-V unici, 0 failures** (185 baseline + 2 compositor + 4 scale). Audit e hashes passati; circa 5,5 MB raw per il pacchetto precedente, deduplicato, non una raccolta indefinita di shader.
+- [Audit del batch 33](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163492301932) con 97 VS e 172 PS compilati, 186 sorgenti distinte e 6 varianti per composizione e scala. In totale 192 voci e 183 moduli separati. Il pixel shader di CStage è incluso nel test di lookup.
 - Lookup sorgente HLSL esatta via FNV64+CRC32+lunghezza, verifica SHA sorgente/SPIR-V nella generazione, container/literals/resource mappings nel bundle C. Nessun DXC runtime su 360.
 
 Gli shader hash-only mancanti richiedono dati del gioco da copia legittima. [Percorso cattura privata 005af5d](https://github.com/ulustario/Jet2/commit/005af5de54251e0ab5e632391327156cfcde0b93) usa `JSRF_DUMP` locale, stage-tagged e compilazione offline: impedisce catture in Actions e dentro il checkout pubblico. Il backend logga **solo** digest/stage/ATTR di sorgenti mancanti. Non vengono caricati asset, ISO o sorgenti derivati da copie private in cache, release o log pubblici.

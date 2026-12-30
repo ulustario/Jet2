@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 19:51 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 20:00 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,7 +10,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-**Batch 33 su `xbox360-port`** · [a18e265a](https://github.com/ulustario/Jet2/commit/a18e265a8719568cbde6ab898b88c2cbd99efec4) · [run 52816836487](https://github.com/ulustario/Jet2/actions/runs/52816836487). L’audit degli shader è riuscito. Sono in corso le verifiche PowerPC e Xenia. La prova del frame nella campagna 31 si era fermata prima della cattura. L’ultimo collaudo interamente riuscito resta la [campagna 30](https://github.com/ulustario/Jet2/actions/runs/52811005195) con 29/29 job. Lo script ha caricato e rilasciato le risorse del personaggio. Lo spawn CMD73 ha per ora solo dati di prova verificati su host.
+**Batch 34 su `xbox360-port`** · [b3785e82](https://github.com/ulustario/Jet2/commit/b3785e821f19df65737274b68c47f8e43476f371) · [run 52818542326](https://github.com/ulustario/Jet2/actions/runs/52818542326) in corso. Il batch 33 ha superato 39 job su 41. Il primo draw avviene e la cattura produce entrambi i frame. Restano da verificare su Xenia le correzioni della traslazione orizzontale e del passo dei vertici di collisione. Lo spawn CMD73 è verificato solo a livello di dati sintetici su host.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -147,10 +147,25 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 - [Audit Actions](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163492301932) superato. Compilati 97 vertex shader e 172 pixel shader. Dopo la deduplica e l’aggiunta del compositore e delle varianti di scala, 192 voci rimandano a 183 moduli Xenos distinti, con zero errori. Il [test host](https://github.com/ulustario/Jet2/blob/a18e265a8719568cbde6ab898b88c2cbd99efec4/ports/xbox360/test_stage_validation.sh) ha verificato la ricerca della chiave CStage, i descrittori e la corrispondenza tra ogni voce e il suo modulo.
 - [Dati sintetici CMD73](https://github.com/ulustario/Jet2/blob/a18e265a8719568cbde6ab898b88c2cbd99efec4/ports/xbox360/game_build/SYNTHETIC_PLAYER_SPAWN.md) verificati su host con GCC, ASan e UBSan. LeakSanitizer disattivato per incompatibilità con l’ambiente. Verificati comandi, flag, slot, risorse, scheletro a 18 ossa e pavimento. Rimossi il vecchio marker e i flag obsoleti dal manifest. Il test legge le strutture, senza eseguire lo spawn.
 
+### Esito del batch 33 — 30 dicembre 2026
+
+[Run 52816836487](https://github.com/ulustario/Jet2/actions/runs/52816836487) · **39/41 job riusciti**. Completati l’audit e la [build PowerPC](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163492859103), compreso il [candidato XEX per console](https://github.com/ulustario/Jet2/actions/runs/52816836487/artifacts/18267708597). Verificati 37 dei 39 job Xenia. Lo [shader pack](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495920663) ha creato 76 VS e 116 PS, con zero compilazioni o letture a runtime e zero errori. Confermati anche [core](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495917342), [visibilità](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495917262) e [script di caricamento e rilascio](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495917320).
+
+| Prova fallita | Evidenza acquisita | Diagnosi |
+|---|---|---|
+| [Frame CStage](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495917360) · stato 21 | 2 oggetti, 4 triangoli e 2 draw. Visibile con 34.784 errori su 299.520 pixel controllati. Nascosto con 0 errori su 307.200. | Nei [PPM](https://github.com/ulustario/Jet2/actions/runs/52816836487/artifacts/18268583456) i due quadrati 120×120 iniziano a x=240 e 440, anziché 160 e 360. Y=180 è corretto. La prima terna del nodo era (1,0,0), interpretata da TranslateCoord come +1 su X. |
+| [Collisioni CStage](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495917213) · stato 22 | Setup3 e regione riusciti. Il controllo dei raggi non arriva al marker RAYS. | Il parser e la fixture usavano un passo di 12 byte. Il costruttore di CSysColiManager imposta 16 byte per TransformVertices. |
+
+### Batch 34 — 30 dicembre 2026
+
+[Modifiche](https://github.com/ulustario/Jet2/commit/b3785e821f19df65737274b68c47f8e43476f371) · [run 52818542326](https://github.com/ulustario/Jet2/actions/runs/52818542326). Nel test grafico i vertici hanno già le coordinate finali. La traslazione del nodo è ora nulla. Con una focale di 320 pixel e z=4, un’unità corrisponde agli 80 pixel di scarto osservati. Restano invariati i rettangoli attesi, la tolleranza, la fascia di bordo e il confronto PPM indipendente.
+
+Il parser e il generatore del pavimento usano quattro float per vertice. Il file sintetico misura 9.280 byte. La regressione respinge una tabella triangoli sovrapposta all’ultimo vertice. Il test guest conserva i cinque raggi e ora identifica il controllo fallito. Superati su host Stage.bin, proiezione dei due modelli, pavimento, risorse CMD73 e protezione dalla sovrascrittura. ASan e UBSan attivi, LeakSanitizer disattivato nell’ambiente locale.
+
 ## Errori aperti e prossima campagna
 
-- Verificare [frame, collisioni e regressioni su Xenia](https://github.com/ulustario/Jet2/actions/runs/52816836487) prima di considerare risolto il blocco del primo draw. Servono entrambi i frame 640×480, il controllo PPM indipendente e l’uscita pulita del guest.
-- Restano da provare lo spawn e la rimozione del player sul target, l’avvio del gioco con dati locali autorizzati, titolo, missioni, input, audio, salvataggi e stabilità. Il display fisico e le prestazioni richiedono una Xbox 360.
+- Attendere la verifica sul target di entrambi i frame e delle collisioni del batch 34. Prima di dichiarare il successo servono i log guest, il controllo PPM indipendente e l’uscita con stato 0.
+- Restano da provare lo spawn e la rimozione del player sul target, l’avvio con dati locali autorizzati, titolo, missioni, input, audio, salvataggi e stabilità. Il display fisico e le prestazioni richiedono una Xbox 360.
 
 ## Dossier per area
 - [Formati binari, endian e asset](progress/ENDIAN_ASSETS.md)

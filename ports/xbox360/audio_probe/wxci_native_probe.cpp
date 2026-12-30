@@ -36,16 +36,6 @@ static void observe_error(void *context,const char *msg) {
     ++audit->count;
     if(msg && std::strstr(msg,"missing.dat"))audit->message=true;
 }
-extern "C" void HostLogLine(const char *s) {xsdk_log_write("%s",s);}
-void HostLog(const char *fmt,...) {
-    char buf[512]; va_list ap;va_start(ap,fmt);vsnprintf(buf,sizeof buf,fmt,ap);va_end(ap);
-    xsdk_log_write("%s",buf);
-}
-[[noreturn]] void HostFatal(const char *fmt,...) {
-    char buf[512];va_list ap;va_start(ap,fmt);vsnprintf(buf,sizeof buf,fmt,ap);va_end(ap);
-    xsdk_log_write("%s",buf);std::abort();
-}
-extern "C" void HostMissionBuiltFreed(void*) {HostFatal("unexpected mission lifetime");}
 static int run() {
     const wchar_t root[]=L"game:/jet2_wxci_probe";
     const wchar_t file[]=L"game:/jet2_wxci_probe/sector.dat";

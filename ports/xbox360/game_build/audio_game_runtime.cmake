@@ -27,7 +27,13 @@ function(jet2_add_game_audio_runtime target)
     MUSASHI/SoundManager.cpp MUSASHI/SoundSystemFactory.cpp
     MUSASHI/StreamSoundControl.cpp MUSASHI/StreamSoundOpen.cpp MUSASHI/StreamSoundRelease.cpp
     MUSASHI/CMGameInput8.cpp MUSASHI/CDirectInput8.cpp MUSASHI/CDirectInput8Factory.cpp
-    MUSASHI/CGamepad.cpp MUSASHI/InputManager.cpp MUSASHI/InputManagerFactory.cpp)
+    MUSASHI/CGamepad.cpp MUSASHI/InputManager.cpp MUSASHI/InputManagerFactory.cpp
+    MUSASHI/InputEntryPoints.cpp MUSASHI/CInputDevice.cpp MUSASHI/CInputTracker.cpp
+    MUSASHI/CControllerItem.cpp MUSASHI/Controller.cpp MUSASHI/DeviceObject.cpp
+    MUSASHI/InputStateTables.cpp MUSASHI/CEventGroup.cpp
+    MUSASHI/FileStream.cpp MUSASHI/StreamFactory.cpp MUSASHI/StreamFactoryEntries.cpp
+    MUSASHI/CMemStream.cpp MUSASHI/MemStreamEntryPoints.cpp MUSASHI/MemStreamFactory.cpp
+    MUSASHI/CWindowedStream.cpp MUSASHI/LoopingStream.cpp)
   set(game)
   foreach(name IN LISTS game_names)
     set(file "${src}/${name}")

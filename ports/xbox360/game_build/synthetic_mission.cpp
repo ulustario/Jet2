@@ -22,6 +22,12 @@
 
 extern "C" void jet2_core_log(const char*);
 extern "C" int Jet2LifecycleClean();
+#if defined(JET2_SYNTHETIC_CHARACTER_SCRIPT)
+#ifndef JET2_SYNTHETIC_STAGE_VISIBILITY
+#error Character script requires the validated stage visibility gate
+#endif
+#include "character_script_oracle.hpp"
+#endif
 
 namespace {
 constexpr UINT chapter=3, missionNumber=4, missionID=(chapter<<16)|missionNumber, stageID=1;
@@ -45,6 +51,16 @@ bool fixture_ready() {
     ok=stageGot==sizeof(stageMarker)-1 && !std::memcmp(stageData,stageMarker,sizeof(stageMarker)-1) && !std::ferror(sf);
     std::fclose(sf);
 #endif
+#if defined(JET2_SYNTHETIC_CHARACTER_SCRIPT)
+    if(!ok)return false;
+    constexpr char characterMarker[]="JET2_CHARACTER_SCRIPT_FIXTURE_V1\n";
+    FILE* cf=std::fopen("game:/fixture/synthetic_character_script.id","rb");
+    if(!cf)return false;
+    char charData[sizeof characterMarker]{};
+    const auto charGot=std::fread(charData,1,sizeof charData,cf);
+    ok=charGot==sizeof(characterMarker)-1 && !std::memcmp(charData,characterMarker,sizeof(characterMarker)-1) && !std::ferror(cf);
+    std::fclose(cf);
+#endif
     return ok && !setenv("JSRF_DATA","game:/fixture",1) && !setenv("JSRF_SAVE","game:/fixture/save",1);
 }
 
@@ -66,7 +82,11 @@ int finish(int code,const char* why) {
         jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: stage singleton shutdown");
         return 91;
     }
+#if defined(JET2_SYNTHETIC_CHARACTER_SCRIPT)
+    if(!code)jet2_core_log("JET2_SYNTHETIC_CHARACTER_SCRIPT PASS: stock mission script, real character resources, wait/free and clean shutdown");
+#else
     if(!code)jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY PASS: real setupProgress3, CStage tick, visibility, clean shutdown");
+#endif
 #else
     if(!code)jet2_core_log("JET2_SYNTHETIC_MISSION PASS: original mission BIN/DAT, mark defaults, Stage1/2, setupProgress2, clean shutdown");
 #endif
@@ -203,7 +223,14 @@ int main() {
             if(!Jet2CheckLoadedStageVisibility(stage))
                 return finish(19,"JET2_SYNTHETIC_STAGE_VISIBILITY FAIL: actual region/visibility oracle");
             jet2_core_log("JET2_SYNTHETIC_STAGE_VISIBILITY REGION: center/border/outside, bitmap reset, actual CStage motion tick");
+#if defined(JET2_SYNTHETIC_CHARACTER_SCRIPT)
+            // Variante distinta: prosegue nel normale RunCmds (0xF). Le
+            // operazioni sono lette da Mission.bin, nessuna iniezione di stato.
+            if(const char* failure=jet2_character_fixture::run(m,mgr))
+                return finish(20,failure);
+#else
             // Non eseguire il prossimo stato missione e non renderizzare.
+#endif
 #endif
             return finish(0,nullptr);
         }

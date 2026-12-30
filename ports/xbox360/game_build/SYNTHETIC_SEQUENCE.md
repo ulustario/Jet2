@@ -1,40 +1,43 @@
-# Prova nativa separata: ActSequence Init
+# Inizializzazione e primo ciclo video
 
-Questo target prosegue **dopo** il costruttore già coperto da `jet2_360_synthetic_boot`: crea il vero `CActMan`, chiama `Init` (creazione effettiva di CActRoot, FileManager, ActSequence, sound managers, FadeManager) e fa tick con `ActionExec` originale fino a `eSEQUENCE_StartBuildCache`. Non esegue tale stato successivo, non chiama RunFrame/Present, non entra nei logo o title/mission, non riproduce musica e non attesta gioco giocabile. Il percorso deve passare CanSave/CheckSaveIntegrity reale in directory isolata. La prova fallisce se i servizi non funzionano.
+Ogni prova usa un pacchetto isolato con il marker `JET2_SEQUENCE_FIXTURE_V2` in `fixture/synthetic_sequence.id`. Prima di costruire CActMan controlla il marker, imposta JSRF_DATA e JSRF_SAVE nella fixture e applica i controlli del candidato. La missione mantiene il suo pacchetto distinto. Non mescolare i dati di prova con i file del gioco.
 
-## Fixture, tutte nuove e puramente sintetiche
+## Dati generati
 
-- `fixture/Media/Font/TNRoman.bin`: riuso del generatore del gate costruttore, nessun glifo leggibile.
-- `fixture/Media/Progress/Progress.dat`: 2 modelli con triangolo rigido XYZ+normale+UV, terzo slot vuoto consentito, motion 1 osso/2 frame/traslazione; verifica due buffer mesh reali. Non riproduce l'animazione o grafica del gioco.
-- `fixture/Media/Font/jetfont.dat`: 6 BC1 4×4, key distinte; verifica texture reali e corrispondenza indici CTextRenderer, ma nessun disegno di testo.
-- `fixture/Media/Sounds/SE/se_sys.dat`: bank SYS8 con 16 RIFF mono PCM16 22050 Hz, 128 campioni di silenzio ciascuna. Non è audio originale. Il vero AddWavInfo deve creare manager[8] e registrare 16 record da 300 B. Questo non è prova di riproduzione musicale, qualità audio o effetti DSP; `dsstdfx.bin` non è incluso né simulato.
-- Marker `synthetic_sequence.id` esatto richiesto in `game:/fixture/` prima di impostare JSRF_DATA e JSRF_SAVE (save/cache separati); usare soltanto il bundle sintetico. Nuova directory obbligatoria se si rigenera, nessuna sovrascrittura di dati preesistenti.
+- TNRoman.bin contiene metriche e un atlante sintetico.
+- Progress.dat contiene due triangoli, un terzo slot vuoto e una traslazione su due frame.
+- jetfont.dat contiene sei texture BC1 4×4 con chiavi distinte.
+- se_sys.dat contiene sedici RIFF PCM16 mono di 128 campioni silenziosi a 22.050 Hz.
+- Per i nomi localizzati J, E, F, G, S e I, la coppia di texture di avvio è composta da due blocchi BC1 4×4 con chiavi 0xD1000007 e 0xD1000008. Nessun marchio, immagine o suono commerciale.
 
-Il fixup target-only di FontGarageFiles.cpp ora non marca font/sound loaded quando AddWavInfo fallisce: libera il buffer file, mantiene state 7 terminale non-loaded e consente cleanup delle texture parziali. La validità dei veri oggetti è comunque testata nel gate.
+## Percorsi di prova
 
-## Verifica host (eseguita sui decoder effettivi)
+Il costruttore e Init registrano le azioni reali, compresi i gestori di file e suono. Ogni prova controlla avanzamento, modelli, motion, pagine del testo, banco 8, integrità del salvataggio nella cartella vuota e chiusura. Ogni attesa della sequenza è limitata a 240 tick. Il watchdog esterno controlla il processo su Xenia.
 
-Da root:
+1. `synthetic-sequence` esegue ActionExec, supera StartBuildCache e verifica il nuovo CCacheBuilder inattivo. Segue LoadLogos e StartLogos fino a WaitDestructLogos. Controlla i due slot e le dimensioni, le chiavi collegate allo schermo, il quad e la registrazione di CFileLoader. Si ferma prima del completamento delle dodici letture previste per il titolo. La costruzione di tutte le tabelle di cache resta da verificare.
+2. `synthetic-runframe` attiva la cattura prima del costruttore. Confronta i tick della logica con m_dwFrameCount e le presentazioni con il seriale delle catture, quindi legge 640×480 pixel BGRA alla fine di Init. Il numero di pixel non neri è diagnostico. Il controllo cromatico della geometria di CStage è separato.
+3. `synthetic-display` usa il backend WSI del candidato e richiede un flip completato per ogni presentazione. Su Xbox 360 verificare anche la resa sul televisore. Il timeout LUT di Xenia è documentato nel [rapporto di avanzamento](https://github.com/ulustario/Jet2/blob/xbox360-progress/ports/xbox360/PROGRESS.md).
+
+Per le ultime due prove il punto di arresto è l’ingresso in StartBuildCache. Nessuna prova sintetica certifica il titolo giocabile.
+
+## Controlli riproducibili
+
+Dalla radice del checkout con il submodule inizializzato usare una cartella temporanea vuota.
+
 ```bash
-python3 ports/xbox360/game_build/generate_boot_sequence.py --out /tmp/jet2-sequence-fixture
+work=$(mktemp -d)
+g=ports/xbox360/game_build
+python3 -B "$g/test_title_lifecycle.py"
+python3 -B "$g/test_fixture_output.py"
+python3 -B "$g/generate_boot_sequence.py" --out "$work/sequence"
 g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc \
-  ports/xbox360/game_build/test_sequence_fixture.cpp -o /tmp/jet2-sequence-fixture-test
-ASAN_OPTIONS=detect_leaks=0 /tmp/jet2-sequence-fixture-test /tmp/jet2-sequence-fixture/fixture
+  "$g/test_sequence_fixture.cpp" -o "$work/check"
+"$work/check" "$work/sequence/fixture"
 ```
-Generazione 11.769 byte (incluso marker). Host ASan+UBSan PASS: progress/model/motion/font/bank veri, rifiuto truncation e count bank fuori capienza, compilazione rigorosa Werror. LeakSanitizer disattivato per ambiente sandbox. Anche syntax-only del TU guest su header staged PPC-candidate con host GCC14 LP64 e forzatura macro BE riuscito; non prova ABI PPC32. Il guard AddWavInfo è stato verificato applicando la trasformazione strict al vero sorgente originale. **Non ancora compilato/collegato/eseguito con xsdk/Xenia**.
 
-## Candidata prova Xbox360
+Per gli XEX usare la configurazione del workflow con `JET2_LINK_BOOTSTRAP`, `JET2_BUILD_SYNTHETIC_BOOT`, `JET2_BUILD_SYNTHETIC_SEQUENCE` e `JET2_BUILD_SYNTHETIC_DISPLAY` attivi.
 
-Configurare la medesima build reale/offscreen del costruttore con `-DJET2_BUILD_SYNTHETIC_BOOT=ON -DJET2_BUILD_SYNTHETIC_SEQUENCE=ON`, poi eseguire il target separato (non rilancia la prova costruttore):
 ```bash
-cmake --build "$GAME_BUILD" --target jet2_360_synthetic_sequence_bundle
+cmake --build "$GAME_BUILD" --target jet2_360_synthetic_sequence_bundle \
+  jet2_360_synthetic_runframe_bundle jet2_360_synthetic_display_bundle
 ```
-Conservare directory `synthetic-sequence/` intera, XEX e fixture incluse. Output guest attesi solo dopo effettiva attività:
-- `JET2_SYNTHETIC_SEQUENCE INIT root/file/sequence/sound/fade`;
-- `JET2_SYNTHETIC_SEQUENCE PROGRESS two mesh buffers + two-frame motion`;
-- `JET2_SYNTHETIC_SEQUENCE FONT six textures/text renderer`;
-- `JET2_SYNTHETIC_SEQUENCE BANK8 16 PCM entries and real manager`;
-- `JET2_SYNTHETIC_SEQUENCE STATE StartBuildCache (not executed)`;
-- `JET2_SYNTHETIC_SEQUENCE PASS: original Init, progress, font, bank8, text renderer, clean shutdown`, exit 0 e nessun lifecycle fault.
-
-240 tick bounded, messaggio FAIL nominato se stato diverso o risultato incompleto. Eventuale blocco dentro chiamata reale è rilevato dal watchdog Xenia esterno, non dal contatore del loop. Nessun workflow aggiunto o lanciato. Il futuro gate title separato richiederà bank, logo/localizzazione, cache lifecycle, 7 CModel e almeno una motion non vuota, tutti generati sinteticamente, oppure la copia legittima locale del gioco per la prova reale.

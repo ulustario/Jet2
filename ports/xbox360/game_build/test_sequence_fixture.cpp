@@ -44,6 +44,18 @@ int main(int argc,char** argv){
         assert(player_texture_plan(spans[i].data,spans[i].size,t)&&t.width==4&&t.pixelBytes==8&&t.key==0xD1000001u+i);
     }
     assert(!boot_texture_plan(f.data(),f.size()-1,false,spans));
+    for(char language:std::string("JEFGSI")){
+        auto startup=read(root+"/Media/Title/Logo"+language+".dat");
+        MapSpan slots[2]{};
+        assert(boot_texture_plan(startup.data(),startup.size(),true,slots));
+        for(unsigned i=0;i<2;++i){
+            PlayerTexturePlan t{};
+            assert(player_texture_plan(slots[i].data,slots[i].size,t));
+            assert(t.width==4&&t.pixelBytes==8&&t.key==0xD1000007+i);
+        }
+        assert(!boot_texture_plan(startup.data(),startup.size()-1,true,slots));
+        assert(!boot_texture_plan(f.data(),f.size(),true,slots));
+    }
     auto b=read(root+"/Media/Sounds/SE/se_sys.dat");
     jet2::xbox360::bank::WaveEntry e[16]{};
     uint32_t count=0;

@@ -95,6 +95,18 @@ static std::atomic<bool> s_device{false}; // pubblica il device ai worker audio
 #else
 static bool s_device;   // set by InitDevice: g_gpu can draw
 #endif
+#if defined(JET2_XBOX360_TARGET) && defined(JET2_XBOX360_DISPLAY_RENDERER)
+// Prova del display su console. Leggere i flip completati, distinti
+// dalle sole richieste di presentazione del motore.
+extern "C" bool Jet2DisplayFlips(std::uint32_t* value,std::uint32_t expected) {
+    gpu::XenosPresentCounters counters{};
+    if(!value||!g_gpu||!gpu::XenosReadPresentCounters(g_gpu,counters))return false;
+    if(!expected){*value=counters.flips;return true;}
+    for(unsigned n=0;n<10&&counters.flips-*value<expected;++n)
+        if(!gpu::XenosWaitVBlank(g_gpu,counters.vblanks,100,counters))return false;
+    return counters.flips-*value==expected;
+}
+#endif
 #if defined(JET2_XBOX360_TARGET) && defined(JET2_XBOX360_OFFSCREEN_RENDERER)
 // Gate esplicito, prima della costruzione CMusashi. Gli altri test offscreen
 // rimangono in modalita' rigorosa: nessun Present consentito senza opt-in.

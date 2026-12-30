@@ -248,23 +248,28 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
         DEPENDS jet2_360_synthetic_sequence "${_sequence_dir}/synthetic_sequence_manifest.json"
         VERBATIM)
       if(JET2_BUILD_SYNTHETIC_DISPLAY)
-        # Riusa gli stessi file della sequenza. Non riusa il renderer offscreen.
-        add_executable(jet2_360_synthetic_display synthetic_sequence.cpp native_log.cpp)
-        target_compile_features(jet2_360_synthetic_display PRIVATE cxx_std_17)
-        target_compile_definitions(jet2_360_synthetic_display PRIVATE JET2_XBOX360_TARGET JET2_SYNTHETIC_DISPLAY "__stdcall=" "__cdecl=" "__fastcall=")
-        target_include_directories(jet2_360_synthetic_display PRIVATE "${SOURCE}")
-        target_compile_options(jet2_360_synthetic_display PRIVATE -ffunction-sections -fdata-sections)
-        target_link_libraries(jet2_360_synthetic_display PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services jet2_360_host_renderer jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
-        target_link_options(jet2_360_synthetic_display PRIVATE -Wl,--gc-sections)
-        xsdk_add_xex(jet2_360_synthetic_display NAME "Jet2 native display boot")
-        jet2_add_bootstrap_symbols(jet2_360_synthetic_display)
-        set(_display_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-display")
-        add_custom_target(jet2_360_synthetic_display_bundle
-          COMMAND "${CMAKE_COMMAND}" -E copy_directory "${_sequence_dir}/fixture" "${_display_dir}/fixture"
-          COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_sequence_dir}/synthetic_sequence_manifest.json" "${_display_dir}/synthetic_sequence_manifest.json"
-          COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_display.xex" "${_display_dir}/jet2_360_synthetic_display.xex"
-          DEPENDS jet2_360_synthetic_display "${_sequence_dir}/synthetic_sequence_manifest.json"
-          VERBATIM)
+        # Stesse risorse, due eseguibili separati. La variante per console
+        # usa esclusivamente il backend WSI con i contatori di interrupt.
+        function(jet2_runframe_target variant mode renderer)
+          add_executable(jet2_360_synthetic_${variant} synthetic_sequence.cpp native_log.cpp)
+          target_compile_features(jet2_360_synthetic_${variant} PRIVATE cxx_std_17)
+          target_compile_definitions(jet2_360_synthetic_${variant} PRIVATE JET2_XBOX360_TARGET JET2_SYNTHETIC_${mode} "__stdcall=" "__cdecl=" "__fastcall=")
+          target_include_directories(jet2_360_synthetic_${variant} PRIVATE "${SOURCE}")
+          target_compile_options(jet2_360_synthetic_${variant} PRIVATE -ffunction-sections -fdata-sections)
+          target_link_libraries(jet2_360_synthetic_${variant} PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services ${renderer} jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
+          target_link_options(jet2_360_synthetic_${variant} PRIVATE -Wl,--gc-sections)
+          xsdk_add_xex(jet2_360_synthetic_${variant} NAME "Jet2 ${variant} boot")
+          jet2_add_bootstrap_symbols(jet2_360_synthetic_${variant})
+          set(_bundle_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-${variant}")
+          add_custom_target(jet2_360_synthetic_${variant}_bundle
+            COMMAND "${CMAKE_COMMAND}" -E copy_directory "${_sequence_dir}/fixture" "${_bundle_dir}/fixture"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_sequence_dir}/synthetic_sequence_manifest.json" "${_bundle_dir}/synthetic_sequence_manifest.json"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_${variant}.xex" "${_bundle_dir}/jet2_360_synthetic_${variant}.xex"
+            DEPENDS jet2_360_synthetic_${variant} "${_sequence_dir}/synthetic_sequence_manifest.json"
+            VERBATIM)
+        endfunction()
+        jet2_runframe_target(display DISPLAY jet2_360_host_renderer)
+        jet2_runframe_target(runframe CAPTURE jet2_360_host_renderer_boot)
       endif()
     endif()
     if(JET2_BUILD_SYNTHETIC_MISSION)

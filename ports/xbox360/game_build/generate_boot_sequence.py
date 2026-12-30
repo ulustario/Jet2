@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera esclusivamente fixture sintetiche del primo stato di ActSequence."""
+"""Genera esclusivamente fixture sintetiche di avvio di ActSequence."""
 import argparse
 import hashlib
 import json
@@ -47,7 +47,7 @@ def motion():
     return struct.pack("<BBHI4I6f", 1, 1, 2, 8, 1, 24, 0, 0, 0, 0, 0, 0.125, 0, 0)
 
 def texture(i):
-    # Sei BC1 4x4 con key separate; nessun glifo o texture commerciale.
+    # Blocchi BC1 4x4 con key separate; nessun glifo o texture commerciale.
     header = bytearray(32)
     struct.pack_into("<I", header, 0, 0xD1000001 + i)
     struct.pack_into("<H", header, 0x14, 4)
@@ -73,7 +73,7 @@ def bank():
         out.extend(payload)
     return bytes(out)
 
-def generate(base):
+def generate(base, *, startup=False):
     # Mai sovrascrivere una directory preesistente o una copia del gioco.
     prepare_output_dir(base)
     fixture = base / "fixture"
@@ -84,6 +84,12 @@ def generate(base):
         "Media/Font/jetfont.dat": section([texture(i) for i in range(6)]),
         "Media/Sounds/SE/se_sys.dat": bank(),
     }
+    if startup:
+        # Motivi BC1 di prova per gli stessi due slot in tutte le lingue.
+        # La missione condivide i dati di Init, ma non questo passaggio.
+        files["synthetic_sequence.id"] = b"JET2_SEQUENCE_FIXTURE_V2\n"
+        for language in "JEFGSI":
+            files[f"Media/Title/Logo{language}.dat"] = section([texture(6), texture(7)])
     for name, payload in files.items():
         path = fixture / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +99,8 @@ def generate(base):
                 "models": 2, "motion_frames": 2, "font_textures": 6, "bank8_pcm_entries": 16,
                 "files": {name: {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
                           for name, payload in files.items()}}
+    if startup:
+        manifest.update(schema=2, goal="Init -> StartBuildCache -> WaitDestructLogos", startup_textures=2)
     with (base / "synthetic_sequence_manifest.json").open("x", encoding="utf-8") as f:
         f.write(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     print("JET2_SYNTHETIC_SEQUENCE_FIXTURE", sum(len(x) for x in files.values()))
@@ -100,7 +108,7 @@ def generate(base):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
-    generate(parser.parse_args().out.resolve())
+    generate(parser.parse_args().out.resolve(), startup=True)
 
 if __name__ == "__main__":
     main()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regressione host: esegue i corpi reali staged readTitle/freeTitle con ledger sintetico.
+"""Regressione host: esegue i corpi reali staged readTitle/freeTitle e readLogo/freeLogo con ledger sintetico.
 Non simula successo guest: controlla solo ownership e transizioni della macchina a stati.
 """
 import argparse
@@ -60,7 +60,15 @@ struct FileManager {
     }
     bool FinishRead(){return !awaitRead;}
     BOOL readTitle();void freeTitle(DWORD);
+    DWORD logoTextures[2]{};UINT logoTexCount=0,logoState=0;FileSection* logoFile=nullptr;
+    BOOL readLogo();void freeLogo(DWORD);
 };
+static const char* logoFilenames[]={"LogoE.dat"};
+static bool WideLoadLogoTextures(FileSection* p,size_t bytes,DWORD* keys) {
+    assert(p&&rawOwners.count(p)&&bytes==32);++datCalls;
+    if(rejectPhase)return false;
+    keys[0]=17;keys[1]=18;return true;
+}
 static const char* g_titleFileNames[]={"TitleE"};
 static struct {unsigned Get(){return 0;}} g_Language;
 enum eGLOBAL {UNUSED};
@@ -69,7 +77,7 @@ static ActMan* g_lpActMan=&act;
 static int wsprintf(char* dst,const char* fmt,...) {
     va_list ap;va_start(ap,fmt);auto n=std::vsnprintf(dst,256,fmt,ap);va_end(ap);return n;
 }
-static struct {void ReleaseTexture(DWORD key){assert(key==17);++textureReleases;}} g_textureSlots;
+static struct {void ReleaseTexture(DWORD key){assert(key==17||key==18);++textureReleases;}} g_textureSlots;
 static bool WideParseTitleDat(TitleFile* p,const void* bytes,size_t size){
     assert(p&&rawOwners.count(const_cast<void*>(bytes))&&size==32);
     ++datCalls; if(rejectPhase==1)return false;
@@ -130,6 +138,20 @@ int main() {
     reset(0);FileManager cancelled;awaitRead=true;
     assert(!cancelled.readTitle()&&cancelled.titleState==1&&allocs==1&&frees==0&&!datCalls);
     cancelled.freeTitle(0);assert_empty(cancelled);assert(frees==1);
+    reset(0);FileManager startup;awaitRead=true;
+    assert(!startup.readLogo()&&startup.logoState==1&&startup.logoFile&&!datCalls&&!frees);
+    startup.freeLogo(0);startup.freeLogo(0);
+    assert(!startup.logoFile&&!startup.logoState&&rawOwners.empty()&&frees==1&&!textureReleases);
+    reset(1);
+    assert(!startup.readLogo()&&startup.logoState==7&&!startup.logoFile&&!startup.logoTexCount);
+    assert(!startup.readLogo()&&datCalls==1&&rawOwners.empty()&&allocs==1&&frees==1);
+    startup.freeLogo(0);assert(!textureReleases);
+    reset(0);
+    assert(startup.readLogo()&&startup.logoState==2&&!startup.logoFile&&startup.logoTexCount==2);
+    assert(startup.readLogo()&&datCalls==1&&rawOwners.empty()&&allocs==1&&frees==1);
+    startup.freeLogo(0);startup.freeLogo(0);
+    assert(!startup.logoTexCount&&!startup.logoState&&textureReleases==2&&frees==1);
+    std::puts("JET2_STARTUP_LIFECYCLE_HOST PASS: pending, malformed, retry and cleanup");
     std::puts("JET2_TITLE_LIFECYCLE_HOST PASS: pending DAT, success, malformed DAT/BIN/demo, idempotent cleanup");
 }
 '''
@@ -157,10 +179,15 @@ def main():
     ctor = module.apply_native32_endian(path2, (repo / "Jet2Decomp/src" / path2).read_bytes(), repo).decode()
     assert "this->titleState = 0; this->titleDat = NULL;" in ctor
     assert "memset(&this->playdemo, 0, sizeof(this->playdemo));" in ctor
+    assert "this->logoFile = 0;" in ctor and "this->logoTexCount = 0;" in ctor
+    logo = "JSRF/Files/LogoFiles.cpp"
+    staged = module.apply_native32_endian(logo, (repo / "Jet2Decomp/src" / logo).read_bytes(), repo).decode()
+    logo_reader = body(staged, "BOOL FileManager::readLogo()")
+    logo_freer = body(staged, "void FileManager::freeLogo(DWORD id)")
     with tempfile.TemporaryDirectory(prefix="jet2-title-lifecycle-") as directory:
         path = Path(directory)
         cpp = path / "test.cpp"; binary = path / "test"
-        cpp.write_text(PRE + reader + "\n" + freer + POST)
+        cpp.write_text(PRE + reader + "\n" + freer + "\n" + logo_reader + "\n" + logo_freer + POST)
         subprocess.run([os.environ.get("CXX","g++"), "-std=c++17", "-Wall", "-Wextra", "-Werror",
                         "-Wno-implicit-fallthrough", "-Wno-unused-parameter",
                         "-U__BYTE_ORDER__", "-D__BYTE_ORDER__=__ORDER_BIG_ENDIAN__",

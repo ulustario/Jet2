@@ -34,6 +34,17 @@ def apply_native32_endian(rel: str,data: bytes,repo: Path)->bytes:
                 "\t\t\t\tvirtualFree(this->fonts.file); this->fonts.file=NULL;\n"
                 "\t\t\t\tthis->fonts.soundLoaded=FALSE; this->fonts.state=7; return FALSE;\n"
                 "\t\t\t}"))
+        if rel=="JSRF/Files/LogoFiles.cpp":
+            # FinishRead e AbandonRead chiudono il file. Il buffer resta
+            # di proprietà del lettore anche su errore o cancellazione.
+            selected.append(("if (!WideLoadLogoTextures(this->logoFile,this->fileSize,this->logoTextures)) return FALSE;",
+                             "if (!WideLoadLogoTextures(this->logoFile,this->fileSize,this->logoTextures)) {\n"
+                             "\t\t\t\tthis->freeLogo(0); this->logoState=7; return FALSE;\n"
+                             "\t\t\t}"))
+            selected.append(("void FileManager::freeLogo(DWORD id) {",
+                             "void FileManager::freeLogo(DWORD id) {\n"
+                             "\tif (this->logoFile) { VirtualFree(this->logoFile, 0, MEM_RELEASE); this->logoFile = NULL; }\n"
+                             "\tthis->logoState = 0;"))
         if rel=="JSRF/Files/CPlayDemo.cpp":
             # LoadedDemo.missionCode è un DWORD numerico già normalizzato
             # da WideLoadDemoSized; il byte dell'union LE non vale in BE.

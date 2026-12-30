@@ -1831,7 +1831,10 @@ static void Present() {
 	s_lastPresent = GetTickCount();
 	s_drawings++;
 	if (s_unseen) {
-		s_unseen = s_ticked = false;
+		s_unseen = false;
+#if !defined(JET2_XBOX360_TARGET)
+		s_ticked = false;
+#endif
 		s_next += 1.0 / (REFRESH * g_options.logic / 60);
 		return;
 	}
@@ -4867,7 +4870,7 @@ static void DrawIndices(DWORD type, UINT count, const WORD * indices, UINT base,
 #ifdef JET2_XBOX360_TARGET
     jet2::xbox360::graphics::DecodedIndices decoded;
     auto expand=[](DWORD t,UINT n,std::vector<uint32_t>& output,auto index){return Expand(t,n,output,index);};
-    if(!jet2::xbox360::graphics::decode_indices(s_nativeIndexDecode,indices,count,type,!up&&!Dumping(),s_expanded,decoded))return;
+    if(!jet2::xbox360::graphics::decode_indices(s_nativeIndexDecode,indices,count,type,!up&&!Dumping(),s_expanded,decoded,expand))return;
     const UINT low=decoded.low,high=decoded.high;
     if(base>UINT32_MAX-low)return;
     const UINT vertices=high-low+1;

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <climits>
 #if !defined(JET2_XBOX360_TARGET)
 #include <thread>
 #endif

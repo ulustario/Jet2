@@ -6,6 +6,8 @@ extern "C" void KernelDrainEndedThreads();
 extern "C" unsigned KernelPendingThreadJoins();
 extern "C" unsigned KernelActiveThreads();
 namespace {
+unsigned apc_count=0;
+void apc(ULONG_PTR value){apc_count+=unsigned(value);}
 DWORD WINAPI quick(void* p){return (DWORD)(uintptr_t)p;}
 struct Gate{HANDLE start,done;};
 DWORD WINAPI gated(void* p){
@@ -17,6 +19,19 @@ DWORD WINAPI gated(void* p){
 int fail(const char* label){std::printf("XENON_THREAD_REAP FAIL %s pending=%u active=%u\n",label,KernelPendingThreadJoins(),KernelActiveThreads());return 1;}
 }
 int run_thread_reap_probe(){
+    // Distinguere le risposte ABI realmente generate dal provider:
+    // WAIT_FAILED con GetLastError, timeout, APC, evento segnalato.
+    SetLastError(0);
+    if(WaitForMultipleObjectsEx(0,nullptr,FALSE,0,TRUE)!=WAIT_FAILED||GetLastError()!=ERROR_INVALID_PARAMETER)return fail("zero wait count");
+    HANDLE invalid=INVALID_HANDLE_VALUE;
+    SetLastError(0);
+    if(WaitForSingleObjectEx(invalid,0,FALSE)!=WAIT_FAILED||GetLastError()!=ERROR_INVALID_HANDLE)return fail("invalid wait handle");
+    HANDLE event=CreateEventA(nullptr,TRUE,FALSE,nullptr);
+    if(!event||WaitForMultipleObjectsEx(MAXIMUM_WAIT_OBJECTS+1,&event,FALSE,0,FALSE)!=WAIT_FAILED||GetLastError()!=ERROR_INVALID_PARAMETER)return fail("wait parameter range");
+    if(WaitForSingleObjectEx(event,0,FALSE)!=WAIT_TIMEOUT||!QueueUserAPC(apc,GetCurrentThread(),3)||
+       WaitForSingleObjectEx(event,0,TRUE)!=WAIT_IO_COMPLETION||apc_count!=3||
+       SleepEx(0,TRUE)!=0||!SetEvent(event)||WaitForSingleObjectEx(event,0,TRUE)!=WAIT_OBJECT_0||!CloseHandle(event))return fail("wait result, APC or event");
+    std::puts("XENON_WAIT_ABI PASS: real timeout, APC completion, signaled event, failure and lastError");
     KernelDrainEndedThreads();
     const unsigned baseline=KernelPendingThreadJoins(),active=KernelActiveThreads();
     for(unsigned i=0;i<32;i++){

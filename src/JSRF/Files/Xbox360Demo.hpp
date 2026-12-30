@@ -5,6 +5,11 @@
 #include <set>
 
 namespace jet2::xbox360::disc {
+// Il DWORD missionCode del LoadedDemo è già native, non un array LE.
+// Byte 1 del formato su disco = capitolo, indipendente dall'endianness CPU.
+constexpr std::uint32_t demo_mission_chapter(std::uint32_t missionCode) {
+    return (missionCode >> 8) & 0xFFu;
+}
 // DemoFileDisc, DemoEntryDisc, PlayerRecordDisc, DemoCamDisc di WideDemo.hpp.
 // InputRecord di CPlayer.hpp: quattro WORD LE, bit15 frames = ultimo run.
 struct DemoSpan { std::size_t offset=0,size=0; };

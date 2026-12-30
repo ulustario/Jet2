@@ -14,6 +14,7 @@ def apply_audio_fixups(rel,data):
     if rel not in (
         "MUSASHI/CSoundBuffer.hpp","MUSASHI/CStreamSound.hpp",
         "MUSASHI/CSoundBuffer.cpp","MUSASHI/CStreamSound.cpp",
+        "MUSASHI/RiffReader.cpp",
         "JSRF/Sound/SoundBankPlay.cpp","JSRF/Sound/CStageSoundQueue.cpp",
         "JSRF/Sound/CTrtADXStreamManagerXbox.cpp","JSRF/Sound/PlayerSounds.cpp"):
         return data
@@ -57,6 +58,13 @@ def apply_audio_fixups(rel,data):
         # appartiene al gioco originale. Conserva FollowSound/playSound.
         text=one(text,"void NetGhostSound(const CPlayer * player, UINT sound);   // Player/NetGhost.cpp\n","")
         text=one(text,"\tNetGhostSound(player, bank == player->playerSfxFileID ? 0x80 | cue : cue);\n","")
+    elif rel=="MUSASHI/RiffReader.cpp":
+        # VC7 permetteva iteratori default e _Mynode. GCC usa il sentinella
+        # end() della stessa lista, preservando la ricerca e lo splice.
+        text=one(text,"ChunkIt nodeA;\n\t\t\t\tChunkIt nodeB;",
+                 "ChunkIt nodeA = this->children.end();\n\t\t\t\tChunkIt nodeB = this->children.end();")
+        text=one(text,"nodeA._Mynode() != NULL && nodeB._Mynode() != NULL",
+                 "nodeA != this->children.end() && nodeB != this->children.end()")
     elif rel=="MUSASHI/CSoundBuffer.hpp":
         # Stesse correzioni di risultato già usate nel port Jet2 x64.
         text=one(text,"GetVolumeFractionInline(int * out) {\n\t\tHRESULT hr;",
@@ -79,6 +87,9 @@ static_assert(sizeof(NotifyDescription) == 0x18, "Notify ABI");
 #endif"""
         text=text[:old.start()]+checks+text[old.end():]
     elif rel=="MUSASHI/CStreamSound.hpp":
+        # Entrambe le TU CStreamSound.cpp e StreamSoundControl.cpp usano
+        # il vero clock monotono a millisecondi di host/posix/kernel.cpp.
+        text=one(text,'#include "CSoundBuffer.hpp"\n','#include "CSoundBuffer.hpp"\nextern "C" DWORD GetTickCount();\n')
         old=re.search(r"^typedef char check2_0x30\[.*?^typedef char check2_Desc\[[^\n]*\];",text,re.M|re.S)
         if not old or len(re.findall(r"^typedef char check2_",old.group(0),re.M))!=8:
             raise RuntimeError("Audio native32: CStreamSound layout checks cambiati")

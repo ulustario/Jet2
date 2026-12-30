@@ -15,12 +15,12 @@ Ultima campagna [52786627024](https://github.com/ulustario/Jet2/actions/runs/527
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
 | Toolchain | Compilatore PowerPC xsdk, XEX big-endian a 32 bit compilati e avviati su Xenia; cache ripristinata in circa 5 s in una build precedente | mantenere toolchain fissata, riproducibile; collegamento finale |
-| Core | 279 unità originali + 5 matematiche compilate sul target; test effettivo Xenia su funzioni di gioco, matematica, regioni, ABI e logica | archivi finali, simboli e avvio |
-| Endian | Toolkit letture esplicite LE/BE, buffer troncati e disallineati; test PowerPC per percorsi, modelli, stage, mesh, mappe, missioni, icone, cache, garage | nuovi loader Enemy, Effect, Misc, Mark, Event e formati misti; prova con asset reali |
-| Memoria / OS | Xenia: memoria, ownership, diagnostica, filesystem, lettura/scrittura, salvataggi, storage, ABI; prova integrata servizi nativi PASS | nuova vita dei file, I/O asincrono, alias ABI, regressione integrata |
-| CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | prova target per dinamica texture e clock, completare compatibilità e integrazione |
+| Core | 282 unità originali + 2 overlay matematici (284) compilati sul target; test effettivo Xenia su funzioni di gioco, matematica, regioni, ABI e logica | archivi finali, simboli e avvio |
+| Endian | Toolkit letture esplicite LE/BE, buffer troncati e disallineati; test PowerPC per percorsi, modelli, stage, mesh, mappe, missioni, icone, cache, garage | compilazione gruppo loader effettivi riuscita nella campagna 21; collaudo con asset reali e integrazione bootstrap ancora necessari |
+| Memoria / OS | Xenia: memoria, ownership, diagnostica, filesystem, lettura/scrittura, salvataggi, storage, ABI; prova integrata servizi nativi PASS | vita dei file, pressione descriptor, I/O e handle verificati nei test di servizi nativi; integrazione completa residua |
+| CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
 | Grafica | Vulkan4Xenon 1.0; pipeline, triangolo, BGRA/BC1/2/3, profondità e trasparenza, shader offline. Device Draw e composizione reali con confronto pixel su Xenia | pipeline/shader residui, stencil, GPU fisica/WSI; cache e riuso a memoria limitata |
-| Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | errore C++ audio/input e Frame, inizializzazione reale CreateSoundSystem→StartADX, risorse reali |
+| Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | archivio audio/input step 112 non ancora compilato; inizializzazione reale CreateSoundSystem→StartADX e risorse reali |
 | Gioco completo | **NON ancora avviato** | disco locale, bootstrap completo, link XEX, menu/title, ingresso in scena e gameplay reale, test regressione e console reale |
 
 ## Prove e cronologia verificabili

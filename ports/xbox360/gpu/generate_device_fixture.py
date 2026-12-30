@@ -42,5 +42,6 @@ def main():
     v4x.write_outputs(args.out/"jet2_shader_bundle",shaders,paths,"v4x_shader_bundle")
     write_lookup(args.out,entries)
     (args.out/"jet2_shader_pack_sample.h").write_text("\n".join(sample)+"\n")
+    (args.out/"jet2_present_sources.h").write_text("\n".join(sample).replace("sample_vs","jet2_present_vs").replace("sample_ps","jet2_present_ps")+"\n")
     print("XENON DEVICE FIXTURE: offline native HLSL shaders=2")
 if __name__=="__main__":main()

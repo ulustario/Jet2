@@ -51,6 +51,7 @@ inline constexpr HRESULT E_PENDING=static_cast<HRESULT>(0x8000000au);
 inline constexpr HRESULT E_OUTOFMEMORY=static_cast<HRESULT>(0x8007000eu);
 inline constexpr HRESULT CO_E_NOTINITIALIZED=static_cast<HRESULT>(0x800401f0u);
 inline constexpr HRESULT E_INVALIDARG=static_cast<HRESULT>(0x80070057u);
+inline constexpr HRESULT TYPE_E_BUFFERTOOSMALL=static_cast<HRESULT>(0x80028016u);
 inline constexpr bool SUCCEEDED(HRESULT x) { return x>=0; }
 inline constexpr bool FAILED(HRESULT x) { return x<0; }
 
@@ -239,6 +240,7 @@ extern "C" void DeleteCriticalSection(CRITICAL_SECTION*);
 #define RtlEnterCriticalSection EnterCriticalSection
 #define RtlLeaveCriticalSection LeaveCriticalSection
 inline constexpr DWORD WAIT_OBJECT_0=0, WAIT_TIMEOUT=258, WAIT_FAILED=0xffffffffu, INFINITE=0xffffffffu;
+inline constexpr DWORD WAIT_ABANDONED_0=0x80u, WAIT_IO_COMPLETION=0xc0u;
 extern "C" DWORD WaitForMultipleObjects(DWORD,const HANDLE*,BOOL,DWORD);
 extern "C" DWORD WaitForMultipleObjectsEx(DWORD,const HANDLE*,BOOL,DWORD,BOOL);
 extern "C" DWORD WaitForSingleObjectEx(HANDLE,DWORD,BOOL);

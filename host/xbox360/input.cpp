@@ -7,22 +7,17 @@
 #include "../video.h"
 #include "../pad_state.h"
 
-struct XDeviceType { uint32_t reserved[3]; };
+struct XPP_DEVICE_TYPE { DWORD Reserved[3]; };
+#include "../../ports/xbox360/game_build/include/legacy_xinput.hpp"
 extern "C" {
-XDeviceType XDEVICE_TYPE_GAMEPAD_TABLE={},XDEVICE_TYPE_MEMORY_UNIT_TABLE={};
+XPP_DEVICE_TYPE XDEVICE_TYPE_GAMEPAD_TABLE={},XDEVICE_TYPE_MEMORY_UNIT_TABLE={};
 }
-#pragma pack(push,1)
-struct XPad {
-    WORD buttons;
-    BYTE analog[8];  // A B X Y Black White LT RT
-    SHORT lx,ly,rx,ry;
-};
-#pragma pack(pop)
-struct XPadState { DWORD packet; XPad pad; };
-static_assert(sizeof(XPad)==18 && offsetof(XPadState,pad)==4);
+using XPad=XINPUT_GAMEPAD;
+using XPadState=XINPUT_STATE;
 
 namespace {
 DWORD known=0;
+bool opened[4]{};
 XPad last[4]{};
 DWORD packets[4]{};
 bool musicSkip=false,musicHeld=false,hudHeld=false,freeHeld=false,freeCam=false;
@@ -39,7 +34,11 @@ DWORD mask() {
     for(DWORD i=0;i<4;++i) if(connected(i)) m|=1u<<i;
     return m;
 }
-DWORD port_of(HANDLE h) { return DWORD(reinterpret_cast<uintptr_t>(h))-1; }
+DWORD port_of(HANDLE h) {
+    const auto value=reinterpret_cast<uintptr_t>(h);
+    if(value<1 || value>4 || !opened[value-1]) return DWORD(-1);
+    return DWORD(value-1);
+}
 void deadzone(SHORT& x,SHORT& y,float from) {
     const float fx=x/32767.0f,fy=y/32767.0f;
     const float length=std::sqrt(fx*fx+fy*fy);
@@ -56,28 +55,28 @@ XPad to_xpad(const pads::State& p) {
     XPad pad{};
     using namespace pads;
     const auto down=[&](Button b)->BYTE { return (p.buttons&(1u<<b))?255:0; };
-    if(down(UP)) pad.buttons|=1;
-    if(down(DOWN)) pad.buttons|=2;
-    if(down(LEFT)) pad.buttons|=4;
-    if(down(RIGHT)) pad.buttons|=8;
-    if(down(START)) pad.buttons|=0x10;
-    if(down(BACK)) pad.buttons|=0x20;
-    if(down(L3)) pad.buttons|=0x40;
-    if(down(R3)) pad.buttons|=0x80;
-    pad.analog[0]=down(A);pad.analog[1]=down(B);
-    pad.analog[2]=down(X);pad.analog[3]=down(Y);
-    pad.analog[4]=down(RB);pad.analog[5]=down(LB);
-    pad.analog[6]=p.lt;pad.analog[7]=p.rt;
-    pad.lx=p.lx;pad.ly=p.ly;pad.rx=p.rx;
-    pad.ry=g_options.stickInvert?SHORT(p.ry<-32767?32767:-p.ry):p.ry;
-    deadzone(pad.lx,pad.ly,0.36f);deadzone(pad.rx,pad.ry,0.0f);
+    if(down(UP)) pad.wButtons|=1;
+    if(down(DOWN)) pad.wButtons|=2;
+    if(down(LEFT)) pad.wButtons|=4;
+    if(down(RIGHT)) pad.wButtons|=8;
+    if(down(START)) pad.wButtons|=0x10;
+    if(down(BACK)) pad.wButtons|=0x20;
+    if(down(L3)) pad.wButtons|=0x40;
+    if(down(R3)) pad.wButtons|=0x80;
+    pad.bAnalogButtons[0]=down(A);pad.bAnalogButtons[1]=down(B);
+    pad.bAnalogButtons[2]=down(X);pad.bAnalogButtons[3]=down(Y);
+    pad.bAnalogButtons[4]=down(RB);pad.bAnalogButtons[5]=down(LB);
+    pad.bAnalogButtons[6]=p.lt;pad.bAnalogButtons[7]=p.rt;
+    pad.sThumbLX=p.lx;pad.sThumbLY=p.ly;pad.sThumbRX=p.rx;
+    pad.sThumbRY=g_options.stickInvert?SHORT(p.ry<-32767?32767:-p.ry):p.ry;
+    deadzone(pad.sThumbLX,pad.sThumbLY,0.36f);deadzone(pad.sThumbRX,pad.sThumbRY,0.0f);
     return pad;
 }
 void extras(const XPad& pad) {
-    const bool music=(pad.buttons&0x80)!=0;
+    const bool music=(pad.wButtons&0x80)!=0;
     if(music&&!musicHeld) musicSkip=true;
     musicHeld=music;
-    const bool hud=pad.analog[4]>30,free=pad.analog[5]>30;
+    const bool hud=pad.bAnalogButtons[4]>30,free=pad.bAnalogButtons[5]>30;
     if(hud&&!hudHeld) hudMode=(hudMode+1)%3;
     if(free&&!freeHeld) freeAsked=GetTickCount64();
     hudHeld=hud;freeHeld=free;
@@ -86,21 +85,32 @@ void extras(const XPad& pad) {
 
 extern "C" {
 void __stdcall XInitDevices(DWORD,void*) { known=mask(); }
-DWORD __stdcall XGetDevices(const XDeviceType* type) {
+DWORD __stdcall XGetDevices(XPP_DEVICE_TYPE* type) {
     return type==&XDEVICE_TYPE_GAMEPAD_TABLE?(known=mask()):0;
 }
-BOOL __stdcall XGetDeviceChanges(const XDeviceType* type,DWORD* inserted,DWORD* removed) {
+BOOL __stdcall XGetDeviceChanges(const XPP_DEVICE_TYPE* type,DWORD* inserted,DWORD* removed) {
     if(!inserted || !removed) return FALSE;
     *inserted=*removed=0;
     if(type!=&XDEVICE_TYPE_GAMEPAD_TABLE)return FALSE;
     const DWORD m=mask();*inserted=m&~known;*removed=known&~m;known=m;
     return *inserted||*removed;
 }
-HANDLE __stdcall XInputOpen(const XDeviceType* type,DWORD port,DWORD,const void*) {
-    return type==&XDEVICE_TYPE_GAMEPAD_TABLE && connected(port)?reinterpret_cast<HANDLE>(uintptr_t(port+1)):nullptr;
+HANDLE __stdcall XInputOpen(const XPP_DEVICE_TYPE* type,DWORD port,DWORD slot,const void*) {
+    if(type!=&XDEVICE_TYPE_GAMEPAD_TABLE || port>=4 || slot!=0) {
+        SetLastError(ERROR_INVALID_PARAMETER); return nullptr;
+    }
+    if(!connected(port)) { SetLastError(ERROR_DEVICE_NOT_CONNECTED); return nullptr; }
+    opened[port]=true;
+    return reinterpret_cast<HANDLE>(uintptr_t(port+1));
 }
-void __stdcall XInputClose(HANDLE) {}
-DWORD __stdcall XInputPoll(HANDLE h) { return connected(port_of(h))?ERROR_SUCCESS:ERROR_DEVICE_NOT_CONNECTED; }
+void __stdcall XInputClose(HANDLE h) {
+    const DWORD port=port_of(h);
+    if(port<4) { (void)pads::Rumble(int(port),0,0);opened[port]=false;last[port]={};packets[port]=0; }
+}
+DWORD __stdcall XInputPoll(HANDLE h) {
+    const DWORD port=port_of(h);
+    return port<4 && connected(port)?ERROR_SUCCESS:ERROR_DEVICE_NOT_CONNECTED;
+}
 DWORD __stdcall HostInputGetState(HANDLE h,XPadState* out) {
     if(!out) return ERROR_INVALID_PARAMETER;
     const DWORD port=port_of(h);
@@ -112,23 +122,29 @@ DWORD __stdcall HostInputGetState(HANDLE h,XPadState* out) {
     if(port==0) extras(pad);
     if(std::memcmp(&pad,&last[port],sizeof pad)) {last[port]=pad;++packets[port];}
     if(!p.connected) return ERROR_DEVICE_NOT_CONNECTED;
-    out->packet=packets[port];out->pad=pad;
+    out->dwPacketNumber=packets[port];out->Gamepad=pad;
     return ERROR_SUCCESS;
 }
-DWORD __stdcall HostInputGetCapabilities(HANDLE h,void* out) {
+DWORD __stdcall HostInputGetCapabilities(HANDLE h,XINPUT_CAPABILITIES* out) {
     if(!out) return ERROR_INVALID_PARAMETER;
+    *out={};
     if(!connected(port_of(h))) return ERROR_DEVICE_NOT_CONNECTED;
-    std::memset(out,0,25);static_cast<BYTE*>(out)[0]=1;
-    std::memset(static_cast<BYTE*>(out)+3,0xff,22);
+    out->SubType=1; // pad standard, mappato in 8 pulsanti analogici
+    out->In.Gamepad.wButtons=0xff;
+    std::memset(out->In.Gamepad.bAnalogButtons,0xff,8);
+    out->In.Gamepad.sThumbLX=out->In.Gamepad.sThumbLY=-1;
+    out->In.Gamepad.sThumbRX=out->In.Gamepad.sThumbRY=-1;
+    out->Out.Rumble={0xffff,0xffff};
     return ERROR_SUCCESS;
 }
-DWORD __stdcall HostInputSetState(HANDLE h,BYTE* feedback) {
+DWORD __stdcall HostInputSetState(HANDLE h,XINPUT_FEEDBACK* feedback) {
     if(!feedback) return ERROR_INVALID_PARAMETER;
     const DWORD port=port_of(h);
-    WORD left{},right{};
-    std::memcpy(&left,feedback+68,2);std::memcpy(&right,feedback+70,2);
-    const DWORD status=port<4 && pads::Rumble(int(port),left,right)?ERROR_SUCCESS:ERROR_DEVICE_NOT_CONNECTED;
-    std::memcpy(feedback,&status,4);return status;
+    const DWORD status=port<4 && pads::Rumble(int(port),feedback->Rumble.wLeftMotorSpeed,
+        feedback->Rumble.wRightMotorSpeed)?ERROR_SUCCESS:ERROR_DEVICE_NOT_CONNECTED;
+    feedback->Header.dwStatus=status;
+    if(feedback->Header.hEvent) (void)SetEvent(reinterpret_cast<HANDLE>(uintptr_t(feedback->Header.hEvent)));
+    return status;
 }
 const char* HostKeyHint(int) { return nullptr; }
 const char* HostPadHint(int) { return nullptr; } // nessun controller PlayStation
@@ -157,4 +173,4 @@ int HostMusicSkip(void) { const bool v=musicSkip;musicSkip=false;return v; }
 void HostNetTick(void) {}
 }
 int HostPlayStation() { return 0; }
-void HostInputEnd() { pads::End(); }
+void HostInputEnd() { for(unsigned port=0;port<4;++port) if(opened[port]) XInputClose(reinterpret_cast<HANDLE>(uintptr_t(port+1))); pads::End(); }

@@ -14,12 +14,14 @@ def apply_audio_fixups(rel,data):
     if rel not in (
         "MUSASHI/CSoundBuffer.hpp","MUSASHI/CStreamSound.hpp",
         "MUSASHI/CSoundBuffer.cpp","MUSASHI/CStreamSound.cpp",
-        "MUSASHI/RiffReader.cpp",
+        "MUSASHI/RiffReader.cpp","MUSASHI/CGamepad.hpp",
         "JSRF/Sound/SoundBankPlay.cpp","JSRF/Sound/CStageSoundQueue.cpp",
         "JSRF/Sound/CTrtADXStreamManagerXbox.cpp","JSRF/Sound/PlayerSounds.cpp"):
         return data
     text=data.decode("latin1").replace("\r\n","\n")
-    if rel=="JSRF/Sound/SoundBankPlay.cpp":
+    if rel=="MUSASHI/CGamepad.hpp":
+        text=one(text,'#include "ClassFactory.hpp"','#include "ClassFactory.hpp"\n#include "legacy_xinput.hpp"')
+    elif rel=="JSRF/Sound/SoundBankPlay.cpp":
         # VC7 manteneva la variabile dichiarata nel primo for anche oltre il
         # suo scope. GCC richiede la seconda dichiarazione.
         text=one(text,"for (copy = 0; copy < wav->copies; copy++)",

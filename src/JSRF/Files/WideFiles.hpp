@@ -38,6 +38,8 @@ static_assert(offsetof(BoneKeysDisc, scale) == 0xC, "BoneKeysDisc::scale");
 struct Motion;
 // Builds a Motion with new bone records. The key arrays stay in the file.
 Motion * WideLoadMotion(const MotionDisc * disc);
+// Variante registrata con dimensione nota; conversione completa solo su big-endian.
+Motion * WideLoadMotionSized(const MotionDisc * disc, UINT size);
 // Same, but from a copy of the file's motion in the same allocation, freed with operator delete. The file's block
 // isn't needed afterwards.
 Motion * WideLoadMotionCopy(const void * data, UINT size);
@@ -86,6 +88,8 @@ struct CameraAnim;
 // Builds a camera motion in one block: the path, and the position and direction keys with z negated. The value keys
 // stay in the file. NULL if the version isn't 0x1C1.
 CameraAnim * WideLoadCamera(const CameraDisc * disc);
+// La dimensione include l'eventuale prefisso del record (tipicamente 8 byte nei .bin).
+CameraAnim * WideLoadCameraSized(const CameraDisc * disc, UINT entrySize, UINT prefixSize);
 
 // Records that `built` (from operator new) is deleted when the file block containing inFile is freed. Call it for
 // each allocation.

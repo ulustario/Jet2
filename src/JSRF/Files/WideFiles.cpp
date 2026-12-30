@@ -1,5 +1,6 @@
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #include "Xbox360Motion.hpp"
+#include "Xbox360Camera.hpp"
 #endif
 #include <string.h>
 #include "WideFiles.hpp"
@@ -164,6 +165,18 @@ Motion * WideLoadMotionCopy(const void * data, UINT size) {
 #endif
 }
 
+// I chiamanti con lunghezza esplicita possono costruire una copia nativa su PowerPC.
+Motion * WideLoadMotionSized(const MotionDisc * disc, UINT size) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	Motion * result = WideLoadMotionCopy(disc, size);
+	if (result != NULL) WideOwn(disc, result);
+	return result;
+#else
+	(void)size;
+	return WideLoadMotion(disc);
+#endif
+}
+
 static void WideVectorKeys(CameraKeyVector * out, const CameraKeyVectorDisc * in, UINT count) {
 	for (UINT i = 0; i < count; i++) {
 		out[i].time = in[i].time;
@@ -216,6 +229,19 @@ CameraAnim * WideLoadCamera(const CameraDisc * disc) {
 	path->fovCount = in->angleBCount;
 	WideOwn(disc, anim);
 	return anim;
+}
+
+CameraAnim * WideLoadCameraSized(const CameraDisc * disc, UINT entrySize, UINT prefixSize) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	if (entrySize < prefixSize) return NULL;
+	CameraAnim * result = jet2::xbox360::disc::build_camera_copy<CameraAnim, CameraPath, CameraKeyVector, CameraKeyValue>(disc, entrySize - prefixSize);
+	if (result != NULL) WideOwn(disc, result);
+	return result;
+#else
+	(void)entrySize;
+	(void)prefixSize;
+	return WideLoadCamera(disc);
+#endif
 }
 
 #include <xtl.h>

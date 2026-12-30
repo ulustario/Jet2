@@ -1802,9 +1802,9 @@ WIDE = {
         ('RelocateCameraMotion(menu->cameraDat1);',
          'menu->cameraDat1 = WideLoadCamera((const CameraDisc *)menu->cameraDat1);'),
         ('RelocateMotion(data);\n\t\t\t\t\t\t\t\t*out = data;',
-         '*out = WideLoadMotion((const MotionDisc *)data);'),
+         '*out = WideLoadMotionSized((const MotionDisc *)data, e->size);'),
         ('RelocateCameraMotion(data);\n\t\t\t\t\t\t\t\t*out = data;',
-         '*out = WideLoadCamera((const CameraDisc *)data);'),
+         '*out = WideLoadCameraSized((const CameraDisc *)data, e->size, 8);'),
         ('\t\t\t\tRelocateModel(sub, data);\n'
          '\t\t\t\tmenu->listModels[i] = new CModel;',
          '\t\t\t\tModelNodes built(sub, data);\n'
@@ -1993,13 +1993,13 @@ WIDE = {
          '\t\t\t\t\t\t\t\tdata = built.nodes;\n'
          '\t\t\t\t\t\t\t\tcharacter->clothModels[j] = new CLayeredModel;'),
         ('RelocateMotion(data);\n\t\t\t\t\t\tanims->motions[j] = data;',
-         'anims->motions[j] = WideLoadMotion((const MotionDisc *)data);'),
+         'anims->motions[j] = WideLoadMotionSized((const MotionDisc *)data, e->size);'),
         ('RelocateCameraMotion(data);\n\t\t\t\t\t\tanims->cameraMotions[j] = data;',
-         'anims->cameraMotions[j] = WideLoadCamera((const CameraDisc *)data);'),
+         'anims->cameraMotions[j] = WideLoadCameraSized((const CameraDisc *)data, e->size, 8);'),
         ('RelocateMotion(data);\n\t\t\t\t\t\tcharacter->binMotions[j] = data;',
-         'character->binMotions[j] = WideLoadMotion((const MotionDisc *)data);'),
+         'character->binMotions[j] = WideLoadMotionSized((const MotionDisc *)data, e->size);'),
         ('RelocateCameraMotion(data);\n\t\t\t\t\t\tcharacter->binCameraMotions[j] = data;',
-         'character->binCameraMotions[j] = WideLoadCamera((const CameraDisc *)data);'),
+         'character->binCameraMotions[j] = WideLoadCameraSized((const CameraDisc *)data, e->size, 8);'),
         # offsets in the first and fourth sections are read in WidePeople.cpp
         ('\t\t\t\t\tPlayerStatsBlock * stats = anims->stats;\n\t\t\t\t\tif (stats->collider.parts != NULL) {\n\t\t\t\t\t\tstats->collider.parts = (ColliderSpherePart *)((BYTE *)stats->collider.parts + (UINT)stats);\n\t\t\t\t\t}\n', ''),
         ('\t\t\t\t\tPlayerStatsBlock * stats = character->binStats;\n\t\t\t\t\tif (stats->collider.parts != NULL) {\n\t\t\t\t\t\tstats->collider.parts = (ColliderSpherePart *)((BYTE *)stats->collider.parts + (UINT)stats);\n\t\t\t\t\t}\n', ''),

@@ -15,6 +15,7 @@
 #ifdef JET2_XENOS_DISPLAY
 #include "jet2_present_sources.h"
 #include "../../ports/xbox360/gpu/xenos_vblank.hpp"
+#include "../../ports/xbox360/gpu/xenos_present_fit.hpp"
 #include <xsdk/present.h>
 #include <xsdk/thread.h>
 #include <time.h>
@@ -621,6 +622,8 @@ public:
     void EndFrame(Texture* back,UINT w,UINT h) override {
 #ifdef JET2_XENOS_DISPLAY
         if(!display_enabled||!swapchain||acquired)fail("EndFrame: display not ready");
+        x::FitExtent fitted{};
+        if(!x::fit_display_extent(w,h,display.extent.width,display.extent.height,fitted))fail("EndFrame picture size");
         if(vkResetFences(v.handle,1,&acquire_fence)!=VK_SUCCESS)fail("acquire fence reset");
         auto r=vkAcquireNextImageKHR(v.handle,swapchain,UINT64_C(5000000000),VK_NULL_HANDLE,acquire_fence,&current_front);
         if((r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR)||current_front>=fronts.size()||
@@ -628,7 +631,7 @@ public:
         acquired=true;auto& front=fronts[current_front];front.initialized=false;
         if(!begin())fail("front layout begin");
         barrier(&front,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_GENERAL);
-        if(!end()||!compose(&front,back,w,h)||!begin())fail("compose");
+        if(!end()||!compose(&front,back,fitted.width,fitted.height)||!begin())fail("compose");
         barrier(&front,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
         if(!end())fail("present transition");
 #else
@@ -651,7 +654,7 @@ public:
     void Resize(UINT width,UINT height) override {
         if(!display_enabled||!width||!height||width>1920||height>1080)fail("Resize unsupported");
         // L'output fisico rimane 1280x720; il gioco ricrea i target entro
-        // la risoluzione massima, EndFrame centra e ridimensiona il back.
+        // la risoluzione massima, EndFrame conserva rapporto e fa fit allo scanout.
     }
 };
 }

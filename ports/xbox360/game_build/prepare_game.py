@@ -862,6 +862,12 @@ def inventory(repo, native_endian=False, native_renderer=False):
             rel = path.relative_to(base).as_posix()
             if origin == "overlay" and rel in NATIVE_REVERT:
                 continue
+            # Selezionare prima di trasformare: il raw che sarà sostituito non
+            # deve soddisfare gli anchor specifici dell'overlay effettivo.
+            replacement=overlay/rel
+            if (origin == "submodule" and rel not in NATIVE_REVERT and
+                    replacement.is_file() and not replacement.is_symlink()):
+                continue
             raw = path.read_bytes()
             data = endian.apply_native32_endian(rel, raw, repo) if endian else raw
             if native_save:
@@ -900,7 +906,7 @@ def inventory(repo, native_endian=False, native_renderer=False):
             records[rel] = dict(path=rel, role=role, origin=origin, tags=tags,
                                 sha256=hashlib.sha256(data).hexdigest(),
                                 input_sha256=hashlib.sha256(raw).hexdigest(), patched=(data != raw),
-                                replaces_original=rel in records, reverted_overlay=(rel in NATIVE_REVERT and (overlay/rel).is_file()))
+                                replaces_original=(origin == "overlay" and (original/rel).is_file()), reverted_overlay=(rel in NATIVE_REVERT and (overlay/rel).is_file()))
             sources[rel] = data
     if native_renderer:
         alias_path = repo / "ports/xbox360/game_build/native32_render_aliases.py"

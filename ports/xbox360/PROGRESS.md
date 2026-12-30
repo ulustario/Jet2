@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 30 dicembre 2026, 15:48 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 30 dicembre 2026, 15:53 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -9,7 +9,7 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 - [Proposte di opzioni future, solo studio](https://github.com/ulustario/Jet2/blob/xbox360-option-design/ports/xbox360/OPTIONAL_IMPROVEMENTS.md).
 
 ## Stato attuale confermato
-Ultima revisione integrata di riferimento [6d6308c](https://github.com/ulustario/Jet2/commit/6d6308c32a9d62063a7f14e8077a17dc4fe625ad). Ultima campagna [52770368316](https://github.com/ulustario/Jet2/actions/runs/52770368316). La campagna è rossa per compilazioni parziali fallite; numerosi XEX compilati indipendenti sono stati eseguiti con esito positivo. Non confondere il successo di una singola fixture con un gioco completo.
+Ultima revisione integrata avviata per la verifica: [09af2ca](https://github.com/ulustario/Jet2/commit/09af2cabbe260450ded7249f19bbe4d4294fef3a). Ultima revisione con risultati confermati [6d6308c](https://github.com/ulustario/Jet2/commit/6d6308c32a9d62063a7f14e8077a17dc4fe625ad). Ultima campagna [52770368316](https://github.com/ulustario/Jet2/actions/runs/52770368316). La campagna è rossa per compilazioni parziali fallite; numerosi XEX compilati indipendenti sono stati eseguiti con esito positivo. Non confondere il successo di una singola fixture con un gioco completo.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
@@ -41,6 +41,9 @@ Nella run 52770368316, quattro step non concluse: Frame mixer, loader nativi, in
 - [Formati binari, endian e asset](progress/ENDIAN_ASSETS.md)
 - [SIMD, matematica e flusso renderer](progress/SIMD_RENDER_FLOW.md)
 - [GPU, shader, display e test pixel](progress/GPU.md)
-- In preparazione: ambiente riproducibile, build/core, CPU/memoria e audio/controller.
+- [Build e core originale](progress/BUILD_CORE.md)
+- [Ambiente riproducibile: prerequisiti, versioni, comandi e cache](progress/ENVIRONMENT.md)
+- [CPU, memoria, servizi e I/O](progress/CPU_MEMORY.md)
+- [Audio e input](progress/AUDIO_INPUT.md)
 
 Questo documento è l'indice ufficiale di avanzamento: non usa percentuali arbitrarie basate sul semplice numero di sorgenti.

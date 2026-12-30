@@ -12,6 +12,9 @@
 namespace sys {
 namespace {
 constexpr uint64_t ns_per_second = 1000000000;
+// Contatori solo diagnostici per-thread (nessun lock aggiuntivo nel percorso di wait).
+thread_local uint64_t early_timeouts = 0;
+thread_local uint64_t max_early_ns = 0;
 void check(int result) noexcept {
     // Un errore di programmazione del lock non equivale a un timeout o a una wait riuscita.
     if (result != 0) std::abort();
@@ -94,10 +97,24 @@ bool Condition::Wait(Lock& lock, uint64_t until) {
     }
     timespec deadline{};
     if (!as_timespec(until, deadline)) std::abort();
-    const int result = pthread_cond_timedwait(&condition, &lock.mutex, &deadline);
-    if (result == ETIMEDOUT) return false;
-    check(result);
-    return true;
+    for (;;) {
+        const auto before = Nanoseconds();
+        if (before >= until) return false;
+        const int result = pthread_cond_timedwait(&condition, &lock.mutex, &deadline);
+        if (result != ETIMEDOUT) {
+            check(result);
+            return true; // segnale o risveglio spurio: il chiamante ricontrolla il predicato
+        }
+        // xsdk calcola i timeout NT con tick da 100 ns troncati; Xenia usa anche
+        // clock kernel e PPC time-base distinti. ETIMEDOUT anticipato NON è il
+        // raggiungimento del deadline assoluto di Jet2. Con mutex riacquisito
+        // ricontrolliamo il medesimo deadline e riproviamo, senza allungarlo.
+        const auto now = Nanoseconds();
+        if (now >= until) return false;
+        ++early_timeouts;
+        const auto early = until - now;
+        if (early > max_early_ns) max_early_ns = early;
+    }
 }
 
 void Rest(uint64_t nanoseconds) {
@@ -181,4 +198,8 @@ void Priority(Stoppable* thread, int priority) {
 // Nessun unwinding cross-thread dimostrato: come sul vecchio POSIX, 0 significa non disponibile.
 int Frames(Stoppable*, void**, int) { return 0; }
 // SoundThread rimane del sottosistema audio.
+}
+extern "C" void Jet2RuntimeTimeoutDiagnostics(uint64_t* retries, uint64_t* max_early) {
+    if (retries) *retries = sys::early_timeouts;
+    if (max_early) *max_early = sys::max_early_ns;
 }

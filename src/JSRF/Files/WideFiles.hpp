@@ -98,6 +98,8 @@ struct PlayerTables;
 // Player.bin e shared animations: copie numeriche native, offset nativi dei payload.
 bool WideParsePlayerBin(const void * data, UINT size, PlayerStatsBlock * &stats, PlayerTables * &tables,
 	Motion * (&motions)[0x149], CameraAnim * (&cameras)[4]);
+struct LoadedCharacter;
+bool WideParsePlayerDat(const void * data, UINT size, LoadedCharacter * character);
 #endif
 
 // Records that `built` (from operator new) is deleted when the file block containing inFile is freed. Call it for
@@ -205,8 +207,16 @@ static_assert(offsetof(ModelPartDisc, sphere) == 0x1C, "ModelPartDisc sphere");
 struct ModelNodes {
 	struct ModelNode * nodes;
 	ModelNodes(const void * table, const void * models);
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	// Sezione completa, size verificato dal contenitore padre; possiede la copia nativa.
+	ModelNodes(const void * section, size_t size);
+#endif
 	~ModelNodes();
 private:
+	void build(const void * table, const void * models);
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	void * converted;
+#endif
 	ModelNodes(const ModelNodes &);
 	ModelNodes & operator=(const ModelNodes &);
 };

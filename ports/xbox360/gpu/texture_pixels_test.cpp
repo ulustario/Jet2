@@ -27,4 +27,14 @@ static_assert(check_texture(1,opaque_bc1.data(),opaque_bc1.size()).errors>0);
 static_assert(check_texture(2,opaque_bc2.data(),opaque_bc2.size()).errors>0);
 static_assert(check_texture(3,opaque_bc3.data(),opaque_bc3.size()).errors>0);
 static_assert(check_texture(0,bgra.data(),bgra.size()-1).errors>0);
+constexpr auto scaled_sample() {
+    auto image=sample(0);
+    for(auto i=0u;i<image.size();i+=4) {
+        image[i]=std::uint8_t((image[i]+2)/4);image[i+2]=std::uint8_t((image[i+2]+1)/2);
+    }
+    return image;
+}
+constexpr auto scaled=scaled_sample();
+static_assert(check_texture(0,scaled.data(),scaled.size(),true).errors==0);
+static_assert(check_texture(0,bgra.data(),bgra.size(),true).errors>0);
 int main(){return 0;}

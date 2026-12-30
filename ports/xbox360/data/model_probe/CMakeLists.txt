@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.25)
+project(jet2_model_probe CXX)
+add_executable(jet2_360_model_test main.cpp ../model_endian_test.cpp ../player_texture_test.cpp)
+set_source_files_properties(../model_endian_test.cpp PROPERTIES COMPILE_DEFINITIONS "main=jet2_model_test")
+set_source_files_properties(../player_texture_test.cpp PROPERTIES COMPILE_DEFINITIONS "main=jet2_player_texture_test")
+set_target_properties(jet2_360_model_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_options(jet2_360_model_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+xsdk_add_xex(jet2_360_model_test NAME "Jet2 Model regression")

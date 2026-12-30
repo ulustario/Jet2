@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.25)
+project(jet2_xenos_texture_bytes CXX)
+add_executable(jet2_xenos_texture_bytes texture_bytes_test.cpp)
+set_target_properties(jet2_xenos_texture_bytes PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_definitions(jet2_xenos_texture_bytes PRIVATE JET2_XENON_TEXTURE_BYTES)
+target_compile_options(jet2_xenos_texture_bytes PRIVATE -Wall -Wextra -Werror)
+xsdk_add_xex(jet2_xenos_texture_bytes NAME "Jet2 native texture bytes")

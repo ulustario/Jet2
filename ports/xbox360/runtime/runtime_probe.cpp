@@ -11,5 +11,9 @@ int run_sys_runtime_probe() {
     return 0;
 }
 #ifndef JET2_INTEGRATED_PROBE
-int main() { return run_sys_runtime_probe(); }
+int main() {
+    for (int i = 0; i < 5; ++i) if (run_sys_runtime_probe() != 0) return 1;
+    xsdk_log_write("XENON_SYS STABILITY PASS: five consecutive sessions");
+    return 0;
+}
 #endif

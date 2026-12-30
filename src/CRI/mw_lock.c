@@ -6,10 +6,12 @@ drop and retake every lock the current thread holds */
 extern void SVM_Lock(void);
 extern void SVM_Unlock(void);
 extern int __stdcall GetThreadPriority(void *thread);
+#ifndef JET2_XBOX360_TARGET
 static void *GetCurrentThread(void)
 {
 	return (void *)-2;
 }
+#endif
 
 // Address: 0x00143790
 void wxCrsLock(void)
@@ -33,8 +35,10 @@ Sint32 wxCrsForceUnlock(void)
 {
 	Sint32 n;
 	for (n = 0; adxm_lock_level > 0 && adxm_lock_owner == GetCurrentThreadId(); n++) {
+#ifndef JET2_XBOX360_TARGET
 		if (GetThreadPriority(GetCurrentThread()) != 15)
 			break;
+#endif
 		SVM_Unlock();
 	}
 	return n;

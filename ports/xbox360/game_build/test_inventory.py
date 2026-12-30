@@ -15,7 +15,11 @@ assert [r["path"] for r in manifest["files"]] == sorted(sources)
 for record in manifest["files"]:
     rel = record["path"]
     base = repo / ("src" if record["origin"] == "overlay" else "Jet2Decomp/src")
-    assert sources[rel] == (base / rel).read_bytes()
+    raw = (base / rel).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == record["input_sha256"]
+    assert record["patched"] == (sources[rel] != raw)
+    if not record["patched"]:
+        assert sources[rel] == raw
     assert hashlib.sha256(sources[rel]).hexdigest() == record["sha256"]
     if rel in CORE:
         assert record["role"] == "core" and record["origin"] == "submodule"

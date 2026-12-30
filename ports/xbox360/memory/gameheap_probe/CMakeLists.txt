@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.25)
+project(jet2_gameheap_probe CXX)
+get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../.." ABSOLUTE)
+add_executable(jet2_360_gameheap_test ../game_heap_probe.cpp "${ROOT}/host/xbox360/game_heap.cpp")
+target_compile_definitions(jet2_360_gameheap_test PRIVATE JET2_XBOX360_TARGET=1)
+set_target_properties(jet2_360_gameheap_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+target_compile_options(jet2_360_gameheap_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+xsdk_add_xex(jet2_360_gameheap_test NAME "Jet2 game heap regression")

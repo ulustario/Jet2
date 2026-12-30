@@ -13,9 +13,12 @@ struct IndexedScene {
     VkImageView depth_view=VK_NULL_HANDLE;
     VkPipelineLayout layout=VK_NULL_HANDLE;
     VkPipeline opaque=VK_NULL_HANDLE,transparent=VK_NULL_HANDLE;
+    VkPipeline diagnostic_off=VK_NULL_HANDLE,diagnostic_always=VK_NULL_HANDLE;
     void destroy(VkDevice d) {
         if(opaque)vkDestroyPipeline(d,opaque,nullptr);
         if(transparent)vkDestroyPipeline(d,transparent,nullptr);
+        if(diagnostic_off)vkDestroyPipeline(d,diagnostic_off,nullptr);
+        if(diagnostic_always)vkDestroyPipeline(d,diagnostic_always,nullptr);
         if(layout)vkDestroyPipelineLayout(d,layout,nullptr);
         if(vertices)vkDestroyBuffer(d,vertices,nullptr);
         if(vertex_memory)vkFreeMemory(d,vertex_memory,nullptr);
@@ -49,12 +52,14 @@ inline VkResult create_depth(VkDevice d,VkPhysicalDevice physical,VkExtent2D ext
     return vkCreateImageView(d,&vi,nullptr,&out.depth_view);
 }
 inline VkResult create_scene_pipeline(VkDevice d,VkRenderPass pass,VkExtent2D extent,VkPipelineLayout layout,
-        bool transparent,VkPipeline& pipeline) {
+        bool transparent,VkPipeline& pipeline,unsigned diagnostic=0) {
     SceneState fixture{};
     if(transparent){
         fixture.blendEnable=1;fixture.srcColour=4;fixture.dstColour=5; // source alpha + inverse source alpha
         fixture.srcAlpha=1;fixture.dstAlpha=5;fixture.depthWrite=0;
     }
+    if(diagnostic==1){fixture.depthEnable=0;fixture.depthWrite=0;}
+    if(diagnostic==2){fixture.depthFunc=7;fixture.depthWrite=1;}
     RenderState state{};
     if(!convert_state(fixture,true,false,0,state))return VK_ERROR_FEATURE_NOT_PRESENT;
     VkResult r=VK_SUCCESS;
@@ -117,7 +122,24 @@ inline VkResult create_scene(VkDevice d,VkPhysicalDevice physical,VkRenderPass p
     VkPipelineLayoutCreateInfo li{};li.sType=VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     r=vkCreatePipelineLayout(d,&li,nullptr,&out.layout);if(r!=VK_SUCCESS)return r;
     r=create_scene_pipeline(d,pass,extent,out.layout,false,out.opaque);if(r!=VK_SUCCESS)return r;
-    return create_scene_pipeline(d,pass,extent,out.layout,true,out.transparent);
+    r=create_scene_pipeline(d,pass,extent,out.layout,true,out.transparent);if(r!=VK_SUCCESS)return r;
+#ifdef JET2_XENOS_GEOMETRY_DIAG
+    r=create_scene_pipeline(d,pass,extent,out.layout,false,out.diagnostic_off,1);if(r!=VK_SUCCESS)return r;
+    return create_scene_pipeline(d,pass,extent,out.layout,false,out.diagnostic_always,2);
+#else
+    return r;
+#endif
+}
+inline void diagnostic_geometry(VkCommandBuffer cmd,const IndexedScene& s,unsigned mode) {
+    const VkDeviceSize offset=0;
+    vkCmdBindVertexBuffers(cmd,0,1,&s.vertices,&offset);
+    vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,mode==1?s.diagnostic_always:s.diagnostic_off);
+    if(mode==2) { // BR, TL, BL: mezza quad verde senza indice.
+        vkCmdDraw(cmd,3,1,0,0);
+    } else {
+        vkCmdBindIndexBuffer(cmd,mode==3?s.wide_indices:s.indices,0,mode==3?VK_INDEX_TYPE_UINT32:VK_INDEX_TYPE_UINT16);
+        vkCmdDrawIndexed(cmd,6,1,3,0,0);
+    }
 }
 inline void draw_indexed_scene(VkCommandBuffer cmd,const IndexedScene& s) {
     const VkDeviceSize offset=0;

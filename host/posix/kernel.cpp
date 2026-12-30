@@ -9,6 +9,12 @@
 #include <map>
 #include <string>
 #include <vector>
+#ifdef JET2_XBOX360_TARGET
+#include <limits>
+#ifndef O_CLOEXEC
+#define O_CLOEXEC 0 // xsdk non crea processi figli
+#endif
+#endif
 #include "unixlike.h"
 #include "sys.h"
 #include "host.h"
@@ -179,6 +185,7 @@ std::wstring Wide(const char * text, bool backslashes) {
 	return out;
 }
 
+#ifndef JET2_XBOX360_TARGET
 // A folder's names keyed by lower case, reread when the folder changes
 struct Folder { time_t seconds; long nanoseconds; std::map<std::string, std::string> names; };
 std::map<std::string, Folder> * s_folders;
@@ -218,7 +225,13 @@ std::string InFolder(const std::string & folder, const std::string & name) {
 	return out;
 }
 
+#endif
 std::string Native(const wchar_t * name) {
+#ifdef JET2_XBOX360_TARGET
+	// FATX/xsdk risolve i nomi ignorando il case e conosce game:, hdd:, usb:.
+	// Non tentare di enumerare un drive come sottocartella del current directory.
+	return name ? Utf8(name) : std::string{};
+#else
 	std::string path = Utf8(name);
 	struct stat status;
 	if (!stat(path.c_str(), &status)) return path;
@@ -237,6 +250,7 @@ std::string Native(const wchar_t * name) {
 		at = end + 1;
 	}
 	return out;
+#endif
 }
 
 #ifdef __ANDROID__
@@ -871,6 +885,12 @@ HANDLE CreateFileW(const wchar_t * name, DWORD access, DWORD, SECURITY_ATTRIBUTE
 		return NewHandle(file);
 	}
 #endif
+#ifdef JET2_XBOX360_TARGET
+	if (!name || !*name || disposition < CREATE_NEW || disposition > TRUNCATE_EXISTING) {
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return INVALID_HANDLE_VALUE;
+	}
+#endif
 	std::string path = Native(name);
 	int flags = (access & GENERIC_WRITE) ? ((access & GENERIC_READ) ? O_RDWR : O_WRONLY) : O_RDONLY;
 	switch (disposition) {
@@ -912,8 +932,23 @@ static int FdOf(HANDLE handle) {
 	return file ? file->fd : -1;
 }
 
+#ifdef JET2_XBOX360_TARGET
+static bool ValidOffset(const OVERLAPPED * overlapped, DWORD bytes) {
+	if (!overlapped) return true;
+	const uint64_t offset = (uint64_t)overlapped->OffsetHigh << 32 | overlapped->Offset;
+	const uint64_t limit = static_cast<uint64_t>(std::numeric_limits<off_t>::max());
+	return offset <= limit && bytes <= limit - offset;
+}
+#endif
 // With an OVERLAPPED, reads and writes use its offset and are complete on return
 BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVERLAPPED * overlapped) {
+#ifdef JET2_XBOX360_TARGET
+	if (done) *done = 0;
+	if ((bytes && !buffer) || uint64_t(bytes) > uint64_t(std::numeric_limits<ssize_t>::max()) || !ValidOffset(overlapped, bytes)) {
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+#endif
 	const DWORD wanted = bytes;
 	int fd = -1;
 	int64_t base = 0, size = -1, from = 0;
@@ -933,7 +968,11 @@ BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVE
 		SetLastError(ERROR_INVALID_HANDLE);
 		return FALSE;
 	}
+#ifdef JET2_XBOX360_TARGET
+	DWORD total = 0;
+#else
 	ssize_t total = 0;
+#endif
 	while ((DWORD)total < bytes) {
 		ssize_t got = size >= 0 ? pread(fd, (char *)buffer + total, bytes - total, (off_t)(base + from + total))
 		            : overlapped ? pread(fd, (char *)buffer + total, bytes - total, (off_t)(((uint64_t)overlapped->OffsetHigh << 32 | overlapped->Offset) + total))
@@ -960,12 +999,23 @@ BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVE
 }
 
 BOOL KernelWriteFile(HANDLE handle, const void * buffer, DWORD bytes, DWORD * done, OVERLAPPED * overlapped) {
+#ifdef JET2_XBOX360_TARGET
+	if (done) *done = 0;
+	if ((bytes && !buffer) || uint64_t(bytes) > uint64_t(std::numeric_limits<ssize_t>::max()) || !ValidOffset(overlapped, bytes)) {
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+#endif
 	int fd = FdOf(handle);
 	if (fd < 0) {
 		SetLastError(ERROR_INVALID_HANDLE);
 		return FALSE;
 	}
+#ifdef JET2_XBOX360_TARGET
+	DWORD total = 0;
+#else
 	ssize_t total = 0;
+#endif
 	while ((DWORD)total < bytes) {
 		ssize_t put = overlapped ? pwrite(fd, (const char *)buffer + total, bytes - total, (off_t)(((uint64_t)overlapped->OffsetHigh << 32 | overlapped->Offset) + total))
 		                         : write(fd, (const char *)buffer + total, bytes - total);
@@ -974,6 +1024,13 @@ BOOL KernelWriteFile(HANDLE handle, const void * buffer, DWORD bytes, DWORD * do
 			SetLastError(ErrorOf(errno));
 			return FALSE;
 		}
+#ifdef JET2_XBOX360_TARGET
+		if (!put) {
+			if (done) *done = total;
+			SetLastError(ERROR_INVALID_PARAMETER);
+			return FALSE;
+		}
+#endif
 		total += put;
 	}
 	if (done) *done = (DWORD)total;
@@ -1005,6 +1062,13 @@ BOOL GetOverlappedResult(HANDLE, OVERLAPPED * overlapped, DWORD * bytes, BOOL) {
 }
 
 BOOL SetFilePointerEx(HANDLE handle, LARGE_INTEGER distance, LARGE_INTEGER * now, DWORD method) {
+#ifdef JET2_XBOX360_TARGET
+	if (method > FILE_END || distance.QuadPart < std::numeric_limits<off_t>::min() ||
+	    distance.QuadPart > std::numeric_limits<off_t>::max()) {
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+#endif
 	int fd = FdOf(handle);
 	{
 		Locked locked;
@@ -1236,6 +1300,9 @@ BOOL FindNextFileW(HANDLE handle, WIN32_FIND_DATAW * data) {
 BOOL FindClose(HANDLE handle) { return CloseHandle(handle); }
 
 DWORD GetModuleFileNameA(HMODULE, char * name, DWORD size) {
+#ifdef JET2_XBOX360_TARGET
+	if (!name || !size) return 0;
+#endif
 	char path[4096] = "";
 #ifdef __ANDROID__
 	// the app's folder in shared storage, set by Jet2Activity.java
@@ -1259,6 +1326,9 @@ DWORD GetModuleFileNameA(HMODULE, char * name, DWORD size) {
 }
 
 DWORD GetModuleFileNameW(HMODULE module, wchar_t * name, DWORD size) {
+#ifdef JET2_XBOX360_TARGET
+	if (!name || !size) return 0;
+#endif
 	char path[4096];
 	GetModuleFileNameA(module, path, sizeof path);
 	std::wstring wide = Wide(path, true);
@@ -1268,9 +1338,17 @@ DWORD GetModuleFileNameW(HMODULE module, wchar_t * name, DWORD size) {
 }
 
 DWORD GetTempPathW(DWORD size, wchar_t * path) {
+#ifdef JET2_XBOX360_TARGET
+	if (!path || !size) return 0;
+#endif
 	const char * folder = getenv("TMPDIR");
 	if (!folder) folder = getenv("TEMP");
+	#ifdef JET2_XBOX360_TARGET
+	// La directory del titolo è il percorso scrivibile di default; /tmp non esiste su FATX.
+	std::wstring wide = Wide(folder ? folder : "game:/", true);
+#else
 	std::wstring wide = Wide(folder ? folder : "/tmp", true);
+#endif
 	if (wide.empty() || wide.back() != L'\\') wide += L'\\';
 	wcsncpy(path, wide.c_str(), size - 1);
 	path[size - 1] = 0;

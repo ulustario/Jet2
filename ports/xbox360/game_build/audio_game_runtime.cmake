@@ -108,4 +108,18 @@ function(jet2_add_game_audio_init_probe target)
       ${INIT_AUDIO}_cri ${INIT_HOST_AUDIO} ${INIT_RUNTIME} -Wl,--end-group)
   target_link_options(${target} PRIVATE -Wl,--gc-sections)
   xsdk_add_xex(${target} NAME "Jet2 native sound init")
+  # Test end-to-end con ADX sintetico temporaneo e lo stesso backend reale.
+  add_executable(${target}_stream
+      "${INIT_REPO}/ports/xbox360/audio_probe/game_audio_stream_probe.cpp"
+      "${INIT_REPO}/ports/xbox360/game_build/native_log.cpp")
+  set_source_files_properties("${INIT_REPO}/ports/xbox360/audio_probe/game_audio_stream_probe.cpp"
+    PROPERTIES COMPILE_OPTIONS "-include;xtl_calling.hpp")
+  target_include_directories(${target}_stream PRIVATE "${INIT_PREPARED}/src")
+  target_compile_features(${target}_stream PRIVATE cxx_std_17)
+  target_compile_definitions(${target}_stream PRIVATE JET2_XBOX360_TARGET=1 "__stdcall=" "__cdecl=")
+  target_compile_options(${target}_stream PRIVATE -ffunction-sections -fdata-sections)
+  target_link_libraries(${target}_stream PRIVATE -Wl,--start-group ${INIT_AUDIO}
+      ${INIT_AUDIO}_cri ${INIT_HOST_AUDIO} ${INIT_RUNTIME} -Wl,--end-group)
+  target_link_options(${target}_stream PRIVATE -Wl,--gc-sections)
+  xsdk_add_xex(${target}_stream NAME "Jet2 native ADX stream")
 endfunction()

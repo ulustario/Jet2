@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdio>
 using namespace jet2::xbox360::disc;
-int main(){
+int run_event_assets_endian_test(){
     std::array<std::uint8_t,289> a{};auto p=a.data()+1;Writer w(p,288);
     for(unsigned i=0;i<8;++i)assert(w.integer(20+32*i,Order::Little,std::uint32_t(48+32*i)));
     MapSpan spans[9]{};assert(event_bin_sections(p,288,spans));
@@ -19,4 +19,9 @@ int main(){
     assert(!event_cloth_data({src,bytes-1},1,native));assert(!event_cloth_data({src,bytes},2,native));
     assert(event_cloth_data({src,0},0,native)&&native.empty());
     std::puts("Xbox360 Event BIN section and cloth conversion PASS");
+    return 0;
 }
+
+#ifndef JET2_ASSET_FIXTURE_GATE
+int main(){return run_event_assets_endian_test();}
+#endif

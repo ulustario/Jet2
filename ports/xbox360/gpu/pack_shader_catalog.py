@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import struct
@@ -20,6 +21,46 @@ def fnv(data):
     h=0xcbf29ce484222325
     for byte in data:h=((h^byte)*0x100000001b3)&0xffffffffffffffff
     return h
+
+def write_scene_contract(repo,out,samples):
+    # Le due sorgenti provengono dall'audit già verificato della lista
+    # originale: VS65 (ATTR0/3/9) e PS22 (t0 * diffuse).
+    if set(samples)!={"vs","ps"}:raise ShaderError("scene probe: shader reali VS65/PS22 mancanti")
+    lines=["// Generato dall'audit Jet2 VS65 / PS22: non modificare."]
+    for stage in ("vs","ps"):
+        source=samples[stage]
+        lines.append(f"static const char jet2_scene_{stage}[] = {{")
+        for i in range(0,len(source),16):
+            lines.append("  "+", ".join(str(x) for x in source[i:i+16])+",")
+        lines.append("};")
+    (out/"jet2_scene_sources.h").write_text("\n".join(lines)+"\n")
+    device=(repo/"host/device.cpp").read_text()
+    snow=(repo/"host/snow.h").read_text()
+    constants=re.search(r"constexpr int SNOW_CONSTANTS\s*=\s*\d+\s*;",snow)
+    if not constants:raise ShaderError("SNOW_CONSTANTS non trovato")
+    # Estrae i veri ABI cbuffer dal sorgente host, invece di duplicare i
+    # layout o aggiornare a mano offsets se cambiano.
+    def extract(name):
+        m=re.search(r"\bstruct\s+"+name+r"\s*\{",device)
+        if not m:raise ShaderError("layout mancante: "+name)
+        i=m.end();depth=1
+        while i<len(device) and depth:
+            if device[i]=="{":depth+=1
+            if device[i]=="}":depth-=1
+            i+=1
+        if depth or i>=len(device) or device[i]!=";":
+            raise ShaderError("layout non chiuso: "+name)
+        return device[m.start():i+1]
+    contract=['// ABI veri estratti da host/device.cpp, non modificare.',
+              '#pragma once','#include "xd3d.h"','#include <cstddef>',
+              'namespace jet2::xbox360::scene_contract {',constants.group(0)]
+    contract += [extract(n) for n in ("VertexHeader","FixedConstants","PixelConstants")]
+    contract += ["static_assert(sizeof(VertexHeader)==320);",
+                 "static_assert(offsetof(FixedConstants,worldViewProjection)==320);",
+                 "static_assert(offsetof(FixedConstants,materialDiffuse)==832);",
+                 "static_assert(offsetof(PixelConstants,textureScale)==336);",
+                 "static_assert(offsetof(PixelConstants,glow)==528);","}"]
+    (out/"jet2_scene_constants.h").write_text("\n".join(contract)+"\n")
 
 def material_metadata(bindings,pairing):
     uniforms=0;textures=0;samplers=[255]*4
@@ -92,7 +133,7 @@ def main():
     spec=importlib.util.spec_from_file_location("v4x_build_shaders",args.v4x/"tools/build_shaders.py")
     v4x=importlib.util.module_from_spec(spec);spec.loader.exec_module(v4x)
     report=json.loads((args.audit/"shader_audit.json").read_text())
-    entries=[];shaders=[];sources=[];dedup={};keys={};failures=[];counts={"vs":0,"ps":0};samples={}
+    entries=[];shaders=[];sources=[];dedup={};keys={};failures=[];counts={"vs":0,"ps":0};samples={};scene_samples={}
     with tempfile.TemporaryDirectory(prefix="xenos-pack-") as temp:
         tmp=Path(temp);srcdir=tmp/"sources"
         generated={(r["stage"],r["index"]):r for r in export_sources(args.repo.resolve(),args.cxx,tmp,srcdir)}
@@ -113,6 +154,10 @@ def main():
                 if reflected!={int(k):v for k,v in info["bindings"].items()}:
                     raise ShaderError("reflection non corrisponde")
                 u,t,s=material_metadata(reflected,info["pairing"])
+                if (stage,index) in (("vs",65),("ps",22)):
+                    expected=(1,0) if stage=="vs" else (2,1)
+                    if (u,t)!=expected:raise ShaderError("scene probe: binding shader effettivo cambiato")
+                    scene_samples[stage]=source
                 source_key=(0 if stage=="vs" else 1,fnv(source),zlib.crc32(source),len(source))
                 if source_key in keys:
                     if keys[source_key]!=sha(source):raise ShaderError("collisione source")
@@ -137,6 +182,9 @@ def main():
                 failures.append({"stage":stage,"index":index,"error":str(exc)})
     if not entries:raise ShaderError("catalogo vuoto: audit con --keep-compiled?")
     extra_files=[]
+    if args.include_present and not args.limit:
+        write_scene_contract(args.repo.resolve(),args.out,scene_samples)
+        extra_files += ["jet2_scene_sources.h","jet2_scene_constants.h"]
     if args.include_present:
         if not args.dxc or not args.spirv_val:
             raise ShaderError("--include-present richiede DXC e SPIR-V validator")

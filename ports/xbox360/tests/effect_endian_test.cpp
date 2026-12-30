@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdio>
 using namespace jet2::xbox360::disc;
-int main(){
+int run_effect_endian_test(){
     constexpr std::size_t paramsAt=64,tex=64+8+0x670,model=tex+32,total=model+32;
     std::array<std::uint8_t,total+1> a{};auto raw=a.data()+1;Writer w(raw,total);
     auto u=[&](unsigned at,std::uint32_t x){assert(w.integer(at,Order::Little,x));};
@@ -37,4 +37,9 @@ int main(){
     assert(!event_effect_plan(ebr,112,true,2,ed,eb));
     assert(!event_effect_plan(ebr,111,true,1,ed,eb));
     std::puts("Xbox360 particle data inline sections and typed/raw params PASS");
+    return 0;
 }
+
+#ifndef JET2_ASSET_FIXTURE_GATE
+int main(){return run_effect_endian_test();}
+#endif

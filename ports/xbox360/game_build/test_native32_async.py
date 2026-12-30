@@ -10,7 +10,7 @@ p.add_argument("decomp_src",type=Path)
 p.add_argument("--cxx",default="g++")
 args=p.parse_args()
 results={}
-for rel in ("MUSASHI/CMFile2.hpp","MUSASHI/CMFile2.cpp","MUSASHI/AsyncFile.cpp","MUSASHI/CAlertableThread.hpp","JSRF/Files/TalkEventFiles.cpp"):
+for rel in ("MUSASHI/CMFile2.hpp","MUSASHI/CMFile2.cpp","MUSASHI/AsyncFile.cpp","MUSASHI/CAlertableThread.hpp","JSRF/Files/TalkEventFiles.cpp","JSRF/Files/FileTypeReaders.cpp"):
     src=(args.decomp_src/rel).read_bytes()
     out=apply_async_fixups(rel,src)
     assert src!=out, rel
@@ -32,6 +32,8 @@ assert b"memcpy(&nativeOffset, start, sizeof(nativeOffset))" in results["MUSASHI
 assert b"return HostTrySuspendAlertableThread(this->thread) ? S_OK : E_FAIL;" in results["MUSASHI/CAlertableThread.hpp"]
 assert b"talk::dialogue" in results["JSRF/Files/TalkEventFiles.cpp"]
 assert b"talk::camera_records" in results["JSRF/Files/TalkEventFiles.cpp"]
+assert b"file_read::complete" in results["JSRF/Files/FileTypeReaders.cpp"]
+assert b"writeSize = (this->fileSize + sectorMask)" not in results["JSRF/Files/FileTypeReaders.cpp"]
 
 # Usare la definizione estratta dallo staging (non una riscrittura del tipo).
 # Il controllo BE simulato verifica soltanto layout compile-time, non valori

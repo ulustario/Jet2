@@ -1,0 +1,44 @@
+"""Verifica di staging su funzioni reali originali; nessun mock di bootstrap."""
+import argparse
+from pathlib import Path
+from native32_core import apply_core_fixups
+from native32_lifecycle import apply_lifecycle_fixups
+p=argparse.ArgumentParser()
+p.add_argument("decomp_src",type=Path)
+args=p.parse_args()
+out={}
+for rel in ("JSRF/Musashi.cpp","JSRF/Event/ActMan.cpp","JSRF/Jet2.cpp"):
+    raw=(args.decomp_src/rel).read_bytes()
+    staged=apply_core_fixups(rel,raw)
+    result=apply_lifecycle_fixups(rel,staged)
+    assert result!=staged,rel
+    out[rel]=result.decode("latin-1")
+    try:
+        apply_lifecycle_fixups(rel,b"changed source")
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError(f"Mismatch non rilevato {rel}")
+musashi=out["JSRF/Musashi.cpp"]
+dtor=musashi.split("CMusashi::~CMusashi() {",1)[1].split("// Address:",1)[0]
+assert "while (g_soundSystem->Release())" not in dtor
+assert "while (g_pMGameGLInterface->Release())" not in dtor
+order=["drop(this->buffer,","ShutdownAdx();","drop(g_soundSystem,","drop(g_gammaRamp,",
+       "drop(this->shockRingShader,","drop(g_quadBatch,","drop(g_drawFactory,",
+       "drop(g_lpTimesNewRoman,","drop(g_inputManager,","setVBlankCallback((D3DVBLANKCALLBACK)-1)",
+       "drop(g_pMGameGLInterface,","MMatrix_Uninitialize();","UninitializeSinCos();"]
+assert [dtor.index(x) for x in order] == sorted(dtor.index(x) for x in order)
+assert "required shader creation failed" in musashi
+assert "vertex buffer unlock failed" in musashi
+act=out["JSRF/Event/ActMan.cpp"]
+dtor=act.split("CActMan::~CActMan() {",1)[1].split("// Address:",1)[0]
+order=["freeCurrentFile();","erase(sequence);","erase(adx);","erase(sound);","erase(files);",
+       "while(m_lpActExecRoot)erase(m_lpActExecRoot);","ReleaseTexture(m_renderTargetKey1)",
+       "ReleaseTexture(m_renderTargetKey0)","delete g_lpMusashi;"]
+assert [dtor.index(x) for x in order] == sorted(dtor.index(x) for x in order)
+assert "this->m_renderTargetKey0=0xffffffffu;" in act
+assert "if(this->m_renderTargetKey1==0xffffffffu)" in act
+assert "m_lpActTbl[id]==leaf" in act
+assert "return Jet2LifecycleClean() ? result : -1;" in out["JSRF/Jet2.cpp"]
+assert apply_lifecycle_fixups("JSRF/Other.cpp",b"irrelevant")==b"irrelevant"
+print("PASS: strict source lifecycle staging, ownership order, partial-init and ID bounds")

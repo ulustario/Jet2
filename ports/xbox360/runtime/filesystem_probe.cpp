@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <atomic>
 #include <cstdlib>
+#include "../../../src/JSRF/Files/Xbox360FileRead.hpp"
 
 #ifdef JET2_XBOX360_TARGET
 struct Completion {
@@ -92,6 +93,16 @@ static int run_fixture(const wchar_t* folder) {
        completion.calls!=1||completion.error||completion.bytes!=2||completion.thread!=GetCurrentThreadId()||
        memcmp(got,bytes+5,2))return bad("async partial completion");
     if(!GetOverlappedResult(file,&ov,&done,FALSE)||done!=2)return bad("async result");
+    namespace fr=jet2::xbox360::file_read;
+    uint32_t logical=0;
+    if(!fr::size(7,0,logical)||logical!=7||fr::size(0,0,logical)||fr::size(1,1,logical)||
+        fr::size(0x80000000u,0,logical)||fr::complete(3,ov.Internal,ov.InternalHigh)||
+        !fr::complete(2,ov.Internal,ov.InternalHigh))return bad("native logical length guards");
+    OVERLAPPED whole{};
+    unsigned char all[7]{};
+    if(!ReadFile(file,all,7,&done,&whole)||!fr::complete(7,whole.Internal,whole.InternalHigh)||
+        memcmp(all,bytes,7))return bad("native exact length");
+    std::puts("XENON_FILE_LOGICAL PASS: 32-bit file size, partial rejection, exact logical bytes");
     ov={};ov.Offset=7;ov.hEvent=&completion;
     if(!ReadFileEx(file,got,3,&ov,completed)||completion.calls!=1||
        SleepEx(10,TRUE)!=WAIT_IO_COMPLETION||completion.calls!=2||

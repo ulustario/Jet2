@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdio>
 using namespace jet2::xbox360::disc;
-int main(){
+int run_misc_dat_endian_test(){
     std::array<std::uint8_t,161> a{};auto raw=a.data()+1;Writer w(raw,160);
     auto u=[&](unsigned at,std::uint32_t x){assert(w.integer(at,Order::Little,x));};
     u(4,8);
@@ -13,4 +13,9 @@ int main(){
     assert(misc_model_outline(0)&&misc_model_outline(0x11)&&!misc_model_outline(10));
     assert(misc_model_skin(4)&&misc_model_skin(0x10)&&misc_model_mode(2)==-1&&misc_model_mode(4)==5);
     std::puts("Xbox360 Misc DAT groups and model flags PASS");
+    return 0;
 }
+
+#ifndef JET2_ASSET_FIXTURE_GATE
+int main(){return run_misc_dat_endian_test();}
+#endif

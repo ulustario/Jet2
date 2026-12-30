@@ -17,8 +17,7 @@
 #include "jet2_present_sources.h"
 #include "../../ports/xbox360/gpu/xenos_vblank.hpp"
 #include "../../ports/xbox360/gpu/xenos_present_fit.hpp"
-#include <xsdk/present.h>
-#include <xsdk/thread.h>
+#include "../../ports/xbox360/gpu/xenos_present_native.h"
 #include <time.h>
 #endif
 namespace gpu {
@@ -672,8 +671,8 @@ public:
         out={};
 #ifdef JET2_XENOS_DISPLAY
         if(!display_enabled||!swapchain)return false;
-        XsdkPresentStats stats{};xsdk_present_stats(&stats);
-        out={stats.vblanks,stats.flips,stats.missed,stats.late,stats.system_frames};
+        uint32_t counters[5]{};jet2_xenos_native_present_counters(counters);
+        out={counters[0],counters[1],counters[2],counters[3],counters[4]};
         return true;
 #else
         return false;
@@ -683,7 +682,7 @@ public:
 #ifdef JET2_XENOS_DISPLAY
         if(!display_enabled||!swapchain){out={};return false;}
         auto poll=[this](XenosPresentCounters& c){return present_counters(c);};
-        auto pause=[](){return NT_SUCCESS(xsdk_thread_sleep(1));};
+        auto pause=[](){return jet2_xenos_native_sleep_one_ms()!=0;};
         auto clock=[](std::uint64_t& ms) {
             timespec t{};
             if(clock_gettime(CLOCK_MONOTONIC,&t)!=0||t.tv_sec<0||t.tv_nsec<0||t.tv_nsec>=1000000000)return false;

@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdio>
 using namespace jet2::xbox360::disc;
-int main(){
+int run_mission_bin_endian_test(){
     std::array<std::uint8_t,1025> a{};auto raw=a.data()+1;Writer w(raw,1024);
     auto u=[&](unsigned at,std::uint32_t x){assert(w.integer(at,Order::Little,x));};
     u(0,5);raw[0x19C]=0xAA;raw[0x124]=0xCD;
@@ -30,4 +30,9 @@ int main(){
     u(0x50,1);assert(!mission_bin_plan(raw,1024,p));a=before; // tabella enemy senza offset non valida.
     assert(!mission_bin_plan(raw,0x367,p));
     std::puts("Xbox360 mission script resources, pedestrian, record and raw bytes PASS");
+    return 0;
 }
+
+#ifndef JET2_ASSET_FIXTURE_GATE
+int main(){return run_mission_bin_endian_test();}
+#endif

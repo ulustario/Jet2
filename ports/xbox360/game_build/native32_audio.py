@@ -13,10 +13,31 @@ def one(text,old,new):
 def apply_audio_fixups(rel,data):
     if rel not in (
         "MUSASHI/CSoundBuffer.hpp","MUSASHI/CStreamSound.hpp",
-        "MUSASHI/CSoundBuffer.cpp","MUSASHI/CStreamSound.cpp"):
+        "MUSASHI/CSoundBuffer.cpp","MUSASHI/CStreamSound.cpp",
+        "JSRF/Sound/SoundBankPlay.cpp","JSRF/Sound/CStageSoundQueue.cpp",
+        "JSRF/Sound/CTrtADXStreamManagerXbox.cpp"):
         return data
     text=data.decode("latin1").replace("\r\n","\n")
-    if rel=="MUSASHI/CSoundBuffer.hpp":
+    if rel=="JSRF/Sound/SoundBankPlay.cpp":
+        # VC7 manteneva la variabile dichiarata nel primo for anche oltre il
+        # suo scope. GCC richiede la seconda dichiarazione.
+        text=one(text,"for (copy = 0; copy < wav->copies; copy++)",
+                 "for (UINT copy = 0; copy < wav->copies; copy++)")
+    elif rel=="JSRF/Sound/CStageSoundQueue.cpp":
+        # BankSound contiene int: 0xffffffff era il sentinel -1 di VC7.
+        text=one(text,"{ 0xffffffff, 0xffffffff }","{ -1, -1 }")
+    elif rel=="JSRF/Sound/CTrtADXStreamManagerXbox.cpp":
+        # Non importare intrin.h XSDK (macro Interlocked incompatibili con
+        # XTL del gioco). Il solo uso era il seed dello shuffle. Il clock
+        # nativo e' fornito dal servizio QueryPerformanceCounter reale.
+        text=one(text,"#include <intrin.h>\n","")
+        text=one(text,"if (!state) state = __rdtsc() | 1;",
+                 """if (!state) {
+        LARGE_INTEGER tick = {};
+        QueryPerformanceCounter(&tick);
+        state = (unsigned __int64)tick.QuadPart | 1;
+    }""")
+    elif rel=="MUSASHI/CSoundBuffer.hpp":
         # Stesse correzioni di risultato già usate nel port Jet2 x64.
         text=one(text,"GetVolumeFractionInline(int * out) {\n\t\tHRESULT hr;",
                  "GetVolumeFractionInline(int * out) {\n\t\tHRESULT hr = S_OK;")

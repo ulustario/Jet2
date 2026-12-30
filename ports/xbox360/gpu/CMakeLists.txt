@@ -160,6 +160,7 @@ if(XENOS_DXC AND XENOS_SPIRV_VAL AND XENOS_XOST_ROOT AND XENOS_GPU_DEVICE_WIN32_
         "../../../host/xbox360/gpu_xenos.cpp" "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}")
     set_target_properties(jet2_xenos_gpu_device_compose PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
     target_compile_definitions(jet2_xenos_gpu_device_compose PRIVATE JET2_XENOS_DISPLAY)
+    target_sources(jet2_xenos_gpu_device_compose PRIVATE xenos_present_native.c)
     target_compile_options(jet2_xenos_gpu_device_compose PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
     target_include_directories(jet2_xenos_gpu_device_compose PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${FIXTURE_PACK}"
         "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
@@ -181,6 +182,7 @@ if(XENOS_DXC AND XENOS_SPIRV_VAL AND XENOS_XOST_ROOT AND XENOS_GPU_DEVICE_WIN32_
             "../../../host/xbox360/gpu_xenos.cpp" "${FIXTURE_BUNDLE}" "${FIXTURE_LOOKUP}")
         set_target_properties(${TARGET_NAME} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
         target_compile_definitions(${TARGET_NAME} PRIVATE JET2_XENOS_DISPLAY)
+        target_sources(${TARGET_NAME} PRIVATE xenos_present_native.c)
         if(DISPLAY_PATH STREQUAL "expanded")
             target_compile_definitions(${TARGET_NAME} PRIVATE JET2_XENOS_DISPLAY_SMOKE_EXPANDED)
         endif()
@@ -189,5 +191,32 @@ if(XENOS_DXC AND XENOS_SPIRV_VAL AND XENOS_XOST_ROOT AND XENOS_GPU_DEVICE_WIN32_
             "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" "${V4X_ROOT}/third_party/vulkan-headers/include" "${V4X_ROOT}/include")
         target_link_libraries(${TARGET_NAME} PRIVATE "${V4X_ROOT}/build/libvulkan4xenon.a")
         xsdk_add_xex(${TARGET_NAME} NAME "Jet2 360 Display smoke ${DISPLAY_PATH}")
+    endforeach()
+endif()
+
+# Scene sintetica usa moduli reali già inclusi nell'audit pubblico, non una
+# seconda implementazione renderer; pack --include-present genera contract.
+if(XENOS_SHADER_PACK_DIR AND XENOS_GPU_DEVICE_WIN32_INCLUDE
+   AND EXISTS "${XENOS_SHADER_PACK_DIR}/jet2_scene_sources.h"
+   AND EXISTS "${XENOS_SHADER_PACK_DIR}/jet2_scene_constants.h")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/gpu_runtime.cmake")
+    get_filename_component(SCENE_REPO "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+    foreach(PROFILE IN ITEMS correctness low medium busy)
+        set(TARGET_NAME "jet2_xenos_scene_${PROFILE}")
+        add_executable(${TARGET_NAME} EXCLUDE_FROM_ALL xenos_synthetic_scene_probe.cpp)
+        set_target_properties(${TARGET_NAME} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+        if(PROFILE STREQUAL "low")
+            target_compile_definitions(${TARGET_NAME} PRIVATE JET2_SCENE_PROFILE=0)
+        elseif(PROFILE STREQUAL "medium")
+            target_compile_definitions(${TARGET_NAME} PRIVATE JET2_SCENE_PROFILE=1)
+        elseif(PROFILE STREQUAL "busy")
+            target_compile_definitions(${TARGET_NAME} PRIVATE JET2_SCENE_PROFILE=2)
+        endif()
+        target_compile_options(${TARGET_NAME} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+        target_include_directories(${TARGET_NAME} PRIVATE "${SCENE_REPO}/host")
+        jet2_add_xenos_gpu_runtime(${TARGET_NAME} REPO "${SCENE_REPO}"
+            SHADER_PACK "${XENOS_SHADER_PACK_DIR}" V4X "${V4X_ROOT}/build/libvulkan4xenon.a"
+            V4X_ROOT "${V4X_ROOT}" WIN32_INCLUDE "${XENOS_GPU_DEVICE_WIN32_INCLUDE}" DISPLAY)
+        xsdk_add_xex(${TARGET_NAME} NAME "Jet2 synthetic scene ${PROFILE}")
     endforeach()
 endif()

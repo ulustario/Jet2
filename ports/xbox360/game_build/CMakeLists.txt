@@ -86,6 +86,10 @@ option(JET2_BUILD_SYNTHETIC_BOOT "Prova costruttore reale con font sintetico e b
 option(JET2_BUILD_LEGACY_INPUT_PROBE "Prova le classi input originali al confine XAM scriptato" OFF)
 option(JET2_BUILD_SYNTHETIC_SEQUENCE "Prova Init/ActSequence reale fino a StartBuildCache" OFF)
 option(JET2_BUILD_SYNTHETIC_MISSION "Prova sequenza missione reale fino a setupProgress 2" OFF)
+option(JET2_BUILD_SYNTHETIC_CHARACTER_SCRIPT "Prova script missione originale e risorse personaggio" OFF)
+if(JET2_BUILD_SYNTHETIC_CHARACTER_SCRIPT AND NOT JET2_BUILD_SYNTHETIC_BOOT)
+  message(FATAL_ERROR "Character script riusa il backend offscreen del costruttore: abilitare JET2_BUILD_SYNTHETIC_BOOT")
+endif()
 option(JET2_BUILD_SYNTHETIC_STAGE_VISIBILITY "Prova stage reale e regioni dopo setupProgress 3" OFF)
 if(JET2_BUILD_SYNTHETIC_STAGE_VISIBILITY AND NOT JET2_BUILD_SYNTHETIC_BOOT)
   message(FATAL_ERROR "Stage visibility riusa il backend offscreen del costruttore: abilitare JET2_BUILD_SYNTHETIC_BOOT")
@@ -268,6 +272,28 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
       add_custom_target(jet2_360_synthetic_stage_visibility_bundle
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_stage_visibility.xex" "${_visibility_dir}/jet2_360_synthetic_stage_visibility.xex"
         DEPENDS jet2_360_synthetic_stage_visibility "${_visibility_dir}/synthetic_mission_manifest.json"
+        VERBATIM)
+    endif()
+    if(JET2_BUILD_SYNTHETIC_CHARACTER_SCRIPT)
+      # Lo stesso harness della missione, variante script personaggio distinta.
+      # Riusa gli archivi gia' compilati e lascia il gate setupProgress2 intatto.
+      add_executable(jet2_360_synthetic_character_script synthetic_mission.cpp native_log.cpp)
+      target_compile_features(jet2_360_synthetic_character_script PRIVATE cxx_std_17)
+      target_compile_definitions(jet2_360_synthetic_character_script PRIVATE JET2_XBOX360_TARGET JET2_SYNTHETIC_STAGE_VISIBILITY JET2_SYNTHETIC_CHARACTER_SCRIPT "__stdcall=" "__cdecl=" "__fastcall=")
+      target_include_directories(jet2_360_synthetic_character_script PRIVATE "${SOURCE}")
+      target_compile_options(jet2_360_synthetic_character_script PRIVATE -ffunction-sections -fdata-sections)
+      target_link_libraries(jet2_360_synthetic_character_script PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services jet2_360_host_renderer_boot jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
+      target_link_options(jet2_360_synthetic_character_script PRIVATE -Wl,--gc-sections)
+      xsdk_add_xex(jet2_360_synthetic_character_script NAME "Jet2 native synthetic character script")
+      jet2_add_bootstrap_symbols(jet2_360_synthetic_character_script)
+      set(_character_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-character-script")
+      add_custom_command(OUTPUT "${_character_dir}/synthetic_mission_manifest.json"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_character_script.py" --out "${_character_dir}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_character_script.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_stage_visibility.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_mission.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_sequence.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_font.py"
+        VERBATIM)
+      add_custom_target(jet2_360_synthetic_character_script_bundle
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_character_script.xex" "${_character_dir}/jet2_360_synthetic_character_script.xex"
+        DEPENDS jet2_360_synthetic_character_script "${_character_dir}/synthetic_mission_manifest.json"
         VERBATIM)
     endif()
   endif()

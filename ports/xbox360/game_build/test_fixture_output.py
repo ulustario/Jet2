@@ -14,6 +14,9 @@ if (root/"generate_boot_mission.py").exists():
 if (root/"generate_boot_stage_visibility.py").exists():
     scripts.append("generate_boot_stage_visibility.py")
 
+if (root/"generate_boot_character_script.py").exists():
+    scripts.append("generate_boot_character_script.py")
+
 def run(script, destination):
     return subprocess.run([sys.executable,"-B",str(root/script),"--out",str(destination)],
                           capture_output=True,text=True,check=False)

@@ -80,13 +80,25 @@ class MissionBinPlanner {
         }
         return true;
     }
+    bool exitArgs(std::size_t op,std::size_t args){
+        std::uint32_t opcode=0;
+        if(!v.le32(op,opcode)||!v.fits(args,16*4))return false;
+        // CMission::handleMssnExit usa un dominio distinto dai Cmd normali.
+        // 251/252/253 leggono due interi (missione successiva e spawn);
+        // 254/255/257 non leggono argomenti. Nessuno contiene puntatori.
+        // I 16 argomenti rimangono parole numeriche nella normalizzazione.
+        switch(opcode){
+            case 251:case 252:case 253:case 254:case 255:case 257:return true;
+            default:return false;
+        }
+    }
     bool commands(std::size_t header,bool exits){
         std::uint32_t at=0,n=0;auto stride=exits?0x44u:0x54u;
         if(!list(header,stride,exits?4:3,at,n))return false;
         words(at,n*stride);
         for(std::size_t i=0;i<n;++i){
             auto r=at+i*stride;
-            if(exits){if(!cmdArgs(r,r+4))return false;}
+            if(exits){if(!exitArgs(r,r+4))return false;}
             else if(!flat(r,4,5)||!flat(r+8,4,5)||!cmdArgs(r+16,r+20))return false;
         }
         return true;

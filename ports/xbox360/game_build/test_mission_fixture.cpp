@@ -27,8 +27,46 @@ static Bytes read(const std::string& path){
 static uint32_t native(const uint8_t* p,size_t at){
     uint32_t x=0;std::memcpy(&x,p+at,sizeof x);return x;
 }
+static void put32(Bytes& data,size_t at,uint32_t value){
+    assert(at+4<=data.size());
+    for(unsigned i=0;i<4;++i)data[at+i]=uint8_t(value>>(i*8));
+}
+static void test_mission_exit_domain(){
+    // Tabelle reali PPC32: Cmd=0x54, MissionExit=0x44. Gli argomenti
+    // scalari (anche negativi) non sono offset e non vanno ribasati.
+    constexpr size_t normal=0x220,exits=normal+0x54,end=exits+6*0x44;
+    constexpr uint32_t legal[]={251,252,253,254,255,257};
+    Bytes bin(end);put32(bin,0x18C,normal);put32(bin,0x190,1);
+    put32(bin,normal+16,230);put32(bin,normal+20,3);
+    put32(bin,0x194,exits);put32(bin,0x198,6);
+    for(unsigned i=0;i<6;++i){
+        const auto r=exits+i*0x44;put32(bin,r,legal[i]);
+        for(unsigned j=0;j<16;++j)put32(bin,r+4+j*4,0x89ABCDE0u+i+j);
+    }
+    MissionBinPlan plan;assert(mission_bin_plan(bin.data(),bin.size(),plan));
+    Bytes normalized(bin.size());assert(normalize_mission_bin(bin.data(),bin.size(),plan,normalized.data()));
+    assert(native(normalized.data(),normal+16)==230&&native(normalized.data(),normal+20)==3);
+    for(unsigned i=0;i<6;++i){
+        const auto r=exits+i*0x44;assert(native(normalized.data(),r)==legal[i]);
+        for(unsigned j=0;j<16;++j){const auto f=r+4+j*4;assert(native(normalized.data(),f)==0x89ABCDE0u+i+j&&plan.pointers.count(f)==0);}
+    }
+    assert(!mission_bin_plan(bin.data(),bin.size()-1,plan));
+    for(auto invalid:{0u,247u,250u,256u,258u,0xFFFFFFFFu}){
+        put32(bin,exits+3*0x44,invalid);assert(!mission_bin_plan(bin.data(),bin.size(),plan));
+    }
+    put32(bin,exits+3*0x44,254);
+    for(auto invalid:{248u,251u,254u,257u,0xFFFFFFFFu}){
+        put32(bin,normal+16,invalid);assert(!mission_bin_plan(bin.data(),bin.size(),plan));
+    }
+    // Mantiene il controllo originale sugli offset stringa dei Cmd normali.
+    put32(bin,normal+16,0xBE);put32(bin,normal+20,0xFFFFFFFFu);
+    assert(!mission_bin_plan(bin.data(),bin.size(),plan));
+    put32(bin,normal+16,230);put32(bin,normal+20,3);
+    assert(mission_bin_plan(bin.data(),bin.size(),plan));
+    std::puts("JET2_MISSION_EXIT_DOMAIN_HOST PASS: six stock exit opcodes, scalar arguments, normal domain and truncation");
+}
 int main(int argc,char** argv){
-    assert(argc==2);std::string root=argv[1];
+    assert(argc==2);test_mission_exit_domain();std::string root=argv[1];
     auto file=[&](const char* path){return read(root+"/"+path);};
     auto bin=file("Media/Mission/mssn0304.bin");
     MissionBinPlan plan;assert(mission_bin_plan(bin.data(),bin.size(),plan));

@@ -20,6 +20,9 @@
 #ifdef JET2_SYNTHETIC_TITLE_VISUAL
 #include "title_visual_oracle.hpp"
 #define JET2_TITLE_DEMO_TEST_DURATION jet2_title_visual::duration
+#elif defined(JET2_SYNTHETIC_TITLE_MENU_INPUT)
+#include "title_menu_input_oracle.hpp"
+#define JET2_TITLE_DEMO_TEST_DURATION jet2_title_menu_input::duration
 #else
 #define JET2_TITLE_DEMO_TEST_DURATION 60
 #endif
@@ -39,6 +42,9 @@ extern "C" void ADXCRS_Unlock();
 inline bool title_demo_entry_fixture_ready() {
 #ifdef JET2_SYNTHETIC_TITLE_VISUAL
     if(!jet2_title_visual::fixture_ready())return false;
+#endif
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+    if(!jet2_title_menu_input::fixture_ready())return false;
 #endif
 #ifdef JET2_SYNTHETIC_TITLE_REPLAY
     if(!jet2_title_replay::fixture_ready())return false;
@@ -111,6 +117,10 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
        !jet2_title_visual::valid_loaded(title))return fail(91,"visual title resources");
     jet2_title_visual::Observer visual;
 #endif
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+    if(file->entries[0].cameras[0].frames!=jet2_title_menu_input::duration)return fail(94,"menu camera duration");
+    jet2_title_menu_input::Observation menu;
+#endif
     // La coda originale di TITLE residente deve riutilizzare i puntatori.
     auto** models=title->models;auto** motions=title->motions;
     auto* demoEntries=file->entries;auto* preset=demoEntries[0].players[0];
@@ -134,9 +144,11 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
     int previousSamples=-1;
     unsigned lastTitleFrames=0,lastTimer=0;
     for(unsigned tick=0;tick<1200;++tick){
-#ifdef JET2_SYNTHETIC_TITLE_VISUAL
+#if defined(JET2_SYNTHETIC_TITLE_VISUAL) || defined(JET2_SYNTHETIC_TITLE_MENU_INPUT)
         const auto beforeVisualFrame=HostFrameNumber();
         const auto beforeVisualSerial=Jet2StageCaptureSerial();
+#endif
+#ifdef JET2_SYNTHETIC_TITLE_VISUAL
         const auto* traceTitle=static_cast<const CTitleScreen*>(g_lpActMan->GetAction(eACTID_TITLESCREEN));
         const bool tracing=traceTitle&&((!visual.visualMask&&((traceTitle->state==0&&traceTitle->stateFrames>=59)||
             (traceTitle->state==1&&traceTitle->animFrame<=5)))||(visual.visualMask==1&&
@@ -197,6 +209,9 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
 #endif
 #ifdef JET2_SYNTHETIC_TITLE_VISUAL
             if(!visual.complete()||!visual.freed())return fail(92,"visual title incomplete or texture not freed");
+#endif
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+            if(!menu.complete()||!menu.pixels_complete())return fail(95,"menu input/material ownership/pixels incomplete");
 #endif
             if(!seenStop||HostFrameNumber()==firstFrame)return fail(72,"no real frames");
             jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RETIRED: timer zero, original title/mission/camera/manager destructors, ADX stopped");
@@ -301,6 +316,10 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
 #ifdef JET2_SYNTHETIC_TITLE_VISUAL
         if(const char* issue=visual.inspect(screen,beforeVisualFrame,beforeVisualSerial))
             return fail(93,issue);
+#endif
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+        if(const char* issue=menu.inspect(screen))return fail(96,issue);
+        if(const char* issue=menu.inspect_pixels(screen,beforeVisualFrame,beforeVisualSerial))return fail(97,issue);
 #endif
         Sleep(1);
     }

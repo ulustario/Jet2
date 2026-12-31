@@ -7,6 +7,9 @@
 #include "JSRF/Files/LoadedFiles.hpp"
 #include "JSRF/Files/CCacheBuilder.hpp"
 #include "JSRF/Menu/CLogoScreen.hpp"
+#ifdef JET2_SYNTHETIC_TITLE
+#include "JSRF/Menu/CUncoveredPauseMenu.hpp"
+#endif
 #include "JSRF/Mission/CProgressObject.hpp"
 #include "JSRF/Mission/CModel.hpp"
 #include "JSRF/Files/MotionFile.hpp"
@@ -64,17 +67,41 @@ static bool ready_fixture() {
     const auto got=std::fread(data,1,sizeof data,f);
     const bool ok=got==sizeof(marker)-1 && !std::memcmp(data,marker,sizeof(marker)-1) && !std::ferror(f);
     std::fclose(f);
+    #ifdef JET2_SYNTHETIC_TITLE
+    if(!ok)return false;
+    constexpr char titleMarker[]="JET2_TITLE_FIXTURE_V1\n";
+    FILE* titleFile=std::fopen("game:/fixture/synthetic_title.id","rb");
+    if(!titleFile)return false;
+    char titleData[sizeof titleMarker]{};
+    const auto titleBytes=std::fread(titleData,1,sizeof titleData,titleFile);
+    const bool titleOk=titleBytes==sizeof(titleMarker)-1 &&
+        !std::memcmp(titleData,titleMarker,sizeof(titleMarker)-1) && !std::ferror(titleFile);
+    std::fclose(titleFile);
+    if(!titleOk)return false;
+#endif
     return ok && !setenv("JSRF_DATA","game:/fixture",1) &&
                  !setenv("JSRF_SAVE","game:/fixture/save",1);
 }
 static int finish(int code,const char* msg) {
     if(code)jet2_core_log(msg);
+#ifdef JET2_SYNTHETIC_TITLE
+    // Il gate si arresta prima della creazione di CTitleScreen. La sequenza
+    // originale non possiede ancora il titolo: liberarlo con il vero FileFree.
+    if(g_lpActMan&&g_lpActMan->GetAction(eACTID_FILEMANAGER)&&FileCheck(eFILETYPE_TITLE,0)) {
+        FileFree(eFILETYPE_TITLE,0);
+        if(FileCheck(eFILETYPE_TITLE,0))code=40;
+        else jet2_core_log("JET2_SYNTHETIC_TITLE RELEASE: actual title FileFree");
+    }
+#endif
     delete g_lpActMan;
     g_lpActMan=nullptr;
     if(!Jet2LifecycleClean()) {
         jet2_core_log("JET2_SYNTHETIC_SEQUENCE FAIL: shutdown ownership");
         return 90;
     }
+    #ifdef JET2_SYNTHETIC_TITLE
+    if(!code)jet2_core_log("JET2_SYNTHETIC_TITLE PASS: real title DAT/BIN/demo registration, loader index1, clean shutdown");
+#endif
     if(!code)jet2_core_log("JET2_SYNTHETIC_SEQUENCE PASS: original Init, progress, font, bank8, text renderer, clean shutdown");
     return code;
 }
@@ -123,6 +150,65 @@ static bool real_bank() {
     for(unsigned j=0;j<w->count;++j)if(w->dataSizes[j]!=300)return false;
     return true;
 }
+#ifdef JET2_SYNTHETIC_TITLE
+// CFileLoader avanza da indice0 a indice1 soltanto dopo FileCheck(TITLE).
+// Non invochiamo direttamente reader, non cambiamo indici e non carichiamo
+// la missione demo successiva: il prossimo tick appartiene a un altro gate.
+static int check_title(CActSequence* seq,CLogoScreen* screen) {
+    auto* loader=static_cast<CFileLoader*>(g_lpActMan->GetAction(eACTID_FILELOADER));
+    if(!loader||loader->fileIndex!=0||loader->cancelRequested)
+        return finish(30,"JET2_SYNTHETIC_TITLE FAIL: first loader state");
+    for(unsigned tick=0;tick<240;++tick) {
+        g_lpActMan->ActionExec();
+        if(g_lpActMan->m_bFatal||seq->m_NextMethod!=eSEQUENCE_WaitDestructLogos||
+           g_lpActMan->GetAction(eACTID_LOGOS)!=screen||
+           g_lpActMan->GetAction(eACTID_FILELOADER)!=loader||loader->cancelRequested||
+           loader->fileIndex>1)
+            return finish(31,"JET2_SYNTHETIC_TITLE FAIL: scheduler or loader transition");
+        if(loader->fileIndex==1) {
+            if(loader->loadState!=0||!FileCheck(eFILETYPE_TITLE,0))
+                return finish(32,"JET2_SYNTHETIC_TITLE FAIL: title publication");
+            auto* title=static_cast<TitleFile*>(FileGet(eFILETYPE_TITLE,0,0,0));
+            auto* demo=static_cast<LoadedDemo*>(FileGet(eFILETYPE_TITLE,0,1,0));
+            if(!title||!title->loaded||title->modelCount!=7||!title->models||
+               title->partTexturesCount!=7||!title->partTextures||
+               title->textureCount!=1||!title->textures||title->textures[0]!=0xD1000009||
+               title->motionCount!=1||!title->motions||!title->motions[0]||
+               title->motions[0]->frames!=2||title->motions[0]->bones!=1)
+                return finish(33,"JET2_SYNTHETIC_TITLE FAIL: native table counts");
+            for(unsigned i=0;i<7;++i) {
+                auto* m=title->models[i];
+                if(!m||m->matrixCount!=1||!m->meshes||!m->meshes[0].entry||
+                   !m->entryList||title->partTextures[i]||m->partTextures)
+                    return finish(34,"JET2_SYNTHETIC_TITLE FAIL: model binding");
+            }
+            const int slot=g_textureSlots.getTexIndex(title->textures[0]);
+            if(slot<0||slot>=g_textureCount||!g_textures||!g_textures[slot])
+                return finish(35,"JET2_SYNTHETIC_TITLE FAIL: texture slot");
+            D3DSURFACE_DESC d{};
+            D3DTexture_GetLevelDesc(g_textures[slot],0,&d);
+            if(d.Width!=4||d.Height!=4)
+                return finish(36,"JET2_SYNTHETIC_TITLE FAIL: texture extent");
+            jet2_core_log("JET2_SYNTHETIC_TITLE TABLES: seven native model meshes, BC1 texture and two-frame motion");
+            if(!demo||!demo->file||demo->count!=1||demo->missionCode!=0x5A||
+               demo->charIds[0]!=1||demo->charIds[1]||demo->charIds[2]||demo->charIds[3]||
+               !demo->entries||demo->entries[0].frames!=60||
+               !demo->entries[0].players[0]||demo->entries[0].players[1]||
+               demo->entries[0].players[2]||demo->entries[0].players[3]||
+               demo->entries[0].cameraCount!=1||!demo->entries[0].cameras)
+                return finish(37,"JET2_SYNTHETIC_TITLE FAIL: demo registration");
+            const auto& camera=demo->entries[0].cameras[0];
+            if(camera.frames!=60||camera.mode!=4||camera.keys||
+               camera.pose.eye.x!=0.0f||camera.pose.eye.y!=3.0f||camera.pose.eye.z!=-6.0f)
+                return finish(38,"JET2_SYNTHETIC_TITLE FAIL: native demo camera");
+            jet2_core_log("JET2_SYNTHETIC_TITLE DEMO: mission 0x5A, 60 frames, native camera, CFileLoader index1");
+            return finish(0,nullptr);
+        }
+        Sleep(1);
+    }
+    return finish(39,"JET2_SYNTHETIC_TITLE FAIL: first preload timeout");
+}
+#endif
 #ifndef JET2_SEQUENCE_RUNFRAME
 // La cache della prova è vuota. Lasciamo che la sequenza registri il
 // costruttore della cache e avvii la lettura asincrona delle due texture.
@@ -162,7 +248,11 @@ static int check_startup(CActSequence* seq) {
             }
             if(slots[0]==slots[1])return finish(19,"JET2_STARTUP FAIL: shared texture slot");
             jet2_core_log("JET2_STARTUP TEXTURES: two BC1 resources and file loader registered");
+#ifdef JET2_SYNTHETIC_TITLE
+            return check_title(seq,screen);
+#else
             return finish(0,nullptr);
+#endif
         } else if(queued||seq->m_NextMethod!=eSEQUENCE_LoadLogos)
             return finish(20,"JET2_STARTUP FAIL: unexpected transition");
         Sleep(1);

@@ -22,6 +22,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#ifdef JET2_SYNTHETIC_TITLE_FULL_PRELOAD
+#ifndef JET2_SYNTHETIC_TITLE
+#error "full preload gate requires TITLE"
+#endif
+#include "title_preload_oracle.hpp"
+#endif
 extern "C" void jet2_core_log(const char*);
 extern "C" int Jet2LifecycleClean();
 #if defined(JET2_SYNTHETIC_CAPTURE) || defined(JET2_SYNTHETIC_DISPLAY)
@@ -78,12 +84,21 @@ static bool ready_fixture() {
         !std::memcmp(titleData,titleMarker,sizeof(titleMarker)-1) && !std::ferror(titleFile);
     std::fclose(titleFile);
     if(!titleOk)return false;
+#ifdef JET2_SYNTHETIC_TITLE_FULL_PRELOAD
+    if(!title_preload::initially_empty_cache())return false;
+#endif
 #endif
     return ok && !setenv("JSRF_DATA","game:/fixture",1) &&
                  !setenv("JSRF_SAVE","game:/fixture/save",1);
 }
 static int finish(int code,const char* msg) {
     if(code)jet2_core_log(msg);
+#ifdef JET2_SYNTHETIC_TITLE_FULL_PRELOAD
+    if(g_lpActMan&&g_lpActMan->GetAction(eACTID_FILEMANAGER)){
+        if(!title_preload::release_loaded())code=41;
+        else if(!code)jet2_core_log("JET2_SYNTHETIC_TITLE_FULL_PRELOAD RELEASE: original FileFree in reverse order");
+    }
+#endif
 #ifdef JET2_SYNTHETIC_TITLE
     // Il gate si arresta prima della creazione di CTitleScreen. La sequenza
     // originale non possiede ancora il titolo: liberarlo con il vero FileFree.
@@ -99,7 +114,9 @@ static int finish(int code,const char* msg) {
         jet2_core_log("JET2_SYNTHETIC_SEQUENCE FAIL: shutdown ownership");
         return 90;
     }
-    #ifdef JET2_SYNTHETIC_TITLE
+    #if defined(JET2_SYNTHETIC_TITLE_FULL_PRELOAD)
+    if(!code)jet2_core_log("JET2_SYNTHETIC_TITLE_FULL_PRELOAD PASS: real 12 resources, loader retired, cache written and clean shutdown");
+    #elif defined(JET2_SYNTHETIC_TITLE)
     if(!code)jet2_core_log("JET2_SYNTHETIC_TITLE PASS: real title DAT/BIN/demo registration, loader index1, clean shutdown");
 #endif
     if(!code)jet2_core_log("JET2_SYNTHETIC_SEQUENCE PASS: original Init, progress, font, bank8, text renderer, clean shutdown");
@@ -151,6 +168,60 @@ static bool real_bank() {
     return true;
 }
 #ifdef JET2_SYNTHETIC_TITLE
+#ifdef JET2_SYNTHETIC_TITLE_FULL_PRELOAD
+// Nessuna iniezione di stato, skip del logo, uso diretto dei reader o fileIndex.
+// Fermarsi al primo tick senza FileLoader, prima della fase cache builder successiva.
+static int check_full_preload(CActSequence* seq,CLogoScreen* screen,CFileLoader* loader) {
+    using namespace title_preload;
+    unsigned previous=1;
+    for(unsigned tick=0;tick<2000;++tick) {
+        g_lpActMan->ActionExec();
+        if(g_lpActMan->m_bFatal||seq->m_NextMethod!=eSEQUENCE_WaitDestructLogos||
+           g_lpActMan->GetAction(eACTID_LOGOS)!=screen||screen->skipAttempted)
+            return finish(42,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: logo/scheduler");
+        auto* current=static_cast<CFileLoader*>(g_lpActMan->GetAction(eACTID_FILELOADER));
+        if(current&&current!=loader)return finish(43,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: loader identity");
+        if(current&&current->cancelRequested)return finish(44,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: canceled loader");
+        const auto now=current?current->fileIndex:count;
+        if(now<previous||now>count||now>previous+1)
+            return finish(45,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: unexpected index transition");
+        if(now>previous){
+            // Oracle esplicito su ogni passaggio, compreso il MARKDEFAULT finale.
+            if(!check_loaded_index(previous)){
+                char line[128];std::snprintf(line,sizeof line,
+                    "JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: fileIndex %u type %u id %x",previous,
+                    static_cast<unsigned>(resources[previous].type),resources[previous].id);
+                return finish(46,line);
+            }
+            char line[124];std::snprintf(line,sizeof line,
+                "JET2_SYNTHETIC_TITLE_FULL_PRELOAD FILE %u type %u id %x",previous,
+                static_cast<unsigned>(resources[previous].type),resources[previous].id);
+            jet2_core_log(line);previous=now;
+        }
+        if(!current){
+            if(previous!=count||!all_resources())return finish(47,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: early retirement");
+            auto* fm=static_cast<FileManager*>(g_lpActMan->GetAction(eACTID_FILEMANAGER));
+            if(!fm)return finish(48,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: no file manager");
+            if(fm->readPending){
+                // Solo la nuova lettura del costruttore cache può essere iniziata
+                // dopo la rimozione naturale del loader: nessuna risorsa preload.
+                for(auto r:resources)if(fm->currentFileType==r.type&&fm->currentFileId==r.id)
+                    return finish(49,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: preload read pending");
+            }
+            auto* sound=static_cast<CTrtSoundXbox*>(g_lpActMan->GetAction(eACTID_SOUNDMANAGER));
+            if(!bank(sound,52,41)||!bank(sound,50,31))
+                return finish(50,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: actual SE52/50");
+            if(!cache_matches()||!check_loaded_index(11))
+                return finish(51,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: native mark output/texture");
+            jet2_core_log("JET2_SYNTHETIC_TITLE_FULL_PRELOAD MARKS: exact 2 MiB cache, two distinct native fixed-key 1024x1024 textures");
+            jet2_core_log("JET2_SYNTHETIC_TITLE_FULL_PRELOAD BANKS: 41+31 real PCM entries, loader naturally retired");
+            return finish(0,nullptr);
+        }
+        Sleep(1);
+    }
+    return finish(52,"JET2_SYNTHETIC_TITLE_FULL_PRELOAD FAIL: preload timeout");
+}
+#endif
 // CFileLoader avanza da indice0 a indice1 soltanto dopo FileCheck(TITLE).
 // Non invochiamo direttamente reader, non cambiamo indici e non carichiamo
 // la missione demo successiva: il prossimo tick appartiene a un altro gate.
@@ -202,7 +273,11 @@ static int check_title(CActSequence* seq,CLogoScreen* screen) {
                camera.pose.eye.x!=0.0f||camera.pose.eye.y!=3.0f||camera.pose.eye.z!=-6.0f)
                 return finish(38,"JET2_SYNTHETIC_TITLE FAIL: native demo camera");
             jet2_core_log("JET2_SYNTHETIC_TITLE DEMO: mission 0x5A, 60 frames, native camera, CFileLoader index1");
+#ifdef JET2_SYNTHETIC_TITLE_FULL_PRELOAD
+            return check_full_preload(seq,screen,loader);
+#else
             return finish(0,nullptr);
+#endif
         }
         Sleep(1);
     }

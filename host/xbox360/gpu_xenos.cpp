@@ -21,6 +21,7 @@
 #include "../../ports/xbox360/gpu/xenos_present_native.h"
 #include <time.h>
 #endif
+extern "C" bool Jet2TitleVisualTraceEnabled() __attribute__((weak));
 namespace gpu {
 namespace x=jet2::xbox360::graphics;
 namespace {
@@ -689,7 +690,14 @@ public:
         Release(temporary);
         return ok;
     }
-    void Submit(const Draw& r) override {if(!submit(r))fail("Submit unsupported or failed");}
+    void Submit(const Draw& r) override {
+        const bool ok=submit(r);
+        if(Jet2TitleVisualTraceEnabled&&Jet2TitleVisualTraceEnabled())
+            std::fprintf(stderr,"JET2_TITLE_TRACE GPU submit=%d target=%ux%u tex0=%d init=%d tex0_format=%u tex0_extent=%ux%u vbytes=%u pbytes=%u\n",int(ok),
+                r.colour?r.colour->desc.width:0,r.colour?r.colour->desc.height:0,int(r.textures[0]!=nullptr),int(r.textures[0]&&r.textures[0]->initialized),r.textures[0]?unsigned(r.textures[0]->format):0,
+                r.textures[0]?r.textures[0]->desc.width:0,r.textures[0]?r.textures[0]->desc.height:0,r.vertexConstantBytes,r.pixelConstantBytes);
+        if(!ok)fail("Submit unsupported or failed");
+    }
     UINT Samples(UINT) override {return 1;}
     bool reuse_stats(XenosReuseStats& out) const {
         out=reuse;out.pipeline_entries=out.sampler_entries=0;out.uniform_retained_bytes=0;

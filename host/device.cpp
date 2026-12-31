@@ -3687,6 +3687,16 @@ static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool progra
 // Stage 1 reads the vertices' second coordinates as they are
 static bool StraightCoordinates() { return D3D__TextureState[1][TSS_TEXCOORDINDEX] == 1 && !D3D__TextureState[1][TSS_TEXTURETRANSFORMFLAGS]; }
 
+#if defined(JET2_XBOX360_TARGET)
+// Traccia solo le frame selezionate esplicitamente dall'oracolo sintetico.
+// Non altera lo stato D3D, i buffer, la pipeline o il risultato del draw.
+static bool s_titleVisualTrace;
+extern "C" bool Jet2TitleVisualTraceEnabled(){return s_titleVisualTrace;}
+extern "C" void Jet2TitleVisualTrace(bool enabled){s_titleVisualTrace=enabled;}
+static uint64_t TitleTraceHash(const std::string& value){
+    uint64_t h=UINT64_C(0xcbf29ce484222325);for(unsigned char c:value){h^=c;h*=UINT64_C(0x100000001b3);}return h;
+}
+#endif
 static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	const DWORD * rs = D3D__RenderState;
 	Bound b = CurrentTargets();
@@ -3942,6 +3952,22 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		pixelKey[PIXEL_KEY_SNOW] = snow = 0;
 		pixel = PixelShader(pixelKey);
 	}
+#if defined(JET2_XBOX360_TARGET)
+    if(s_titleVisualTrace){
+        const auto vs=programmed?ProgramVertexSource(object->program.data(),UINT(object->program.size()/4),attributes):FixedVertexSource(fixed,attributes);
+        const auto ps=PixelSource(pixelKey,PIXEL_KEY_SIZE);
+        HostLog("JET2_TITLE_TRACE SHADERS frame=%lu attr=%04x program=%d vs=%016llx ps=%016llx ready=%d/%d tex=%d%d%d%d dims=%d,%d,%d,%d",
+            HostFrameNumber(),unsigned(attributes),int(programmed),static_cast<unsigned long long>(TitleTraceHash(vs)),static_cast<unsigned long long>(TitleTraceHash(ps)),int(vertex!=nullptr),int(pixel!=nullptr),
+            int(views[0]!=nullptr),int(views[1]!=nullptr),int(views[2]!=nullptr),int(views[3]!=nullptr),dimensions[0],dimensions[1],dimensions[2],dimensions[3]);
+        HostLog("JET2_TITLE_TRACE VIEW frame=%lu viewport=%u,%u,%u,%u depth=%.6f,%.6f reverse=%.6f,%.6f,%.6f,%.6f target=%ux%u",
+            HostFrameNumber(),s_viewport.X,s_viewport.Y,s_viewport.Width,s_viewport.Height,head.depthRange[0],head.depthRange[1],head.reverse[0],head.reverse[1],head.reverse[2],head.reverse[3],b.colour->width,b.colour->height);
+        if(programmed){
+            const float (*c)[4]=s_programConstants.c;
+            for(unsigned n: {1u,7u,8u,9u,10u,11u,12u,13u,14u,58u,59u})
+                if(n<object->constantCount)HostLog("JET2_TITLE_TRACE C%u=%.6f,%.6f,%.6f,%.6f",n,c[n][0],c[n][1],c[n][2],c[n][3]);
+        }
+    }
+#endif
 	if (!pixel) return false;
 
 	// the pixel constants are rebuilt only when these inputs change
@@ -4496,6 +4522,22 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
                     s_perfDraws.source_index_bytes+=uint64_t(d.indexCount)*sizeof(uint32_t);
                 }
                 s_perfDraws.source_constant_bytes+=uint64_t(d.vertexConstantBytes)+d.pixelConstantBytes;
+            }
+#endif
+#if defined(JET2_XBOX360_TARGET)
+            if(s_titleVisualTrace){
+                HostLog("JET2_TITLE_TRACE DRAW frame=%lu vertices=%u indices=%u stride=%u cull=%u depth=%u/%u/%u stencil=%u blend=%u/%u/%u mask=%u scissor=%d,%d,%d,%d",
+                    HostFrameNumber(),d.vertexCount,d.indexCount,d.stride,unsigned(d.state.cull),unsigned(d.state.depthEnable),unsigned(d.state.depthWrite),unsigned(d.state.depthFunc),unsigned(d.state.stencilEnable),unsigned(d.state.blendEnable),unsigned(d.state.srcColour),unsigned(d.state.dstColour),unsigned(d.state.writeMask),int(d.scissor.left),int(d.scissor.top),int(d.scissor.right),int(d.scissor.bottom));
+                auto* program=CurrentProgramObject();
+                if(!geometry&&program&&attributes&&d.vertices){
+                    for(unsigned n=0;n<std::min(4u,vertexCount);++n){
+                        float v[16][4],pos[4];unsigned k=0;
+                        for(unsigned a=0;a<16;++a){const bool present=bool(attributes&(1u<<a));
+                            memcpy(v[a],present?d.vertices+size_t(n)*width+k:s_vertexData[a],16);if(present)k+=4;}
+                        RunVertexProgram(program->program.data(),UINT(program->program.size()/4),v,s_programConstants.c,pos);
+                        HostLog("JET2_TITLE_TRACE V%u xyz=%.6f,%.6f,%.6f cpu=%.6f,%.6f,%.6f,%.6f",n,v[0][0],v[0][1],v[0][2],pos[0],pos[1],pos[2],pos[3]);
+                    }
+                }
             }
 #endif
             g_gpu->Submit(d);

@@ -13,6 +13,7 @@
 #include <cstring>
 #include <cmath>
 
+extern "C" void Jet2TitleVisualTrace(bool);
 extern "C" bool Jet2ReadStageCapture(std::uint64_t,void*,size_t);
 extern "C" std::uint64_t Jet2StageCaptureSerial();
 extern "C" unsigned long HostFrameNumber();

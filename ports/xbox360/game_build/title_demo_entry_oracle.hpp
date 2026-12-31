@@ -137,8 +137,26 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
 #ifdef JET2_SYNTHETIC_TITLE_VISUAL
         const auto beforeVisualFrame=HostFrameNumber();
         const auto beforeVisualSerial=Jet2StageCaptureSerial();
+        const auto* traceTitle=static_cast<const CTitleScreen*>(g_lpActMan->GetAction(eACTID_TITLESCREEN));
+        const bool tracing=traceTitle&&((!visual.visualMask&&((traceTitle->state==0&&traceTitle->stateFrames>=59)||
+            (traceTitle->state==1&&traceTitle->animFrame<=5)))||(visual.visualMask==1&&
+            ((traceTitle->state==1&&traceTitle->animFrame>=22)||traceTitle->state==2)));
+        SGraphicsPerformanceCounters traceBefore{},traceAfter{};
+        if(tracing)g_pMGameGLInterface->getPerfCounters(&traceBefore);
+        Jet2TitleVisualTrace(tracing);
 #endif
         g_lpActMan->RunFrame();
+#ifdef JET2_SYNTHETIC_TITLE_VISUAL
+        Jet2TitleVisualTrace(false);
+        if(tracing){
+            g_pMGameGLInterface->getPerfCounters(&traceAfter);
+            char detail[180];std::snprintf(detail,sizeof detail,
+                "JET2_TITLE_TRACE PERF before=%u/%u after=%u/%u texSlot=%d",
+                traceBefore.frameTriangleCnt,traceBefore.drawCallCount,traceAfter.frameTriangleCnt,traceAfter.drawCallCount,
+                g_textureSlots.getTexIndex(jet2_title_visual::key));
+            jet2_core_log(detail);
+        }
+#endif
         if(g_lpActMan->m_bFatal||HostTicks()-firstTick!=tick+1||
            g_lpActMan->m_dwFrameCount-firstCount!=tick+1)
             return fail(66,"scheduler/timebase");

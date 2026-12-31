@@ -19,6 +19,7 @@
 | Vero `gpu::Device::Submit` | **PASS su Xenia** | 4.096 pixel, geometria persistente e dinamica, UBO cambiato, guard band, 0 errori. |
 | Compositore + ScaledCopy originale | **PASS su Xenia offscreen** | Compositore 3.808 pixel, ScaledCopy 5.632 pixel n=1…4, 0 errori. Non è uscita HDMI fisica. |
 | Stencil, maschere, depthFailOp | **PASS su Xenia** | [Campagna 17](https://github.com/ulustario/Jet2/actions/runs/52774398038/artifacts/18251646580), 4.096 pixel verificati, zero errori. |
+| RunFrame durante Init | **PASS offscreen** | [6 tick e 6 presentazioni](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729885) con cattura 640×480 interamente nera al sesto frame. [CStage](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729983) conferma separatamente 14.400 pixel rossi e 14.400 verdi nella scena di prova. |
 | WSI fisica e vblank | **Timeout su Xenia. Console da provare.** | [Il riempimento della LUT](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933651) blocca xsdk_present_open con STATUS_IO_TIMEOUT. Il [test fisico](https://github.com/ulustario/Jet2/blob/7439abeb15549ea152d2520fcfcb31080d8fa29c/ports/xbox360/game_build/synthetic_sequence.cpp) richiede tanti flip completati quante presentazioni. |
 | Riuso pipeline, sampler e UBO | **PASS su Xenia** | [Device Draw](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495920654) registra un hit e un miss sia per pipeline sia per sampler. Una sola allocazione UBO da 256 byte. |
 | Main originale del gioco | **Link riuscito** | [Candidato XEX del batch 34](https://github.com/ulustario/Jet2/actions/runs/52818542326/artifacts/18269018547) da provare sulla console con una copia locale autorizzata. |
@@ -102,11 +103,11 @@ Gli shader hash-only mancanti richiedono dati del gioco da copia legittima. [Per
 - [Bounded reuse 7c575d3](https://github.com/ulustario/Jet2/commit/7c575d3698f9277bc5188f741c165298502a9008): max 128 pipeline LRU, 64 sampler LRU, descriptor set per pipeline riscritto ad ogni draw, due UBO scratch buffer cap al limite device effettivo. Stesso oracle Submit; verifica in due draw una creazione e un hit per pipeline/sampler e 256 byte uniform riusati. **Runtime ancora pendente**, nessuna dichiarazione di 60 fps. Cache runtime ≠ cache GitHub.
 - Restano limitazioni V4X reali (es. mip chain 3D multiple, border color diverso da nero trasparente/bianco opaco; niente falso supporto o scarto silenzioso di livelli/precisione). Gli asset legittimi reali diranno quali percorsi sono effettivamente necessari.
 
-## 5. Prossimi gate e priorità
+## 5. Prossime verifiche
 
-1. Integrare/compilare il main originale con il provider GPU, storage, audio/CRI, input, memoria e loader reali degli altri filoni. Confermare **link chiuso senza mock** e checkpoint di avvio, nessun asset pubblico.
-2. Eseguire i gate Stencil e Bounded Reuse. Conservare log/PPM e confrontare oracle senza allentarli; se falliscono isolare il primo errore.
-3. Compilare e conservare entrambi gli XEX hardware smoke; testarli su una console reale solo quando utile. Confrontare DMA native/expanded, orientamento, guard band, vblank/flip e immagine fisica.
+1. Il [candidato integrato](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289255683) è collegato. Avviarlo su console e verificare prima il display con il [pacchetto WSI](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289083156).
+2. [Stencil](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163495920600) superato su Xenia nella campagna 33. Misurare il riuso delle risorse e i tempi sul dispositivo.
+3. Provare anche le due varianti dei quadranti come indicato nella [procedura per la console](ENVIRONMENT.md#collaudo-su-xbox-360).
 4. Appena il riuso è verificato, ridurre allocazioni e sincronizzazioni del percorso originale: scratch geometria dinamica limitato, batching per target/pass, uniform/vertex/index ring bounded, descriptor per draw in-flight, fence e lifetime. Copy/Read/Release/Present impongono confini reali. Misurare memoria/tempi su hardware prima di affermare parità 60 Hz. Niente migliorie grafiche prima della stabilità.
 5. Verificare risorse legittime reali e shader hash-only mancanti tramite cattura locale privata. Poi intro/menu, gameplay, scene, effetti/shadow/stencil, texture/suono/control, loading e stabilità del frame. L'obiettivo resta esperienza e performance almeno pari all'Xbox originale.
 6. Solo dopo un gioco stabile, si potrà valutare un profilo opzionale entro massimo 1080p; **nessuna di queste opzioni è parte del lavoro corrente**.

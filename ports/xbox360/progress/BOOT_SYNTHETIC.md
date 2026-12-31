@@ -56,6 +56,8 @@ Artefatto da conservare: directory `$GAME_BUILD/synthetic-boot/` intera, con XEX
 
 **Batch 37 e 38.** [CMD73 e CMD77](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933736) completati su PowerPC. Verificate le tre curve cubiche e le risorse rilasciate dopo la seconda attesa. Il [test WSI](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933651) fallisce nel riempimento della LUT su Xenia. Nel [batch 38](https://github.com/ulustario/Jet2/actions/runs/52866370265) sono distinti il test di ActionExec a cache vuota, quello di RunFrame con acquisizione e quello per Xbox 360 con interrupt reali.
 
+**Batch 38 verificato.** [Sequenza a cache vuota](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729852) fino alla registrazione di CFileLoader e di due texture 4×4. [RunFrame offscreen](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729885) fino all’ingresso in StartBuildCache con sei presentazioni e lettura finale nera a 640×480. La [prova separata di CStage](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729983) ha verificato la geometria visibile e nascosta. [Pacchetto WSI per console](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289083156) compilato, esecuzione fisica da verificare.
+
 ## Progressione
 
 1. Font e costruttore reale fino a shader/RT/audio iniziali.

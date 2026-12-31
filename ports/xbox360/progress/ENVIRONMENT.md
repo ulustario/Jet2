@@ -1,12 +1,12 @@
 # Ambiente riproducibile — Jet2 Xbox 360
 
-Questo documento è un passaggio di consegne per continuare senza la macchina o la sessione dell'agente precedente. Fonte autorevole per gli ultimi pin e la matrice: [workflow xbox360-toolchain.yml](../../../.github/workflows/xbox360-toolchain.yml) (dal file in `ports/xbox360/progress/`, risalire tre livelli al repository). Usare sempre il commit integrato di `ulustario/Jet2` ramo `xbox360-port`, non il solo commit di una feature locale.
+Le istruzioni seguono il [workflow del batch 38](https://github.com/ulustario/Jet2/blob/7439abeb15549ea152d2520fcfcb31080d8fa29c/.github/workflows/xbox360-toolchain.yml). Per versioni successive consultare il [workflow del ramo di sviluppo](https://github.com/ulustario/Jet2/blob/xbox360-port/.github/workflows/xbox360-toolchain.yml) insieme al [documento vivo](../PROGRESS.md).
 
 ## Revisioni verificate / requisiti
 
 | Componente | Pin |
 |---|---|
-| Jet2 fork pubblico | https://github.com/ulustario/Jet2, branch `xbox360-port`; registrare `git rev-parse HEAD` del checkpoint integrato. La tranche CMake coerente è `ebcd26759d98e8c7b1bbd04944c5c3165f8d5ac6` (da fondere con i provider in root). |
+| Jet2 fork pubblico | [xbox360-port](https://github.com/ulustario/Jet2/tree/xbox360-port), revisione di riferimento [7439abeb](https://github.com/ulustario/Jet2/commit/7439abeb15549ea152d2520fcfcb31080d8fa29c) |
 | Jet2Decomp submodule | `c4180434eeacf7bfb69ad82a97c52793a5bdaa8d` |
 | XSDK | `xenosworks/xsdk`: `6fc921789543ca47eb869419dfef9fac35912999` |
 | GCC/binutils/newlib | script fissato XSDK: GCC 15.3.0, GNU binutils 2.47, newlib 4.6.0.20260123; patch XSDK incluse; target `powerpc-xsdk-elf`, CPU Cell, ABI PPC32 big-endian. Non sostituire con GCC cross generico. |
@@ -20,16 +20,16 @@ Questo documento è un passaggio di consegne per continuare senza la macchina o 
 | Host test emulatore | Windows Server 2022 x64 runner effimero, PowerShell, 7z, WARP D3D12 software per GPU offscreen; CPU test `gpu=null`. Il percorso Linux Xvfb/Lavapipe è separato e non garantisce WSI Xenos. |
 | Console | Xbox 360 reale per WSI display e prestazioni, ambiente autorizzato per XEX non retail. No firmware, chiavi o giochi commerciali pubblicati. |
 
-I pin sono estratti dalla configurazione effettiva del workflow verificato in checkpoint `6d6308c32a9d62063a7f14e8077a17dc4fe625ad`; se il workflow evolve, registrare il cambiamento nel rapporto.
+Verificare le revisioni dei sorgenti e gli hash degli strumenti prima di riutilizzare una cache. La [run del batch 38](https://github.com/ulustario/Jet2/actions/runs/52866370265) espone gli esiti per singolo job.
 
 ## Setup Linux locale equivalente (solo codice pubblico)
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev curl xz-utils patch python3 cmake ninja-build spirv-tools git
-git clone --recurse-submodules https://github.com/ulustario/Jet2.git
+git clone --branch xbox360-port https://github.com/ulustario/Jet2.git
 cd Jet2
-git checkout xbox360-port
+git checkout --detach 7439abeb15549ea152d2520fcfcb31080d8fa29c
 git submodule update --init --recursive
 git rev-parse HEAD
 git -C Jet2Decomp rev-parse HEAD
@@ -74,43 +74,57 @@ python3 -c 'import json,pathlib,hashlib,sys; p=pathlib.Path(sys.argv[1]); j=json
 
 Cache/reuse possibile se pin ed hash dei sorgenti shader coincidono. La modalità shader privata (`--private-local`) non è autorizzata per GitHub Actions.
 
-## Staging e build incrementale del gioco
+## Preparazione e compilazione
+
+Eseguire i comandi nella stessa sessione Bash dopo aver preparato gli strumenti e il pacchetto shader. La cartella di staging deve essere nuova. Le opzioni di CMake seguono il passo `main-configure` del workflow. I launcher di ccache sono facoltativi.
 
 ```bash
-python3 -B ports/xbox360/game_build/test_inventory.py . --native-endian --native-renderer
-# La destinazione deve essere nuova, non sovrascrivere una source tree precedente.
+g=ports/xbox360/game_build
+python3 -B "$g/test_inventory.py" . --native-endian --native-renderer
+python3 -B "$g/test_native32_lifecycle.py" Jet2Decomp/src
+python3 -B "$g/test_title_lifecycle.py"
+python3 -B "$g/test_fixture_output.py"
 export JET2_PREPARED="$RUNNER_TEMP/jet2-game-tree"
-python3 -B ports/xbox360/game_build/prepare_game.py --native-endian --native-renderer --output "$JET2_PREPARED"
 export GAME_BUILD="$RUNNER_TEMP/jet2-game-core"
-cmake -S ports/xbox360/game_build -B "$GAME_BUILD" -G Ninja \
+python3 -B "$g/prepare_game.py" --native-endian --native-renderer --output "$JET2_PREPARED"
+cmake -S "$g" -B "$GAME_BUILD" -G Ninja \
   -DJET2_USE_REAL_MATH=ON -DJET2_PREPARED="$JET2_PREPARED" \
-  -DCMAKE_TOOLCHAIN_FILE="$XSDK/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$XSDK_TOOLCHAIN" -DCMAKE_BUILD_TYPE=Release
-cmake --build "$GAME_BUILD" --target jet2_360_game_core_test jet2_game_bootstrap
-# tentativo gruppi reali, separato dal core
-cmake --build "$GAME_BUILD" --target jet2_game_native_data
-cmake --build "$GAME_BUILD" --target jet2_game_renderer_inventory
-# stessa directory, non ricompilare core in un secondo checkout
-cmake -S ports/xbox360/game_build -B "$GAME_BUILD" -DJET2_BUILD_NATIVE_SERVICES=ON -DJET2_BUILD_GAME_AUDIO=ON
-cmake --build "$GAME_BUILD" --target jet2_360_native_services jet2_game_audio jet2_game_audio_codec_probe jet2_game_audio_wxci_probe
-# tentativo full hardware: richiede moduli integrati indicati in BUILD_CORE.md
-cmake -S ports/xbox360/game_build -B "$GAME_BUILD" \
-  -DJET2_LINK_BOOTSTRAP=ON -DJET2_V4X_LIBRARY="$V4X_ROOT/build/libvulkan4xenon.a" \
-  -DJET2_V4X_ROOT="$V4X_ROOT" -DJET2_SHADER_PACK_DIR="$RUNNER_TEMP/jet2-shader-pack" -DSDL3_DIR="$SDL3_DIR"
-cmake --build "$GAME_BUILD" --target jet2_360_host_renderer_inventory
-cmake --build "$GAME_BUILD" --target jet2_game_audio_init_probe
+  -DCMAKE_TOOLCHAIN_FILE="$XSDK/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$XSDK_TOOLCHAIN" \
+  -DCMAKE_BUILD_TYPE=Release -DJET2_BUILD_GAME_ALIAS_TEST=ON \
+  -DJET2_BUILD_NATIVE_SERVICES=ON -DJET2_BUILD_GAME_AUDIO=ON -DJET2_LINK_BOOTSTRAP=ON \
+  -DJET2_BUILD_SYNTHETIC_BOOT=ON -DJET2_BUILD_LEGACY_INPUT_PROBE=ON \
+  -DJET2_BUILD_SYNTHETIC_SEQUENCE=ON -DJET2_BUILD_SYNTHETIC_DISPLAY=ON \
+  -DJET2_BUILD_SYNTHETIC_MISSION=ON -DJET2_BUILD_SYNTHETIC_STAGE_VISIBILITY=ON \
+  -DJET2_BUILD_SYNTHETIC_STAGE_FLOOR=ON -DJET2_BUILD_SYNTHETIC_STAGE_FRAME=ON \
+  -DJET2_BUILD_SYNTHETIC_CHARACTER_SCRIPT=ON -DJET2_BUILD_SYNTHETIC_PLAYER_SPAWN=ON \
+  -DJET2_V4X_LIBRARY="$V4X_ROOT/build/libvulkan4xenon.a" -DJET2_V4X_ROOT="$V4X_ROOT" \
+  -DJET2_SHADER_PACK_DIR="$RUNNER_TEMP/jet2-shader-pack" -DSDL3_DIR="$SDL3_DIR"
 cmake --build "$GAME_BUILD" --target jet2_360_game
+cmake --build "$GAME_BUILD" --target jet2_360_synthetic_sequence_bundle \
+  jet2_360_synthetic_runframe_bundle jet2_360_synthetic_display_bundle \
+  jet2_360_synthetic_player_spawn_bundle
+sha256sum "$GAME_BUILD/jet2_360_game.xex"
 ```
 
-I gruppi si compilano uno per volta per isolare il primo errore; il target main è da verificare. Non applicare `-fpermissive` indiscriminatamente per nascondere problemi di ABI e non usare `PARTIAL` del build desktop.
+Il codice di ritorno del compilatore e il digest del candidato vanno associati alla revisione usata per la prova. Un hash può cambiare tra build. Confrontarlo con il file della stessa run.
 
 ## Xenia e criteri di prova
 
-Scaricare l'archivio Canary dalla Release persistente (SHA256 sopra); estrarre con 7-Zip, creare `portable.txt`, impostare `HKCU:\Software\Xenia\XEFLAGS` bit 0 solo sul runner effimero per superare la finestra primo avvio. Il workflow `xenia-*` configura:
-- CPU: `--headless=true --flush_log=true --mount_cache=true --allow_game_relative_writes=true --gpu=null --log_file=<file>`.
-- GPU offscreen: sostituire `--gpu=null` con `--gpu=d3d12 --d3d12_adapter=-2 --readback_resolve=full --async_shader_compilation=false`.
-- Audio opzionale: `--apu=xaudio2`.
-- timeout 90 s CPU, 150 s GPU/audio; leggere tutti i marker previsti e verificare uscita guest pulita. Il workflow conserva log su fallimento e successo.
-- Il main display fisico non va dichiarato eseguibile su Xenia a causa del limite WSI del backend, distinto dal rendering offscreen. Prova fisica con copia legittima locale e nessun dato condiviso.
+Usare la release Canary fissata sopra. Il workflow prepara una directory temporanea, estrae con 7-Zip, crea `portable.txt`, abilita i log e specifica i seguenti parametri per i job Windows.
+
+- CPU con `--headless=true --flush_log=true --mount_cache=true --allow_game_relative_writes=true --gpu=null --log_file=<file>`.
+- GPU offscreen con `--gpu=d3d12 --d3d12_adapter=-2 --readback_resolve=full --async_shader_compilation=false` al posto di `--gpu=null`.
+- Audio opzionale con `--apu=xaudio2`.
+- Timeout per prova definito nella matrice. Le prove di sequenza e cattura ammettono fino a 360 secondi, quella di rimozione dell’attore fino a 420. Controllare i marker nel log del guest e lo stato di uscita. Solo i casi negativi `missingmedia` e `shortfont` richiedono rispettivamente 24 e 25. Gli altri richiedono 0.
+- Il percorso video su console si prova con `jet2-synthetic-display`. Il percorso offscreen si prova con `jet2-synthetic-runframe`. Il secondo non genera interrupt di display hardware. Per ripetere la diagnosi WSI del batch 37 con Xenia attivare `test_hardware_display_on_xenia` nell’avvio manuale del workflow.
+
+## Collaudo su Xbox 360
+
+1. Annotare revisione, SHA-256 del solo XEX, modalità video e tipo di supporto. Estrarre ogni pacchetto in una directory scrivibile separata su una console compatibile con XEX homebrew. Conservare una copia privata dei salvataggi.
+2. Il pacchetto [jet2-hardware-display, batch 33](https://github.com/ulustario/Jet2/actions/runs/52816836487/artifacts/18269350578) è prodotto dalle campagne GPU complete. Il [job di compilazione](https://github.com/ulustario/Jet2/actions/runs/52816836487/job/163492859103) è riuscito, mentre nella stessa campagna sono fallite le prove separate di CStage poi corrette. Il codice della prova dei quadranti è invariato tra i batch 33 e 38. Nel pacchetto eseguire prima la variante native, poi expanded. Controllare la posizione dei quattro quadranti, la banda gialla in alto e la croce centrale. Nella seconda metà della prova il 4:3 deve occupare 960×720 su 1280×720, con due bordi neri da 160 pixel. Confrontare l’osservazione con i 360 flip.
+3. Per `jet2-synthetic-display` mantenere intatta la cartella `fixture`. Cercare nel log `JET2_DISPLAY COUNTERS`, `JET2_DISPLAY PRESENT`, la chiusura pulita e uscita 0. Un timeout prima di RunFrame è un problema di inizializzazione. Un errore dopo l’invio va distinto da un difetto visivo.
+4. Per il candidato principale usare una cartella nuova. Inserire la propria `Media` in `game/Media` o in `Media` accanto all’XEX. La prima posizione ha precedenza. Non inserire mai le risorse sintetiche nel candidato. Registrare fino a quale punto prosegue l’avvio, poi verificare titolo, ingresso in missione, controlli, audio e salvataggio con ricaricamento a freddo.
+5. Confrontare le scene sulla stessa modalità video e riportare i tempi dei frame, i flip persi, la memoria e gli eventuali errori di I/O. Per il completamento valgono i [criteri di qualità](QUALITY.md). Condividere solo dati tecnici privi di identificativi e percorsi privati. Tenere file originali e salvataggi fuori da GitHub.
 
 ## Cache e artefatti
 
@@ -123,7 +137,7 @@ Scaricare l'archivio Canary dalla Release persistente (SHA256 sopra); estrarre c
 | `xenia-canary-win64-1abdb0b-43204eb2` | archivio Xenia verificato |
 | shaderpack | chiave con pin XSDK/V4X/DXC e hash generatori/sorgenti; manifest e risultati validati |
 
-Gli artefatti XEX di probe, inventari e log hanno normalmente 7 giorni di retention nello YAML verificato. Le versioni stabili riusabili possono essere salvate in Release per evitare scadenza automatica. Non caricare dati del gioco o shader derivati da capture private. Nessun token, credenziale, SDK proprietario o ISO necessario per riprodurre le prove sintetiche.
+La conservazione configurata è di sette giorni per il candidato principale, i test dei quadranti, i simboli e i log. È di due giorni per i pacchetti sintetici di sequenza, display, cattura e attore. In caso di scadenza, ricompilare la revisione indicata. Non caricare dati commerciali o shader ricavati da file privati.
 
 ## Come riprendere dopo interruzione
 

@@ -1,6 +1,6 @@
 # Jet2 / JSRF — port nativo Xbox 360: rapporto di avanzamento
 
-**Aggiornato:** 31 dicembre 2026, 00:58 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
+**Aggiornato:** 31 dicembre 2026, 01:05 CET. Documento vivo, da aggiornare a ogni consolidamento distinto di codice o risultato verificato.
 
 ## Obiettivo e perimetro
 Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Decomp, a un eseguibile **nativo PowerPC Xbox 360**, preservando l'esperienza originale (risoluzione logica 640×480, 4:3, cadenza originale). Il primo traguardo è un gioco completo e stabile, non una raccolta di test. Le eventuali opzioni migliorative saranno studiate ma non implementate prima della stabilità e di una decisione separata; nessuna risoluzione interna o di uscita oltre 1920×1080.
@@ -10,18 +10,18 @@ Portare Jet Set Radio Future, tramite il progetto Jet2 e il riferimento Jet2Deco
 
 ## Stato attuale confermato
 
-**Batch 38 in corso** · [codice 7439abeb](https://github.com/ulustario/Jet2/commit/7439abeb15549ea152d2520fcfcb31080d8fa29c) · [run 52866370265](https://github.com/ulustario/Jet2/actions/runs/52866370265). Nel [batch 37](https://github.com/ulustario/Jet2/actions/runs/52865237621) sono riusciti 35 job su 36. La rimozione dell'attore ora si conclude regolarmente dopo 59 frame osservati e 58 contatti col pavimento.
+**Batch 38 · [36/36 job riusciti](https://github.com/ulustario/Jet2/actions/runs/52866370265)** · [codice 7439abeb](https://github.com/ulustario/Jet2/commit/7439abeb15549ea152d2520fcfcb31080d8fa29c). Compilazione PowerPC, audit shader e 34 prove su Xenia. Lo spawn arriva alla rimozione e al rilascio, la sequenza registra il gestore della cache e le prime due texture. RunFrame ha eseguito sei tick e sei presentazioni offscreen. L’ultima cattura di Init è nera. Il test separato di CStage mostra i due rettangoli attesi.
 
-Il [display nativo](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933651) su Xenia si è fermato al riempimento della LUT prima del primo RunFrame. La nuova prova offscreen legge i pixel dopo la presentazione. Il test hardware separato richiede conferma dei flip. [Preparazione e percorsi locali](https://github.com/ulustario/Jet2/blob/7439abeb15549ea152d2520fcfcb31080d8fa29c/ports/xbox360/README.md).
+**[Candidato XEX per Xbox 360](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289255683)** · [prova del display su console senza dati del gioco](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289083156) · [istruzioni di collaudo](progress/ENVIRONMENT.md#collaudo-su-xbox-360). La prova WSI fisica è stata compilata e rimane da eseguire su console. La verifica del gioco completo richiede una copia locale autorizzata.
 
 | Area | Stato verificato | Lavoro residuo |
 |---|---|---|
-| Toolchain | Compilatore PowerPC xsdk, XEX big-endian a 32 bit compilati e avviati su Xenia; cache ripristinata in circa 5 s in una build precedente | mantenere toolchain fissata, riproducibile; collegamento finale |
-| Core | 282 unità originali + 2 overlay matematici (284) compilati sul target; test effettivo Xenia su funzioni di gioco, matematica, regioni, ABI e logica | archivi finali, simboli e avvio |
+| Toolchain | [Candidato XEX PPC32 big-endian compilato e collegato](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163660952699). | Riproducibilità da build pulita e verifica sul dispositivo |
+| Core | [RunFrame durante Init](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729885) e [sequenza di avvio](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729852) provati separatamente. | Avvio completo, titolo, caricamento delle missioni e transizioni |
 | Endian | Toolkit letture esplicite LE/BE, buffer troncati e disallineati; test PowerPC per percorsi, modelli, stage, mesh, mappe, missioni, icone, cache, garage | compilazione gruppo loader effettivi riuscita nella campagna 21; collaudo con asset reali e integrazione bootstrap ancora necessari |
 | Memoria / OS | Xenia: memoria, ownership, diagnostica, filesystem, lettura/scrittura, salvataggi, storage, ABI; servizi nativi e regressione pre-main PASS | vita dei file, pressione descriptor, I/O e handle verificati nei test di servizi nativi; integrazione completa residua |
 | CPU / SIMD | conversioni native, matrici, geometria e skinning testati; hash CPU nativo PASS su Xenia | replay stock e vertex bridge verificati; prova integrata di clock preinit e compatibilità completa |
-| Grafica | [CStage su Xenia](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666569), due catture offscreen 640×480 corrette. Catalogo Xenos verificato nella campagna 33. | Ulteriori stati di rendering, dati reali, uscita video e prestazioni sulla console |
+| Grafica | [Due catture di CStage](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729983) e lettura offscreen di Init a 640×480. | WSI su Xbox 360, correttezza dell’immagine e prestazioni in gioco |
 | Collisioni | [Pavimento CStage](https://github.com/ulustario/Jet2/actions/runs/52818542326/job/163500666402) e contatti del player verificati con dati sintetici. | Livelli reali e interazioni dinamiche |
 | Attore sintetico | [CMD73 → CMD77 → rilascio](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933736) riuscito con tre curve, 59 frame e 58 contatti. | Comandi reali, camera e missioni su console |
 | Audio e controller | 48 kHz, stereo/5.1, controller, RIFF; mixer reale già verificato in un run precedente, codec ADX e WXCI reali PASS su Xenia nell'ultimo run | inizializzazione audio e controller legacy PASS in Xenia; integrazione del flusso reale e verifica con risorse originali residue |
@@ -223,9 +223,33 @@ I [test di sequenza e video](https://github.com/ulustario/Jet2/blob/7439abeb1554
 
 La cattura automatica usa RunFrame e richiede un seriale coerente con le presentazioni e la lettura del buffer 640×480. La prova WSI per Xbox 360 rimane compilata a ogni run, richiede il completamento dei flip e può essere rieseguita anche su Xenia tramite `test_hardware_display_on_xenia`. Il percorso del candidato resta quello fisico.
 
+### Esito del batch 38 — 31 dicembre 2026, 01:05 CET
+
+[Run 52866370265](https://github.com/ulustario/Jet2/actions/runs/52866370265) conclusa con 36 job riusciti. [Compilazione PowerPC e controlli host](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163660952699) completati. Le prove su Xenia sono 34. La selezione dipende dalle aree modificate e dai target compilati. Il test WSI del batch 37 non è incluso nell’esito positivo del batch 38.
+
+| Prova | Risultato osservato |
+|---|---|
+| [Creazione e rimozione](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729795) | Tre curve registrate. 59 frame, 58 contatti, CMD77 e rilascio dopo la seconda attesa. Uscita 0. |
+| [Cache vuota e texture](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729852) | CCacheBuilder registrato, due texture BC1 4×4 con chiavi e slot distinti, quad e CFileLoader presenti, uscita 0. La prova si arresta a WaitDestructLogos. |
+| [RunFrame](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729885) | 6 tick logici, 6 presentazioni, seriale 6. Letto l’ultimo buffer BGRA 640×480, 0 pixel non neri. Uscita 0. Nessuna prova del menu o di un’immagine sul televisore. |
+| [CStage](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729983) | Verifiche guest e host superate. Nei [due PPM](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18288533035) il conteggio indipendente sull’intera immagine dà 14.400 pixel rossi e 14.400 verdi nel primo frame, 307.200 neri nel secondo. |
+| Candidato principale | [Media assente](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729822) con uscita 24 e [font troncato](https://github.com/ulustario/Jet2/actions/runs/52866370265/job/163662729855) con uscita 25. Entrambe sono prove negative prima del display. |
+
+Il pacchetto del candidato contiene un solo XEX di 7.802.880 byte. Verificati intestazione XEX2 e digest. Nelle [mappe](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289271189) il main contiene RunMainLoop e RunFrame. La lettura della cattura e la verifica dei flip appartengono agli eseguibili diagnostici separati. I file dei tre pacchetti di avvio (11 ciascuno, 12.537 byte) e del pacchetto attore (19 file, 2.176.972 byte) corrispondono byte per byte alla generazione locale. Le impronte seguenti sono dei file estratti, non degli ZIP.
+
+| File | SHA-256 |
+|---|---|
+| [jet2_360_game.xex](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289255683) | `48eeb1c46ecd55c8070738740feea0d3faf1d58d1249a4afd8ff8d2b2faf6634` |
+| [jet2_360_synthetic_display.xex](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289083156) | `f82948f768e0b54433dbc2c870721a807b016d1d89fc66746d667f162f8422d1` |
+| [jet2_360_synthetic_runframe.xex](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289267404) | `9dd816ff8e66a54c01d08532bb87f98e581afe634b9ebc481333f10ad27a5a46` |
+| [jet2_360_synthetic_sequence.xex](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18288923931) | `896c6b7445f2423a0bf11e1aa8fcca8918574060f063abb751599df58f600543` |
+| [jet2_360_synthetic_player_spawn.xex](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18288758979) | `e568b38c29d93340280b680fdde8226140e1aa6aefa50e845fdfeef268ffd69f` |
+
+Gli artefatti di questa run scadono il 2 gennaio 2027 per le prove sintetiche e il 7 gennaio 2027 per il candidato, i log e le mappe. Il commit e la procedura di compilazione restano disponibili.
+
 ## Verifiche ancora aperte
 
-- Confermare la sequenza a cache vuota e la cattura di RunFrame su Xenia. Verificare su console fisica i flip e i pixel del display.
+- Verificare su console i flip, i colori e il formato 4:3. Completare il caricamento del titolo e controllare il primo frame visibile durante l’avvio con una copia locale.
 - Provare avvio da copia locale autorizzata, titolo, missioni, input, audio, salvataggi e stabilità. Il display fisico e le prestazioni richiedono una Xbox 360.
 
 ## Dossier per area

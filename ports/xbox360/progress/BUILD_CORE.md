@@ -35,7 +35,7 @@ I cinque marker del core host confermano FRNG/KeyNames, HUD e GraphSearch, regio
 
 Il [candidato del batch 36](https://github.com/ulustario/Jet2/actions/runs/52824094041/artifacts/18270917322) produce gli errori previsti per [file assente](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188606) e [font troncato](https://github.com/ulustario/Jet2/actions/runs/52824094041/job/163520188646). Il test separato di Init accetta le risorse sintetiche valide.
 
-1. [Rimozione del player verificata](https://github.com/ulustario/Jet2/actions/runs/52865237621/job/163658933736). Verificare [RunFrame offscreen e ingresso nel caricatore del titolo](https://github.com/ulustario/Jet2/actions/runs/52866370265) e provare il display fisico sulla console.
+1. Nel [batch 38](https://github.com/ulustario/Jet2/actions/runs/52866370265) sono verificati lo spawn con rilascio, RunFrame offscreen e l’avvio di CFileLoader. Provare il display fisico sulla console con [il pacchetto dedicato](https://github.com/ulustario/Jet2/actions/runs/52866370265/artifacts/18289083156).
 2. Avviare il candidato con una copia locale e verificare presentazione, menu, ingresso in missione, audio, input e salvataggi.
 3. Misurare fluidità, latenza e stabilità su Xbox 360 fisica.
 

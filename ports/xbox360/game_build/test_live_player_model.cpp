@@ -1,4 +1,4 @@
-// Verifica i veri parser disc->native su tutti i quattro modelli del player.
+// Verifica i veri parser disc->native su tutti i cinque modelli del player.
 #include "JSRF/Files/Xbox360PlayerTexture.hpp"
 #include "JSRF/Files/Xbox360Model.hpp"
 #include <cassert>
@@ -16,14 +16,14 @@ int main(int argc,char** argv){
     assert(argc==2);std::ifstream f(argv[1],std::ios::binary);assert(f);
     Bytes dat{std::istreambuf_iterator<char>(f),{}};
     std::vector<PlayerDatRecord> rec;assert(player_dat_records(dat.data(),dat.size(),rec));
-    constexpr unsigned slots[]={0,1,5,9};unsigned keys=0,models=0,textures=0;
+    constexpr unsigned slots[]={0,1,2,5,9};unsigned keys=0,models=0,textures=0;
     for(auto& r:rec)if(r.kind==PlayerDatKind::PartKeys){
-        assert(r.section==0&&keys<4&&r.index==slots[keys]);
+        assert(r.section==0&&keys<5&&r.index==slots[keys]);
         Raw part(reinterpret_cast<uint8_t*>(copy_player_part_keys(r.data,r.size)));
         assert(part&&get<uint32_t>(part.get(),0)==1&&get<uint32_t>(part.get(),4)==0xD1000014);
         ++keys;
     }else if(r.kind==PlayerDatKind::Model){
-        assert(r.section==1&&models<4&&r.index==slots[models]);
+        assert(r.section==1&&models<5&&r.index==slots[models]);
         Raw model(copy_model_section(r.data,r.size));assert(model&&get<uint32_t>(model.get(),4)==19);
         auto* p=model.get()+16;
         assert(get<uint32_t>(p,0x64)==18*0x80);
@@ -43,7 +43,7 @@ int main(int argc,char** argv){
         Raw truncated(copy_model_section(r.data,r.size-1));assert(!truncated);
         ++models;
     }else if(r.kind==PlayerDatKind::Texture){PlayerTexturePlan t{};assert(player_texture_plan(r.data,r.size,t)&&t.width==4);++textures;}
-    assert(keys==4&&models==4&&textures==2);
+    assert(keys==5&&models==5&&textures==2);
     assert(!player_dat_records(dat.data(),dat.size()-1,rec));
-    std::puts("JET2_LIVE_PLAYER_MODEL_HOST PASS: four weighted models, neutral PackedMaterial, native parser, bounded rejection");
+    std::puts("JET2_LIVE_PLAYER_MODEL_HOST PASS: five weighted models, neutral PackedMaterial, native parser, bounded rejection");
 }

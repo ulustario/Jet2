@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "title_live_blink_source.inc"
 using namespace jet2::xbox360::disc;
 using Bytes=std::vector<uint8_t>;
 struct RawDelete{void operator()(void* p)const{::operator delete(p);}};
@@ -75,15 +76,16 @@ int main(int argc,char** argv){
     auto ch=file("Media/Player/Yoyo.bin");assert(player_parameter_records(ch.data(),ch.size(),sr,tr)&&sr.data&&!tr.data);
     Raw cs(copy_player_stats(sr.data,sr.size));assert(cs&&get<uint32_t>(cs.get(),0)==137);
     auto dat=file("Media/Player/Yoyo.dat");std::vector<PlayerDatRecord> rec;assert(player_dat_records(dat.data(),dat.size(),rec));
-    const unsigned slots[]={0,1,5,9};
+    const unsigned slots[]={0,1,2,5,9};
     unsigned models=0,textures=0,keys=0;
+    bool present[13]{};
     for(auto& r:rec)if(r.kind==PlayerDatKind::PartKeys){
-        assert(r.section==0&&keys<4&&r.index==slots[keys]);
+        assert(r.section==0&&keys<5&&r.index==slots[keys]);
         Raw part(reinterpret_cast<uint8_t*>(copy_player_part_keys(r.data,r.size)));
         assert(part&&get<uint32_t>(part.get(),0)==1&&get<uint32_t>(part.get(),4)==0xD1000014);
         ++keys;
     }else if(r.kind==PlayerDatKind::Model){
-        assert(r.section==1&&models<4&&r.index==slots[models]);
+        assert(r.section==1&&models<5&&r.index==slots[models]);
         Raw model(copy_model_section(r.data,r.size));assert(model&&get<uint32_t>(model.get(),4)==19);
         auto* p=model.get()+16;
         assert(get<uint32_t>(p,0x64)==18*0x80);
@@ -95,9 +97,27 @@ int main(int argc,char** argv){
         auto mesh=get<uint32_t>(p,18*0x80);assert(get<uint32_t>(p,mesh+8)==0x1218&&get<uint32_t>(p,mesh+12)==48);
         auto verts=get<uint32_t>(p,mesh);
         for(unsigned i=0;i<3;++i)assert(get<uint32_t>(p,verts+48*i+16)==0x100);
-        ++models;
+        present[r.index]=true;++models;
     }else if(r.kind==PlayerDatKind::Texture){PlayerTexturePlan t{};assert(player_texture_plan(r.data,r.size,t)&&t.width==4);++textures;}
-    assert(keys==4&&models==4&&textures==2);
+    assert(keys==5&&models==5&&textures==2);
+    // Esegue il corpo Blink originale estratto dalla sorgente usata dal
+    // target; l'oracolo indipendente prova due cicli e tutti i confini.
+    unsigned blinkFrames=0;
+    for(unsigned frame=0;frame<120;++frame){
+        CPlayer p{};p.frameCounter=frame;p.partModels[0]=1;p.partModels[1]=5;p.partModels[2]=9;
+        p.Blink();
+        const auto phase=frame%60;
+        const bool blinking=phase<=5||(phase>=21&&phase<=25);
+        assert(p.partModels[0]==(blinking?2u:1u)&&p.partModels[1]==5&&p.partModels[2]==9);
+        for(unsigned id:p.partModels)assert(id<13&&present[id]);
+        blinkFrames+=blinking;
+        // Gli altri indici non vengono sostituiti dal blink.
+        for(unsigned index:{0u,2u,5u,9u}){
+            p.partModels[0]=index;p.Blink();assert(p.partModels[0]==index);
+        }
+    }
+    assert(blinkFrames==22);
+    std::puts("JET2_LIVE_BLINK_HOST PASS: 120 original Blink frames including 22 selections of parsed model slot2");
     assert(!player_dat_records(dat.data(),dat.size()-1,rec));
     auto misc=file("Media/Misc/Misc.dat");SectionCursor top,inner;SectionEntry a{},b{};
     assert(top.open(misc.data(),misc.size())&&top.next(a)&&inner.open(a.payload,a.size));

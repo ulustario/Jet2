@@ -105,6 +105,11 @@ def sequence(lines):
     load,=story.unique_match(lines,re.compile(r"JET2_TITLE_LIVE LOAD: .* tick=(\d+)"));remove,=story.unique_match(lines,re.compile(r"JET2_TITLE_LIVE REMOVE: .* tick=(\d+)"));free,=story.unique_match(lines,re.compile(r"JET2_TITLE_LIVE FREE: .* tick=(\d+)"))
     exit100,=story.unique_match(lines,re.compile(r"JET2_TITLE_LIVE EXIT100: .* tick=(\d+)"));gone,=story.unique_match(lines,story.RETIRED);manager,=story.unique_match(lines,story.MANAGER)
     if not (ticks[30]<=load and load+60<=remove<free==load+120 and exit100==free+1 and gone==exit100+1 and manager==gone+1 and ticks[31]==manager+1 and ticks[0]==ticks[31]+1):raise ValueError("original live ownership/WAIT/exit exact ticks")
+    blink,=story.unique_match(lines,re.compile(r"JET2_TITLE_LIVE BLINK: original part0 slot2 registered frame=(\d+)"))
+    # Exec1Default increments frameCounter after UpdatePose/Blink; the
+    # actual post-frame snapshot is one frame ahead of the blink input.
+    if not (1<=blink<=60 and ((blink-1)%60<=5 or 21<=(blink-1)%60<=25)):
+        raise ValueError("actual original Blink phase/slot2")
     for marker in ("JET2_TITLE_LIVE SELECT_PHYSICAL: port=2", "JET2_TITLE_LIVE ACTOR:", "JET2_TITLE_LIVE DRAW:","JET2_TITLE_LIVE MOVEMENT:","JET2_TITLE_LIVE PASS:","JET2_TITLE_LIVE SHUTDOWN:","JET2_TITLE_STORY DEMO_RETIRED:","JET2_TITLE_STORY TITLE_RETIRED:","JET2_TITLE_STORY PRESS:","JET2_TITLE_STORY SETUP2:","JET2_TITLE_STORY SETUP3:"):
         if sum(marker in line for line in lines)!=1:raise ValueError("missing or repeated "+marker)
 
@@ -146,8 +151,12 @@ def selftest():
          "JET2_TITLE_STORY MISSION_RETIRED: original EndQuitExit and resource release tick=147",
          "JET2_TITLE_STORY MANAGER_RETIRED: next original tick=148"]
     seq += [f"JET2_TITLE_STORY SEQUENCE state={s} tick={t}" for s,t in zip((13,14,17,18,19,28,29,30,31,0),(1,2,3,4,7,8,9,10,149,150))]
-    seq += ["JET2_TITLE_LIVE SELECT_PHYSICAL: port=2","JET2_TITLE_LIVE ACTOR:", "JET2_TITLE_LIVE DRAW:","JET2_TITLE_LIVE MOVEMENT:","JET2_TITLE_LIVE PASS:","JET2_TITLE_LIVE SHUTDOWN:","JET2_TITLE_STORY DEMO_RETIRED:","JET2_TITLE_STORY TITLE_RETIRED:","JET2_TITLE_STORY PRESS:","JET2_TITLE_STORY SETUP2:","JET2_TITLE_STORY SETUP3:"]
+    seq += ["JET2_TITLE_LIVE BLINK: original part0 slot2 registered frame=1","JET2_TITLE_LIVE SELECT_PHYSICAL: port=2","JET2_TITLE_LIVE ACTOR:", "JET2_TITLE_LIVE DRAW:","JET2_TITLE_LIVE MOVEMENT:","JET2_TITLE_LIVE PASS:","JET2_TITLE_LIVE SHUTDOWN:","JET2_TITLE_STORY DEMO_RETIRED:","JET2_TITLE_STORY TITLE_RETIRED:","JET2_TITLE_STORY PRESS:","JET2_TITLE_STORY SETUP2:","JET2_TITLE_STORY SETUP3:"]
     sequence(seq)
+    for invalid in ([x for x in seq if "BLINK:" not in x],[x.replace("registered frame=1","registered frame=8") if "BLINK:" in x else x for x in seq]):
+        try:sequence(invalid)
+        except ValueError:continue
+        raise AssertionError("accepted absent or wrong actual Blink phase")
     for invalid in ([x.replace("port=2","port=0") for x in seq],[x.replace("test tick=145","test tick=144") for x in seq],[x.replace("trackerStart=128","trackerStart=0") for x in seq],seq[:-1]):
         try:sequence(invalid)
         except ValueError:continue

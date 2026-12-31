@@ -46,7 +46,10 @@ inline bool loaded(FileManager* fm,CTrtSoundXbox* sound){
        !ch->binStats||ch->binStats->stats.maxStamina!=137||!shared||shared->next||shared->id!=0||shared->refCount!=1||!shared->stats||shared->stats->stats.maxStamina!=101||
        ch->textureCount!=1||ch->textureKeys[0]!=bodyKey||ch->ribbonTextureKeys[0]!=ribbonKey||!texture(bodyKey)||!texture(ribbonKey)||!texture(miscKey)||
        fm->commonSoundUsers!=1||fm->playerSoundUsers[6]!=1||!bank(sound,10,36)||!bank(sound,19,26))return false;
-    for(int id:{0,1,5,9})if(!ch->models[id]||ch->models[id]!=FileGet(eFILETYPE_CURRENT_PLAYER,6,0,id))return false;
+    for(int id:{0,1,2,5,9}){
+        auto* model=ch->models[id];
+        if(!model||reinterpret_cast<uintptr_t>(model)==UINTPTR_MAX||model!=FileGet(eFILETYPE_CURRENT_PLAYER,6,0,id))return false;
+    }
     for(int id:{0x39,0x3A,0x3B,0x3C,0x3D,0x3E,0x41,0x42,0x43,0x44,0x4C,0x4D,0x4E,0x4F,0x50,0x55,0x56,0x5D,0x5E,0x105}){
         auto* motion=shared->motions[id];if(!motion||motion!=FileGet(eFILETYPE_CURRENT_PLAYER,6,4,id)||motion->bones!=18||motion->frames!=2)return false;
     }
@@ -65,6 +68,7 @@ struct Observation {
     bool tracing=false;unsigned traceFrames=0;
     bool beforeCamera=false,seenDraw=false,seenLoad=false,seenRemove=false,seenFree=false,charPending=false,miscPending=false;
     bool primed=false,primeObserved=false;
+    unsigned blinkMask=0;
     unsigned samples=0,neutralTicks=0,lastActorFrame=0,startTick=0,exitTick=0,exit100Tick=0,contacts=0;
     int lastPacket=10;
     float previousSpeed=0,previousX=1,previousZ=-1,pressEndSpeed=0,pressEndZ=-1;
@@ -98,8 +102,22 @@ struct Observation {
             jet2_core_log("JET2_TITLE_LIVE ACTOR: original CMD72 slot0 char6 logical4 physical2, camera viewport0 and curves");
         }
         if(child!=in->childActID||cameraID!=in->cameraActID||p->frameCounter<lastActorFrame)return "live actor replaced";
+        // Anche la palpebra naturale (slot2) deve appartenere al player, senza
+        // modificare l'animazione o sostituire un modello non registrato.
+        for(unsigned id:p->partModels){
+            if(id>=13||!p->models[id]||reinterpret_cast<uintptr_t>(p->models[id])==UINTPTR_MAX||
+               p->models[id]!=fm->characters->models[id])return "live original part model ownership";
+        }
         if(p->frameCounter==lastActorFrame)return nullptr;
         lastActorFrame=p->frameCounter;
+        const unsigned part=p->partModels[0];
+        if(part!=1&&part!=2)return "unexpected synthetic live part0 animation";
+        if(part==2&&!(blinkMask&2)){
+            char line[120];
+            std::snprintf(line,sizeof line,"JET2_TITLE_LIVE BLINK: original part0 slot2 registered frame=%u",unsigned(p->frameCounter));
+            jet2_core_log(line);
+        }
+        blinkMask|=part==2?2:1;
         const auto pos=p->position;
         if(!finiteVector(pos)||!finiteValue(p->speedForwards)||!jet2_spawn_fixture::validPose(p->pose)||!p->colliderSphere1||p->colliderSphere1->partCnt!=1||!p->colliderSphere1->parts||!finiteValue(p->groundY)||!finiteValue(p->verticalSpeed)||p->dashTimer||p->boostTimer)return "live pose/physics";
         if(p->onGround){if(p->groundObjectId!=-1||p->surfaceFlags!=0x41||!finiteVector(p->groundPoint)||std::abs(p->groundPoint.y)>.001f||std::abs(p->groundPoint.x)>8.f||std::abs(p->groundPoint.z)>8.f)return "stock live ground";++contacts;}
@@ -168,7 +186,7 @@ struct Observation {
             bool live=elapsed<60;
             if(!flags(live?3:5)||m->hasPendingLoaderCmd||m->pendingWaitCmd!=&cmds[live?3:5]||m->pendingWaitFrames!=(live?60:120)-int(elapsed)||!loaded(fm,sound))return "live script flags/countdown/resource";
             if(live)return actor(m,slots,fm);
-            if(elapsed==60&&(!seenDraw||samples!=28||!contacts))return "incomplete live render/input/physics";
+            if(elapsed==60&&(!seenDraw||samples!=28||!contacts||blinkMask!=3))return "incomplete live render/input/physics";
             if(!seenRemove&&emptyScene()){
                 if(g_cubicCurveCount!=initialCurves||g_cubicWeights!=initialWeights)return "live curve cleanup";
                 seenRemove=true;char line[130];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE REMOVE: CMD77 after 60 ticks, original player/input/camera retired tick=%u",tick);jet2_core_log(line);
@@ -179,6 +197,6 @@ struct Observation {
         }else if(m->nextSwitcherFunction==100&&!exit100Tick){exit100Tick=tick;char line[100];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE EXIT100: original StartQuitExit tick=%u",tick);jet2_core_log(line);}
         return nullptr;
     }
-    bool complete()const{return seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&exitTick==startTick+120&&exit100Tick==exitTick+1;}
+    bool complete()const{return seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1;}
 };
 }

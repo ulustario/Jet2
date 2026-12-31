@@ -1770,7 +1770,8 @@ jobs:
             "$RUNNER_TEMP/jet2-title-live-input-floor-host" "$RUNNER_TEMP/jet2-game-core/synthetic-title-story/fixture/Media/Stage/Stg10_.bin" "$bundle/fixture/Media/Stage/Stg10_.bin"
             g++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Isrc ports/xbox360/game_build/test_title_full_preload_fixture.cpp -o "$RUNNER_TEMP/jet2-title-live-input-full-preload-host"
             "$RUNNER_TEMP/jet2-title-live-input-full-preload-host" "$bundle/fixture"
-            g++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Isrc ports/xbox360/game_build/test_title_live_story_fixture.cpp -o "$RUNNER_TEMP/jet2-title-live-fixture-host"
+            python3 -B ports/xbox360/game_build/test_live_blink_source.py "$RUNNER_TEMP/jet2-game-tree/src/JSRF/Player/PlayerAnimation.cpp" --out "$RUNNER_TEMP/title_live_blink_source.inc"
+            g++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Isrc -I"$RUNNER_TEMP" ports/xbox360/game_build/test_title_live_story_fixture.cpp -o "$RUNNER_TEMP/jet2-title-live-fixture-host"
             UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/jet2-title-live-fixture-host" "$bundle/fixture"
             native="$RUNNER_TEMP/jet2-game-tree"
             staged="$RUNNER_TEMP/jet2-live-active-pad-staged"
@@ -2151,6 +2152,8 @@ jobs:
             ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_title_movement.nm
             ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_title_visual.map
             ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_title_visual.nm
+            ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_title_live_story.map
+            ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_title_live_story.nm
             ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_display.nm
             ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_runframe.nm
             ${{ runner.temp }}/jet2-game-core/jet2_360_synthetic_mission.map

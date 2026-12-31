@@ -5,7 +5,7 @@ Il modello replay precedente non era visibile. Non cambiarlo: CPlayer::
 DrawPlayer/SetModelColour e CLayeredModel::DrawPartsByMaterial richiedono
 un indice materiale reale. Questa variante conserva ossa, pesi, mesh,
 indici e texture originali della fixture artificiale, ma crea un materiale
-neutro esplicito per ciascuna delle quattro mesh pesate.
+neutro esplicito per ciascuna delle cinque mesh pesate.
 """
 import argparse
 import struct
@@ -13,7 +13,7 @@ from pathlib import Path
 from generate_boot_player_spawn import BONES, skeleton_model
 from generate_boot_sequence import section, texture
 
-SLOTS=(0,1,5,9)
+SLOTS=(0,1,2,5,9) # Blink() originale seleziona 2 nei frame 0..5 e 21..25
 KEY=0xD1000014
 # PackedMaterial: diffuse, specular, ambient, emissive, power.
 # Specular RGB FFFFFF è il sentinel originale per layeredShaders[0][8]

@@ -4,6 +4,7 @@
 #include "JSRF/Files/Xbox360Demo.hpp"
 #include <cassert>
 #include <cstdio>
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -44,6 +45,22 @@ int main(int argc,char** argv){
                     assert(get<float>(m.get(),vertex+j*32)==xy[j][0]);
                     assert(get<float>(m.get(),vertex+j*32+4)==xy[j][1]);
                 }
+                // Indici reali dopo parser endian: entrambe le pose devono
+                // essere orarie, cioè area orientata positiva nel framebuffer Y-down.
+                const auto index=16+get<uint32_t>(m.get(),16+0x80+16);
+                const uint16_t expected[6]={0,2,1,0,3,2};
+                // Derivazione indipendente del SetView stock (Tan tabella 4096).
+                const double scale=320.0/(std::tan(5.0*6.283185307179586/4096.0)*3900.0);
+                for(double shift:{0.0,24.0}){
+                    double px[4][2]{};
+                    for(unsigned j=0;j<4;++j){px[j][0]=320+(xy[j][0]+shift-32)*scale;px[j][1]=240-(xy[j][1]+24)*scale;}
+                    for(unsigned tri=0;tri<2;++tri){unsigned id[3]{};
+                        for(unsigned k=0;k<3;++k){id[k]=get<uint16_t>(m.get(),index+2*(3*tri+k));assert(id[k]==expected[3*tri+k]);}
+                        const auto* a=px[id[0]];const auto* b=px[id[1]];const auto* c=px[id[2]];
+                        const double area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+                        assert(area>16000&&area<17000);
+                    }
+                }
                 Raw truncated(copy_model_section(span.data,span.size-1));assert(!truncated);
             }else assert(get<uint32_t>(m.get(),16+0x80+4)==3);
         }
@@ -71,5 +88,5 @@ int main(int argc,char** argv){
     View v(demo.data(),demo.size());uint32_t frames=0,mode=0;
     assert(v.le32(112,frames)&&frames==180&&v.le32(120,mode)&&mode==4);
     assert(!demo_plan(demo.data(),demo.size()-1,d));
-    std::puts("JET2_TITLE_VISUAL_FIXTURE_HOST PASS: five original title parser pairs, slot3 quad/BC1, bounded motion and 180 frame demo");
+    std::puts("JET2_TITLE_VISUAL_FIXTURE_HOST PASS: five original title parser pairs, slot3 front-facing CW quad/BC1, bounded motion and 180 frame demo");
 }

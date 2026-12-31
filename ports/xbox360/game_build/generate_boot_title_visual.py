@@ -20,7 +20,8 @@ def rectangle():
     # Reticolo del titolo indipendente dal gioco, un nodo rigido e due
     # triangoli. In SetView originale l'occhio e' (32,-24,-3900).
     # All'inizio x14..26, alla fine x38..50; y -30..-18.
-    # Stesso verso degli indici del gate stage precedentemente collaudato.
+    # Il titolo stock lascia CULL_BACK attivo (0x901); il gate stage
+    # invece disattiva il culling. Ordine front-face orario su framebuffer Y-down.
     verts=((14.,-18.,0.,0.),(14.,-30.,0.,1.),
            (26.,-30.,1.,1.),(26.,-18.,1.,0.))
     node,mesh,vertices=0x80,0x20,4*32
@@ -32,7 +33,7 @@ def rectangle():
     struct.pack_into("<8I",data,16+node,offv,4,0x112,32,offi,6,0,0)
     for i,(x,y,u,v) in enumerate(verts):
         struct.pack_into("<8f",data,16+offv+i*32,x,y,0.,0.,0.,1.,u,v)
-    struct.pack_into("<6H",data,16+offi,0,1,2,0,2,3)
+    struct.pack_into("<6H",data,16+offi,0,2,1,0,3,2)
     return bytes(data)
 
 def title_dat():

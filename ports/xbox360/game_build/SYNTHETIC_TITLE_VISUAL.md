@@ -23,7 +23,7 @@ l'animazione iniziale a fade completamente aperto.
 `motions[0]` e frame corrente. `WideParseTitleDat/Bin` conserva 7 slot e
 associa il reale banco chiavi ai modelli in `FileManager::readTitle`. Il
 modello nuovo usa lo stesso schema MDLB/mesh0x112 (XYZ/normal/UV) della prova
-stage, due triangoli, una texture BC1 4x4 color magenta pieno e una motion
+stage, due triangoli (orari nel framebuffer Y-down), una texture BC1 4x4 color magenta pieno e una motion
 translation-only. `CModel::DrawPlain` con flag0x40, lighting off, usa
 `g_lpMusashi->plainShaders[0]` e `DrawAnimated`/kind5
 (`ModelMeshDraw.cpp::DrawMeshWithShader`) che setta matrice, texture vera,
@@ -109,3 +109,23 @@ BC1/mesh/banco chiavi/motion 24 e demo180, rifiuto dati troncati, 88 entry
 manifest con hash/size, oracolo PPM accetta immagini sintetiche delle due
 pose e rifiuta pose scambiate/PPM tronchi/pixel interni errati.
 L'intera TU guest nuova è sintatticamente verificata con i veri header staged e compat di build; sette varianti precedenti (default, midfade, coldcache, handoff, demo, replay, movement) hanno output preprocessor identico byte per byte. Workflow actionlint e YAML PASS, 86 entry precedenti identiche per dizionario, una aggiunta; stage floor e full preload host PASS. Nessuna compilazione PPC né esecuzione Xenia di questa variante ancora.
+
+## Diagnosi runtime batch 47/48 e verso degli indici
+
+- Run 52968496534, job 164000989036: stato1 frame61, matrice corretta,
+  PPM interamente nero (307200 pixel), errore interno13572; ZIP artefatto
+  18331901622 sha256 `5f41f5d18117ba5ee5954b679b418725ef5d185d8638a89fc4510c64c839a4d7`.
+- Run 52971022325, job 164010398867: stesse coordinate CPU reali
+  (127.443,175.814)→(255.814,304.186), z .832843, w29.913214, VS151
+  cacd664237aa095f/PS234 d0806c7a3049741a pronti; GPU submit1, texture
+  BC1 4x4 inizializzata, scissor intero, CULL_BACK=2. ZIP 18331739189
+  sha256 `8473461859a2e442ddfe963190ca2c0a23d143e04a586b1017e5452f162e02e5`.
+  Frame reale resta nero. La causa più diretta è il verso antiorario del
+  quadrilatero sintetico, ereditato dal test stage che disabilitava il cull.
+  Il titolo conserva 0x901 (backface cull), tradotto in
+  VK_CULL_MODE_BACK_BIT/VK_FRONT_FACE_CLOCKWISE; viewport Y-down tramite
+  DXC invert-y. La correzione inverte solo gli indici dei triangoli
+  (0,2,1 / 0,3,2) in tutte le cinque fixture lingua; nessun cambio al
+  renderer, materiali, geometria, oracle, area, colori, motion o test precedenti.
+  Il parser host controlla entrambi i triangoli e pose con area orientata
+  positiva nel framebuffer Y-down. La prova finale Xenia resta da eseguire.

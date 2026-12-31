@@ -117,4 +117,11 @@ def apply_render_flow_fixups(path, text):
         if text.count(tick)!=1: raise RuntimeError("ActMan stock ActionExec anchor")
         text=text.replace(tick,tick+"\n\tHostStockLogicTick();",1)
         return 'extern "C" void HostStockLogicTick(void);\n'+text
+    if name.endswith("/JSRF/Menu/CLogoScreen.cpp") or name=="JSRF/Menu/CLogoScreen.cpp":
+        # Lo step 14 termina soltanto a fade nero opaco, ma lo step 15
+        # marca l'attore per delete al prossimo Exec0. Il draw camera del
+        # tick intermedio non ha un logoBuf valido (indice 5, switch 0..4).
+        marker="void CLogoScreen::DrawListDefault(unsigned phase) {"
+        if text.count(marker)!=1: raise RuntimeError("CLogoScreen terminal draw anchor")
+        return text.replace(marker,marker+"\n\tif (this->logoDisplayState == 15) return;",1)
     return text

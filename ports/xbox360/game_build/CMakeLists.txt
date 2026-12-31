@@ -89,6 +89,10 @@ option(JET2_BUILD_SYNTHETIC_LOGO_FRAME "Prova primo logo reale con RunFrame" OFF
 if(JET2_BUILD_SYNTHETIC_LOGO_FRAME AND NOT JET2_BUILD_SYNTHETIC_BOOT)
   message(FATAL_ERROR "Logo frame richiede il backend offscreen del costruttore")
 endif()
+option(JET2_BUILD_SYNTHETIC_TITLE_FULL_PRELOAD "Prova CFileLoader originale con 12 risorse e cache MARK" OFF)
+if(JET2_BUILD_SYNTHETIC_TITLE_FULL_PRELOAD AND NOT JET2_BUILD_SYNTHETIC_BOOT)
+  message(FATAL_ERROR "Full preload riusa il backend offscreen del costruttore")
+endif()
 option(JET2_BUILD_SYNTHETIC_TITLE "Prova CFileLoader originale del titolo" OFF)
 if(JET2_BUILD_SYNTHETIC_TITLE AND NOT JET2_BUILD_SYNTHETIC_BOOT)
   message(FATAL_ERROR "Title riusa il backend offscreen del costruttore: abilitare JET2_BUILD_SYNTHETIC_BOOT")
@@ -254,6 +258,27 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
       add_custom_target(jet2_360_synthetic_title_bundle
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_title.xex" "${_title_dir}/jet2_360_synthetic_title.xex"
         DEPENDS jet2_360_synthetic_title "${_title_dir}/synthetic_title_manifest.json"
+        VERBATIM)
+    endif()
+    if(JET2_BUILD_SYNTHETIC_TITLE_FULL_PRELOAD)
+      # Gate successivo separato: chiama Init e scheduler originali, niente Present.
+      add_executable(jet2_360_synthetic_title_full_preload synthetic_sequence.cpp native_log.cpp)
+      target_compile_features(jet2_360_synthetic_title_full_preload PRIVATE cxx_std_17)
+      target_compile_definitions(jet2_360_synthetic_title_full_preload PRIVATE JET2_XBOX360_TARGET JET2_SYNTHETIC_TITLE JET2_SYNTHETIC_TITLE_FULL_PRELOAD "__stdcall=" "__cdecl=" "__fastcall=")
+      target_include_directories(jet2_360_synthetic_title_full_preload PRIVATE "${SOURCE}")
+      target_compile_options(jet2_360_synthetic_title_full_preload PRIVATE -ffunction-sections -fdata-sections)
+      target_link_libraries(jet2_360_synthetic_title_full_preload PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services jet2_360_host_renderer_boot jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
+      target_link_options(jet2_360_synthetic_title_full_preload PRIVATE -Wl,--gc-sections)
+      xsdk_add_xex(jet2_360_synthetic_title_full_preload NAME "Jet2 native synthetic title full preload")
+      jet2_add_bootstrap_symbols(jet2_360_synthetic_title_full_preload)
+      set(_preload_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-title-full-preload")
+      add_custom_command(OUTPUT "${_preload_dir}/synthetic_title_full_preload_manifest.json"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_full_preload.py" --out "${_preload_dir}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_full_preload.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_preload_actors.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_preload.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_mission.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_sequence.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_font.py"
+        VERBATIM)
+      add_custom_target(jet2_360_synthetic_title_full_preload_bundle
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_title_full_preload.xex" "${_preload_dir}/jet2_360_synthetic_title_full_preload.xex"
+        DEPENDS jet2_360_synthetic_title_full_preload "${_preload_dir}/synthetic_title_full_preload_manifest.json"
         VERBATIM)
     endif()
     if(JET2_BUILD_SYNTHETIC_LOGO_FRAME)

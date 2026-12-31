@@ -5,6 +5,7 @@
 #include "JSRF/Menu/CLogoScreen.hpp"
 #include "JSRF/Files/Files.hpp"
 #include "JSRF/Core/CTextureSlots.hpp"
+#include "MUSASHI/MGameGL.hpp"
 #include "native_boot_media.hpp"
 #include <cstdint>
 #include <cstdio>

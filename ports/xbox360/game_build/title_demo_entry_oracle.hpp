@@ -17,6 +17,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#ifdef JET2_SYNTHETIC_TITLE_VISUAL
+#include "title_visual_oracle.hpp"
+#define JET2_TITLE_DEMO_TEST_DURATION jet2_title_visual::duration
+#else
+#define JET2_TITLE_DEMO_TEST_DURATION 60
+#endif
 #ifdef JET2_SYNTHETIC_TITLE_REPLAY
 #include "title_replay_oracle.hpp"
 #endif
@@ -31,6 +37,9 @@ extern "C" void ADXCRS_Lock();
 extern "C" void ADXCRS_Unlock();
 
 inline bool title_demo_entry_fixture_ready() {
+#ifdef JET2_SYNTHETIC_TITLE_VISUAL
+    if(!jet2_title_visual::fixture_ready())return false;
+#endif
 #ifdef JET2_SYNTHETIC_TITLE_REPLAY
     if(!jet2_title_replay::fixture_ready())return false;
 #endif
@@ -94,9 +103,14 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
     auto* title=static_cast<TitleFile*>(FileGet(eFILETYPE_TITLE,0,0,0));
     auto* file=static_cast<LoadedDemo*>(FileGet(eFILETYPE_TITLE,0,1,0));
     if(!title||!title->loaded||!title->models||!title->motions||title->modelCount!=7||
-       !file||file->count!=1||file->missionCode!=0x5A||!file->entries||file->entries[0].frames!=60||
+       !file||file->count!=1||file->missionCode!=0x5A||!file->entries||file->entries[0].frames!=JET2_TITLE_DEMO_TEST_DURATION||
        !file->entries[0].players[0]||file->entries[0].cameraCount!=1||!file->entries[0].cameras)
         return fail(63,"preloaded title owner");
+#ifdef JET2_SYNTHETIC_TITLE_VISUAL
+    if(file->entries[0].cameras[0].frames!=jet2_title_visual::duration||
+       !jet2_title_visual::valid_loaded(title))return fail(91,"visual title resources");
+    jet2_title_visual::Observer visual;
+#endif
     // La coda originale di TITLE residente deve riutilizzare i puntatori.
     auto** models=title->models;auto** motions=title->motions;
     auto* demoEntries=file->entries;auto* preset=demoEntries[0].players[0];
@@ -120,6 +134,10 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
     int previousSamples=-1;
     unsigned lastTitleFrames=0,lastTimer=0;
     for(unsigned tick=0;tick<1200;++tick){
+#ifdef JET2_SYNTHETIC_TITLE_VISUAL
+        const auto beforeVisualFrame=HostFrameNumber();
+        const auto beforeVisualSerial=Jet2StageCaptureSerial();
+#endif
         g_lpActMan->RunFrame();
         if(g_lpActMan->m_bFatal||HostTicks()-firstTick!=tick+1||
            g_lpActMan->m_dwFrameCount-firstCount!=tick+1)
@@ -158,6 +176,9 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 return fail(71,"resource manager release");
 #ifdef JET2_SYNTHETIC_TITLE_REPLAY
             if(!replay.freed())return fail(88,"replay resource release");
+#endif
+#ifdef JET2_SYNTHETIC_TITLE_VISUAL
+            if(!visual.complete()||!visual.freed())return fail(92,"visual title incomplete or texture not freed");
 #endif
             if(!seenStop||HostFrameNumber()==firstFrame)return fail(72,"no real frames");
             jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RETIRED: timer zero, original title/mission/camera/manager destructors, ADX stopped");
@@ -222,7 +243,7 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
             if(!seenEntry){
                 if(!seen2||!seenMusicReady||!mission||mission->setupProgress!=3||
                    (mission->nextSwitcherFunction!=0xE&&mission->nextSwitcherFunction!=0xF)||
-                   demo->waiting||demo->loading||demo->first||demo->timer!=60||
+                   demo->waiting||demo->loading||demo->first||demo->timer!=JET2_TITLE_DEMO_TEST_DURATION||
                    !camera||camera->m_lpParent!=demo||camera->entries!=demoEntries[0].cameras||
                    !host||host->m_lpParent!=demo||!screen||screen->m_lpParent!=host||
                    screen->models!=models||screen->motions!=motions||screen->chosen||
@@ -233,7 +254,7 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                    !g_missionGeometry||!g_graphSearch||mission->resources||
                    !g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER))
                     return fail(81,"setup3/camera/title actor");
-                seenEntry=true;lastTimer=60;lastTitleFrames=screen->frameCount;
+                seenEntry=true;lastTimer=JET2_TITLE_DEMO_TEST_DURATION;lastTitleFrames=screen->frameCount;
                 jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY ACTORS: setup3, real CDemoCamera and CTitleScreenHost/CTitleScreen");
             } else {
                 if(demo->timer>lastTimer)return fail(82,"timer increased");
@@ -259,7 +280,13 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
         for(unsigned id=eACTID_PLAYER_MIN;id<=eACTID_PLAYER_MAX;++id)
             if(g_lpActMan->GetAction(static_cast<eACTID>(id)))return fail(84,"unexpected player");
 #endif
+#ifdef JET2_SYNTHETIC_TITLE_VISUAL
+        if(const char* issue=visual.inspect(screen,beforeVisualFrame,beforeVisualSerial))
+            return fail(93,issue);
+#endif
         Sleep(1);
     }
     return fail(85,"timeout");
 }
+
+#undef JET2_TITLE_DEMO_TEST_DURATION

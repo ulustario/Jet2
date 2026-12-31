@@ -1,0 +1,242 @@
+// Gate primo ingresso demo del titolo. Usare solo con il vero handoff
+// del logo/cache; nessuna iniezione di stato, nessun bypass ADX.
+#pragma once
+#include "JSRF/Event/Action.hpp"
+#include "JSRF/Event/ActSequence.hpp"
+#include "JSRF/Menu/CUncoveredPauseMenu.hpp"
+#include "JSRF/Menu/CTitleScreen.hpp"
+#include "JSRF/Menu/CTitleScreenHost.hpp"
+#include "JSRF/Files/Files.hpp"
+#include "JSRF/Files/LoadedFiles.hpp"
+#include "JSRF/Files/CResourceManager.hpp"
+#include "JSRF/Mission/CMission.hpp"
+#include "JSRF/Mission/MissionObjectManager.hpp"
+#include "JSRF/Mission/RacePathManager.hpp"
+#include "JSRF/Stage/CStageRegions.hpp"
+#include "JSRF/Sound/CTrtADXStreamManagerXbox.hpp"
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+extern "C" void jet2_core_log(const char*);
+extern "C" unsigned long HostFrameNumber();
+unsigned long HostTicks();
+extern "C" int ADXT_GetNumSmplObuf(ADX_TALK*,int);
+extern "C" int ADXT_GetStat(ADX_TALK*);
+extern "C" int ADXT_GetErrCode(ADX_TALK*);
+extern "C" void ADXT_GetTimeSfreq(ADX_TALK*,int*,int*);
+extern "C" void ADXCRS_Lock();
+extern "C" void ADXCRS_Unlock();
+
+inline bool title_demo_entry_fixture_ready() {
+    constexpr char marker[]="JET2_TITLE_DEMO_ENTRY_FIXTURE_V1\n";
+    FILE* f=std::fopen("game:/fixture/synthetic_title_demo_entry.id","rb");
+    if(!f)return false;
+    char actual[sizeof marker]{};
+    const bool ok=std::fread(actual,1,sizeof actual,f)==sizeof(marker)-1&&
+        !std::memcmp(actual,marker,sizeof(marker)-1)&&!std::ferror(f);
+    std::fclose(f);
+    if(!ok)return false;
+    f=std::fopen("game:/fixture/Media/Z_ADX/BGM/title.adx","rb");
+    if(!f)return false;
+    unsigned char header[52]{};
+    bool valid=std::fread(header,1,sizeof header,f)==sizeof header;
+    const unsigned char expected[]={0x80,0,0,48,3,18,4,2,0,0,0xBB,0x80,0,7,0x53,0,1,0xF4,3};
+    // samples=480000 (0x75300), stereo 48 kHz, ADX v3 non cifrato.
+    valid=valid&&!std::memcmp(header,expected,sizeof expected)&&
+        !std::memcmp(header+46,"(c)CRI",6)&&std::fseek(f,0,SEEK_END)==0&&std::ftell(f)==540070;
+    std::fclose(f);return valid;
+}
+namespace title_demo_entry {
+struct AudioSnapshot {
+    int state=0, buffered=0, error=0, samples=0, rate=0;
+};
+inline AudioSnapshot audio_snapshot(ADX_TALK* handle){
+    AudioSnapshot s{};
+    if(handle){
+        ADXCRS_Lock();
+        s.state=ADXT_GetStat(handle);s.buffered=ADXT_GetNumSmplObuf(handle,0);
+        s.error=ADXT_GetErrCode(handle);ADXT_GetTimeSfreq(handle,&s.samples,&s.rate);
+        ADXCRS_Unlock();
+    }
+    return s;
+}
+inline int fail(int code,const char* why){
+    char line[180];
+    std::snprintf(line,sizeof line,"JET2_SYNTHETIC_TITLE_DEMO_ENTRY FAIL %d: %s",code,why);
+    jet2_core_log(line);return code;
+}
+inline bool owners_gone(){
+    return !g_lpActMan->GetAction(eACTID_MISSIONMANAGER)&&
+        !g_lpActMan->GetAction(eACTID_MISSION)&&!g_lpActMan->GetAction(eACTID_PLAYDEMO)&&
+        !g_lpActMan->GetAction(eACTID_DEMOCAMERA)&&!g_lpActMan->GetAction(eACTID_TITLESCREENHOST)&&
+        !g_lpActMan->GetAction(eACTID_TITLESCREEN);
+}
+} // namespace title_demo_entry
+
+// Contratto: 0 soltanto dopo termine naturale della demo, owner morti,
+// resource manager svuotato. Il caller rilascia poi i preload residui.
+// In caso di errore NON liberare risorse raggiungibili dagli attori vivi.
+inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
+    using namespace title_demo_entry;
+    if(!seq||!manager||manager->m_lpParent!=seq||
+       (manager->execSwitchValue!=0x12&&manager->execSwitchValue!=0x13)||
+       manager->titleFileLoaded||g_lpActMan->GetAction(eACTID_PLAYDEMO)||
+       g_lpActMan->GetAction(eACTID_MISSION)||g_lpActMan->GetAction(eACTID_TITLESCREEN))
+        return fail(61,"handoff owner");
+    if(seq->m_NextMethod!=eSEQUENCE_SetMethodAfterTitle&&seq->m_NextMethod!=eSEQUENCE_WaitEndTitle)
+        return fail(62,"handoff sequence");
+    auto* title=static_cast<TitleFile*>(FileGet(eFILETYPE_TITLE,0,0,0));
+    auto* file=static_cast<LoadedDemo*>(FileGet(eFILETYPE_TITLE,0,1,0));
+    if(!title||!title->loaded||!title->models||!title->motions||title->modelCount!=7||
+       !file||file->count!=1||file->missionCode!=0x5A||!file->entries||file->entries[0].frames!=60||
+       !file->entries[0].players[0]||file->entries[0].cameraCount!=1||!file->entries[0].cameras)
+        return fail(63,"preloaded title owner");
+    // La coda originale di TITLE residente deve riutilizzare i puntatori.
+    auto** models=title->models;auto** motions=title->motions;
+    auto* demoEntries=file->entries;auto* preset=demoEntries[0].players[0];
+    auto* stage=static_cast<StageBin*>(FileGet(eFILETYPE_STAGE1,0x10000,0,0));
+    auto* bin=static_cast<MissionBin*>(FileGet(eFILETYPE_MISSIONBIN,0x5A,0,0));
+    if(!stage||!bin||bin->stageId!=0x10000||!stage->IsGroupLoaded(0)||!stage->IsGroupLoaded(1))
+        return fail(64,"preloaded mission stage");
+    auto* audio=static_cast<CTrtADXStreamManagerXbox*>(g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER));
+    if(!audio||!audio->handles[0]||!audio->handles[1]||audio->musicState!=0||audio->currentSongId!=-1)return fail(65,"initial music not stopped");
+    const auto firstTick=HostTicks();
+    const auto firstCount=g_lpActMan->m_dwFrameCount;
+    const auto firstFrame=HostFrameNumber();
+    CPlayDemo* oldDemo=nullptr;
+    CMission* oldMission=nullptr;
+    bool seen2=false,seenMusicRequest=false,seenMusicReady=false,seenEntry=false,seenReadyCamera=false;
+    bool seenSamples=false,seenTimerZero=false,seenTitleTick=false,seenStop=false;
+    int previousSamples=-1;
+    unsigned lastTitleFrames=0,lastTimer=0;
+    for(unsigned tick=0;tick<1200;++tick){
+        g_lpActMan->RunFrame();
+        if(g_lpActMan->m_bFatal||HostTicks()-firstTick!=tick+1||
+           g_lpActMan->m_dwFrameCount-firstCount!=tick+1)
+            return fail(66,"scheduler/timebase");
+        auto* mgr=static_cast<CMissionManager*>(g_lpActMan->GetAction(eACTID_MISSIONMANAGER));
+        auto* demo=static_cast<CPlayDemo*>(g_lpActMan->GetAction(eACTID_PLAYDEMO));
+        auto* mission=static_cast<CMission*>(g_lpActMan->GetAction(eACTID_MISSION));
+        auto* camera=static_cast<CDemoCamera*>(g_lpActMan->GetAction(eACTID_DEMOCAMERA));
+        auto* host=static_cast<CTitleScreenHost*>(g_lpActMan->GetAction(eACTID_TITLESCREENHOST));
+        auto* screen=static_cast<CTitleScreen*>(g_lpActMan->GetAction(eACTID_TITLESCREEN));
+        if(g_lpActMan->GetAction(eACTID_ACTSEQUENCE)!=seq||
+           g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER)!=audio||
+           (mgr&&mgr!=manager))
+            return fail(67,"owner changed");
+        // Il primo tick senza manager deve essere quello di uscita naturale.
+        if(!mgr){
+            if(!owners_gone()||!seen2||!seenMusicRequest||!seenMusicReady||!seenEntry||
+               !seenReadyCamera||!seenTitleTick||!seenSamples||!seenTimerZero||
+               (seq->m_NextMethod!=eSEQUENCE_WaitEndTitle&&seq->m_NextMethod!=eSEQUENCE_SwitchAfterTitle))
+                return fail(68,"premature manager retirement");
+            if(FileCheck(eFILETYPE_TITLE,0)||g_stageRegions.visuals||g_missionGeometry||g_graphSearch)
+                return fail(69,"original owner release");
+            // CTitleScreen::~ con chosen=0 chiama FadeOutMusic(0), non forzare lo stop.
+            if(audio->musicState!=0||audio->currentSongId!=-1||
+               audio_snapshot(audio->handles[0]).state!=0||audio_snapshot(audio->handles[1]).state!=0)
+                return fail(70,"natural title audio stop");
+            seenStop=true;
+            // Solo ora, nessun attore usa i model sets/BIN. In title mode
+            // il destructor di CMission lascia i nodi al resource manager.
+            g_ResourceManager.FreeAllResources();
+            if(g_ResourceManager.m_lpFront||FileCheck(eFILETYPE_MISSIONBIN,0x5A)||
+               FileCheck(eFILETYPE_MISSIONDAT,0x5A)||FileCheck(eFILETYPE_STAGE1,0x10000))
+                return fail(71,"resource manager release");
+            if(!seenStop||HostFrameNumber()==firstFrame)return fail(72,"no real frames");
+            jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RETIRED: timer zero, original title/mission/camera/manager destructors, ADX stopped");
+            jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RELEASE: original resource manager drained; residual preloads remain with caller");
+            return 0;
+        }
+        if(seq->m_NextMethod!=eSEQUENCE_WaitEndTitle&&seq->m_NextMethod!=eSEQUENCE_SetMethodAfterTitle)
+            return fail(73,"unexpected sequence");
+        if(demo){
+            if(demo->m_lpParent!=manager||demo->file!=file||!manager->titleFileLoaded||manager->execSwitchValue!=0x14||
+               (oldDemo&&demo!=oldDemo))
+                return fail(74,"real demo owner");
+            if(!oldDemo){
+                if(FileGet(eFILETYPE_TITLE,0,0,0)!=title||FileGet(eFILETYPE_TITLE,0,1,0)!=file||
+                   title->models!=models||title->motions!=motions||file->entries!=demoEntries)
+                    return fail(75,"resident title reallocation");
+                oldDemo=demo;
+                jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY DEMO: real CPlayDemo, resident title retained");
+            }
+        }
+        if(mission){
+            if(!demo||mission->missionId!=0x5A||mission->m_lpParent!=manager||
+               (oldMission&&mission!=oldMission))
+                return fail(76,"actual mission identity");
+            oldMission=mission;
+            if(mission->setupProgress==2&&!seen2){
+                if(mission->bin!=bin||mission->stageFile!=stage||mission->nextSwitcherFunction!=0xD||
+                   !FileCheck(eFILETYPE_STAGE2,0x10000)||!FileCheck(eFILETYPE_MARKDEFAULT,0))
+                    return fail(77,"actual setup2");
+                seen2=true;
+                jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY SETUP2: mission 0x5A and stage 0x10000, wait original music");
+            }
+        }
+        if(audio->musicState==1||audio->musicState==2){
+            if(!seen2||audio->currentSongId!=0||audio->musicAdxType<0||audio->musicAdxType>1||
+               !audio->handles[audio->musicAdxType])
+                return fail(78,"unexpected song");
+            // Il solo state2 è prodotto dalla vera soglia di UpdateStreamStates;
+            // i sample progress e lo stat del decoder sono conferme indipendenti.
+            const auto snap=audio_snapshot(audio->handles[audio->musicAdxType]);
+            if(snap.error)return fail(79,"ADX decode");
+            if(!seenMusicRequest){
+                seenMusicRequest=true;
+                jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY ADX REQUEST: original setMusic(0,0)");
+            }
+            if(audio->musicState==2){
+                if(snap.state<=0||snap.state>=5)return fail(80,"music state without live stream");
+                if(!seenMusicReady){
+                    seenMusicReady=true;
+                    char line[140];std::snprintf(line,sizeof line,"JET2_SYNTHETIC_TITLE_DEMO_ENTRY ADX READY: state2 stat=%d buffered=%d",snap.state,snap.buffered);
+                    jet2_core_log(line);
+                }
+                if(snap.rate==48000&&snap.samples>0&&previousSamples>=0&&snap.samples>previousSamples)
+                    seenSamples=true;
+                if(snap.rate==48000)previousSamples=snap.samples;
+            }
+        }
+        if(demo&&demo->index==1){
+            if(!seenEntry){
+                if(!seen2||!seenMusicReady||!mission||mission->setupProgress!=3||
+                   (mission->nextSwitcherFunction!=0xE&&mission->nextSwitcherFunction!=0xF)||
+                   demo->waiting||demo->loading||demo->first||demo->timer!=60||
+                   !camera||camera->m_lpParent!=demo||camera->entries!=demoEntries[0].cameras||
+                   !host||host->m_lpParent!=demo||!screen||screen->m_lpParent!=host||
+                   screen->models!=models||screen->motions!=motions||screen->chosen||
+                   g_lpActMan->GetGlobal((eGLOBAL)0xB)!=1||
+                   g_lpActMan->GetGlobal(eGLOBAL_CHAPTER)!=0||g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34)!=90||
+                   g_lpActMan->GetGlobal(eGLOBAL_KEYRECORD_BASE)!=reinterpret_cast<std::uintptr_t>(preset)||
+                   !g_stageRegions.visuals||g_stageRegions.visuals!=stage->GetVisuals()||
+                   !g_missionGeometry||!g_graphSearch||mission->resources||
+                   !g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER))
+                    return fail(81,"setup3/camera/title actor");
+                seenEntry=true;lastTimer=60;lastTitleFrames=screen->frameCount;
+                jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY ACTORS: setup3, real CDemoCamera and CTitleScreenHost/CTitleScreen");
+            } else {
+                if(demo->timer>lastTimer)return fail(82,"timer increased");
+                lastTimer=demo->timer;
+                if(!lastTimer)seenTimerZero=true;
+            }
+        }
+        if(seenEntry&&screen&&screen->frameCount>lastTitleFrames)seenTitleTick=true;
+        if(seenEntry&&camera&&camera->ready){
+            if(camera->pose.eye.x!=0.0f||camera->pose.eye.y!=3.0f||camera->pose.eye.z!=-6.0f||
+               camera->pose.target.x!=0.0f||camera->pose.target.y!=0.0f||camera->pose.target.z!=0.0f||
+               camera->pose.fov!=0x2000||camera->pose.roll!=0||stage->backdropFrames[0][0]<=0.0f)
+                return fail(83,"native camera or CStage motion");
+            if(!seenReadyCamera)
+                jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY CAMERA: real static pose, CStage motion tick");
+            seenReadyCamera=true;
+        }
+        // Questa fixture non include comandi di spawn: il futuro CMD72
+        // avrà un proprio gate, non sostituire la vera registrazione qui.
+        for(unsigned id=eACTID_PLAYER_MIN;id<=eACTID_PLAYER_MAX;++id)
+            if(g_lpActMan->GetAction(static_cast<eACTID>(id)))return fail(84,"unexpected player");
+        Sleep(1);
+    }
+    return fail(85,"timeout");
+}

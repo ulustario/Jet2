@@ -890,7 +890,7 @@ def inventory(repo, native_endian=False, native_renderer=False):
                 data=native_audio.apply_audio_fixups(rel,data)
             if native_async:
                 data=native_async.apply_async_fixups(rel,data)
-            if render_flow and rel in ("JSRF/Event/Action.cpp","JSRF/Event/ActMan.cpp"):
+            if render_flow and rel in ("JSRF/Event/Action.cpp","JSRF/Event/ActMan.cpp","JSRF/Menu/CLogoScreen.cpp"):
                 data=render_flow.apply_render_flow_fixups(rel,data.decode("latin1")).encode("latin1")
             if dyn_texel and rel in ("MUSASHI/MGameGL.cpp","MUSASHI/GraphicsInitialize.cpp","JSRF/Graffiti/GraffitiTagSave.cpp","JSRF/Graffiti/GraffitiMenuPictures.cpp"):
                 data=dyn_texel.apply_dynamic_texel_fixups(rel,data.decode("latin1"),desktop.functions).encode("latin1")

@@ -25,6 +25,15 @@ extern "C" std::uint64_t Jet2StageCaptureSerial();
 extern "C" bool Jet2ReadStageCapture(std::uint64_t,void*,size_t);
 extern "C" unsigned long HostFrameNumber();
 unsigned long HostTicks();
+#ifdef JET2_LOGO_TITLE_HANDOFF
+#ifndef JET2_LOGO_SUSTAINED_COLD_CACHE
+#error "Title handoff requires cold-cache gate"
+#endif
+#include "logo_handoff.hpp"
+#ifdef JET2_SYNTHETIC_TITLE_DEMO_ENTRY
+#include "title_demo_entry_oracle.hpp"
+#endif
+#endif
 
 namespace {
 constexpr unsigned W=640,H=480,Bytes=W*H*4;
@@ -45,8 +54,27 @@ int finish(int code,const char* msg) {
     // Se il preload ha pubblicato altri record, liberarli col vero owner.
     // Una lettura incompleta resta al destructor di FileManager/FileLoader.
     if(g_lpActMan&&g_lpActMan->GetAction(eACTID_FILEMANAGER)){
+#ifdef JET2_LOGO_TITLE_HANDOFF
+        auto* owner=static_cast<CMissionManager*>(g_lpActMan->GetAction(eACTID_MISSIONMANAGER));
+        const bool activeOwner=(owner&&owner->titleFileLoaded)||g_lpActMan->GetAction(eACTID_PLAYDEMO)||
+            g_lpActMan->GetAction(eACTID_MISSION)||g_lpActMan->GetAction(eACTID_TITLESCREEN);
+#ifdef JET2_SYNTHETIC_TITLE_DEMO_ENTRY
+        const bool releaseSafe=!owner&&!activeOwner;
+#else
+        const bool releaseSafe=!activeOwner;
+#endif
+        if(releaseSafe){
+#endif
         if(!title_preload::release_loaded())code=41;
         else jet2_core_log("JET2_LOGO_COLD_CACHE RELEASE: actual reverse FileFree");
+#ifdef JET2_LOGO_TITLE_HANDOFF
+        } else {
+            // Proprietario ancora vivo: distruzione normale, nessun FileFree
+            // anticipato. Non può essere un risultato positivo.
+            if(!code)code=60;
+            jet2_core_log("JET2_LOGO_HANDOFF RELEASE: live owner, normal destructor only");
+        }
+#endif
     }
 #else
     // Il gate termina durante il logo, prima del proprietario CTitleScreen.
@@ -63,6 +91,8 @@ int finish(int code,const char* msg) {
     if(!code){
 #ifdef JET2_LOGO_MIDFADE_ONLY
         jet2_core_log("JET2_LOGO_MIDFADE PASS: original RunFrame, fade, textured quad, clean shutdown");
+#elif defined(JET2_LOGO_TITLE_HANDOFF)
+        jet2_core_log("JET2_LOGO_HANDOFF PASS: all natural logo states, five sustained screens, terminal black, title manager, clean shutdown");
 #elif defined(JET2_LOGO_SUSTAINED_COLD_CACHE)
         jet2_core_log("JET2_LOGO_COLD_CACHE PASS: original preload, builder, fade, sustained stable pixels, clean shutdown");
 #else
@@ -129,6 +159,9 @@ int main() {
 #ifdef JET2_LOGO_SUSTAINED_COLD_CACHE
     if(!title_logo_cache::initially_empty()){jet2_core_log("JET2_LOGO_COLD_CACHE FAIL: fixture marker or noncold cache");return 16;}
 #endif
+#if defined(JET2_LOGO_TITLE_HANDOFF) && defined(JET2_SYNTHETIC_TITLE_DEMO_ENTRY)
+    if(!title_demo_entry_fixture_ready())return 61;
+#endif
     if(int status=jet2::xbox360::check_boot_media())return status;
     if(!Jet2EnableStageCapture())return 2;
     g_lpActMan=new CActMan(nullptr,0);
@@ -146,7 +179,17 @@ int main() {
     title_logo_cache::Observer observer;
     std::uint64_t sustainedSerial=0;
     bool stable=false;
+#ifdef JET2_LOGO_TITLE_HANDOFF
+    logo_handoff::Observer handoff;
+    for(unsigned i=0;i<4096;++i){
+        auto* previousLogo=static_cast<CLogoScreen*>(g_lpActMan->GetAction(eACTID_LOGOS));
+        if(previousLogo&&previousLogo->logoDisplayState==14&&fade->m_bFadeOver&&!handoff.terminalWarning){
+            handoff.terminalWarning=true;
+            jet2_core_log("JET2_LOGO_HANDOFF TERMINAL: next real RunFrame after fade complete");
+        }
+#else
     for(unsigned i=0;i<1200;++i){
+#endif
 #else
     for(unsigned i=0;i<480;++i){
 #endif
@@ -159,10 +202,39 @@ int main() {
         if(const char* err=observer.observe(seq,logo))return finish(17,err);
 #endif
         if(!logo){
+#ifdef JET2_LOGO_TITLE_HANDOFF
+            if(seen){
+                if(const char* err=handoff.after_logo(seq,stable,observer.complete&&observer.retired))return finish(62,err);
+                auto* mgr=static_cast<CMissionManager*>(g_lpActMan->GetAction(eACTID_MISSIONMANAGER));
+                if(mgr){
+                    if(seq->m_NextMethod!=eSEQUENCE_SetMethodAfterTitle||mgr->m_lpParent!=seq||
+                       (mgr->execSwitchValue!=0x12&&mgr->execSwitchValue!=0x13)||mgr->titleFileLoaded||
+                       FileCheck(eFILETYPE_LOGO,0)||!FileCheck(eFILETYPE_TITLE,0)||
+                       g_lpActMan->GetAction(eACTID_PLAYDEMO)||g_lpActMan->GetAction(eACTID_MISSION))
+                        return finish(63,"JET2_LOGO_HANDOFF FAIL: actual manager ownership/sequence");
+                    char line[120];
+                    std::snprintf(line,sizeof line,"JET2_LOGO_HANDOFF MANAGER step=%u tick=%u titleOwned=0",mgr->execSwitchValue,i+1);
+                    jet2_core_log(line);
+#ifdef JET2_SYNTHETIC_TITLE_DEMO_ENTRY
+                    const int status=check_title_demo_entry(seq,mgr);
+                    return finish(status,status?"JET2_TITLE_DEMO_ENTRY FAIL: actual helper":nullptr);
+#else
+                    return finish(0,nullptr);
+#endif
+                }
+                if(seq->m_NextMethod==eSEQUENCE_SetMethodAfterTitle)
+                    return finish(64,"JET2_LOGO_HANDOFF FAIL: missing manager");
+            }
+#else
             if(seen)return finish(7,"JET2_LOGO_FRAME FAIL: logo ownership lost");
+#endif
             continue;
         }
-#ifdef JET2_LOGO_SUSTAINED_COLD_CACHE
+#ifdef JET2_LOGO_TITLE_HANDOFF
+        if(const char* err=handoff.observe(logo,i+1))return finish(65,err);
+        if(seq->m_NextMethod!=eSEQUENCE_WaitDestructLogos||logo->m_lpParent!=seq||
+           !g_lpActMan->m_bLogosStarted||logo->skipAttempted||logo->logoDisplayState>15)
+#elif defined(JET2_LOGO_SUSTAINED_COLD_CACHE)
         if(seq->m_NextMethod!=eSEQUENCE_WaitDestructLogos||logo->m_lpParent!=seq||
            !g_lpActMan->m_bLogosStarted||logo->skipAttempted||logo->logoDisplayState>11)
 #else
@@ -176,12 +248,15 @@ int main() {
         }
         const unsigned alpha=fade->m_dwCurrentColour>>24;
         if(fade->m_dwCurrentColour&0xFFFFFFu)return finish(10,"JET2_LOGO_FRAME FAIL: nonblack fade");
-#ifdef JET2_LOGO_SUSTAINED_COLD_CACHE
+#if defined(JET2_LOGO_SUSTAINED_COLD_CACHE) && !defined(JET2_LOGO_TITLE_HANDOFF)
         if(stable&&observer.complete&&observer.retired)return finish(0,nullptr);
 #endif
         if(HostFrameNumber()==before)continue;
         const auto serial=Jet2StageCaptureSerial();
         if(!serial||serial!=HostFrameNumber()-firstFrame)return finish(11,"JET2_LOGO_FRAME FAIL: serial");
+#ifdef JET2_LOGO_TITLE_HANDOFF
+        if(!handoff.frame(logo,fade,serial))return finish(66,"JET2_LOGO_HANDOFF FAIL: actual milestone pixels");
+#endif
         const bool japanese=logo->language==eLANGUAGE_JA;
         if(!mid&&logo->logoDisplayState==0&&alpha>=96&&alpha<=160){
             if(!capture("fade","game:/jet2_logo_fade.ppm",alpha,japanese,serial))
@@ -202,7 +277,9 @@ int main() {
                 if(!capture("stable","game:/jet2_logo_stable.ppm",0,japanese,serial))
                     return finish(18,"JET2_LOGO_COLD_CACHE FAIL: stable repeated frame");
                 stable=true;
+#ifndef JET2_LOGO_TITLE_HANDOFF
                 if(observer.complete&&observer.retired)return finish(0,nullptr);
+#endif
             }
         } else if(logo->logoDisplayState>1&&!stable){
             return finish(19,"JET2_LOGO_COLD_CACHE FAIL: missed first stable state");

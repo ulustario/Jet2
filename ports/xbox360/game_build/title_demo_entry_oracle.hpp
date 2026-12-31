@@ -17,6 +17,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#ifdef JET2_SYNTHETIC_TITLE_REPLAY
+#include "title_replay_oracle.hpp"
+#endif
 extern "C" void jet2_core_log(const char*);
 extern "C" unsigned long HostFrameNumber();
 unsigned long HostTicks();
@@ -28,6 +31,9 @@ extern "C" void ADXCRS_Lock();
 extern "C" void ADXCRS_Unlock();
 
 inline bool title_demo_entry_fixture_ready() {
+#ifdef JET2_SYNTHETIC_TITLE_REPLAY
+    if(!jet2_title_replay::fixture_ready())return false;
+#endif
     constexpr char marker[]="JET2_TITLE_DEMO_ENTRY_FIXTURE_V1\n";
     FILE* f=std::fopen("game:/fixture/synthetic_title_demo_entry.id","rb");
     if(!f)return false;
@@ -100,6 +106,10 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
         return fail(64,"preloaded mission stage");
     auto* audio=static_cast<CTrtADXStreamManagerXbox*>(g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER));
     if(!audio||!audio->handles[0]||!audio->handles[1]||audio->musicState!=0||audio->currentSongId!=-1)return fail(65,"initial music not stopped");
+#ifdef JET2_SYNTHETIC_TITLE_REPLAY
+    if(!jet2_title_replay::valid_preset(preset)||!jet2_title_replay::native_command(bin))return fail(86,"replay native fixture");
+    jet2_title_replay::Observer replay;
+#endif
     const auto firstTick=HostTicks();
     const auto firstCount=g_lpActMan->m_dwFrameCount;
     const auto firstFrame=HostFrameNumber();
@@ -132,6 +142,9 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 return fail(68,"premature manager retirement");
             if(FileCheck(eFILETYPE_TITLE,0)||g_stageRegions.visuals||g_missionGeometry||g_graphSearch)
                 return fail(69,"original owner release");
+#ifdef JET2_SYNTHETIC_TITLE_REPLAY
+            if(!replay.complete())return fail(87,"replay not complete");
+#endif
             // CTitleScreen::~ con chosen=0 chiama FadeOutMusic(0), non forzare lo stop.
             if(audio->musicState!=0||audio->currentSongId!=-1||
                audio_snapshot(audio->handles[0]).state!=0||audio_snapshot(audio->handles[1]).state!=0)
@@ -143,6 +156,9 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
             if(g_ResourceManager.m_lpFront||FileCheck(eFILETYPE_MISSIONBIN,0x5A)||
                FileCheck(eFILETYPE_MISSIONDAT,0x5A)||FileCheck(eFILETYPE_STAGE1,0x10000))
                 return fail(71,"resource manager release");
+#ifdef JET2_SYNTHETIC_TITLE_REPLAY
+            if(!replay.freed())return fail(88,"replay resource release");
+#endif
             if(!seenStop||HostFrameNumber()==firstFrame)return fail(72,"no real frames");
             jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RETIRED: timer zero, original title/mission/camera/manager destructors, ADX stopped");
             jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RELEASE: original resource manager drained; residual preloads remain with caller");
@@ -171,6 +187,9 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 if(mission->bin!=bin||mission->stageFile!=stage||mission->nextSwitcherFunction!=0xD||
                    !FileCheck(eFILETYPE_STAGE2,0x10000)||!FileCheck(eFILETYPE_MARKDEFAULT,0))
                     return fail(77,"actual setup2");
+#ifdef JET2_SYNTHETIC_TITLE_REPLAY
+                if(!replay.setup2(bin))return fail(89,"replay resource registration");
+#endif
                 seen2=true;
                 jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY SETUP2: mission 0x5A and stage 0x10000, wait original music");
             }
@@ -232,10 +251,14 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY CAMERA: real static pose, CStage motion tick");
             seenReadyCamera=true;
         }
+#ifdef JET2_SYNTHETIC_TITLE_REPLAY
+        if(const char* issue=replay.inspect(mission,preset))return fail(84,issue);
+#else
         // Questa fixture non include comandi di spawn: il futuro CMD72
         // avrà un proprio gate, non sostituire la vera registrazione qui.
         for(unsigned id=eACTID_PLAYER_MIN;id<=eACTID_PLAYER_MAX;++id)
             if(g_lpActMan->GetAction(static_cast<eACTID>(id)))return fail(84,"unexpected player");
+#endif
         Sleep(1);
     }
     return fail(85,"timeout");

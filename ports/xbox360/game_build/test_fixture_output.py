@@ -31,6 +31,7 @@ scripts += ["generate_boot_title_preload.py","generate_boot_title_preload_actors
 
 scripts.append("generate_boot_title_cache.py")
 scripts.append("generate_boot_title_demo_entry.py")
+scripts.append("generate_boot_title_replay.py")
 
 def run(script, destination):
     return subprocess.run([sys.executable,"-B",str(root/script),"--out",str(destination)],

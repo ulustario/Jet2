@@ -61,10 +61,20 @@ inline bool title_demo_entry_fixture_ready() {
     if(!f)return false;
     unsigned char header[52]{};
     bool valid=std::fread(header,1,sizeof header,f)==sizeof header;
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+    // Il gate menu ha 180 tick e tre letture PPM reali; a 11.5 FPS WARP
+    // la fixture da 10 s finiva prima del distruttore del titolo.
+    // 60 s finite: 2,880,000 sample/channel, 48 kHz stereo, ADX v3.
+    const unsigned char expected[]={0x80,0,0,48,3,18,4,2,0,0,0xBB,0x80,0,0x2B,0xF2,0,1,0xF4,3};
+    valid=valid&&!std::memcmp(header,expected,sizeof expected)&&
+        !std::memcmp(header+46,"(c)CRI",6)&&std::fseek(f,0,SEEK_END)==0&&std::ftell(f)==3240070;
+    for(unsigned i=20;i<46;++i)if(header[i])valid=false;
+#else
     const unsigned char expected[]={0x80,0,0,48,3,18,4,2,0,0,0xBB,0x80,0,7,0x53,0,1,0xF4,3};
     // samples=480000 (0x75300), stereo 48 kHz, ADX v3 non cifrato.
     valid=valid&&!std::memcmp(header,expected,sizeof expected)&&
         !std::memcmp(header+46,"(c)CRI",6)&&std::fseek(f,0,SEEK_END)==0&&std::ftell(f)==540070;
+#endif
     std::fclose(f);return valid;
 }
 namespace title_demo_entry {
@@ -142,6 +152,10 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
     bool seen2=false,seenMusicRequest=false,seenMusicReady=false,seenEntry=false,seenReadyCamera=false;
     bool seenSamples=false,seenTimerZero=false,seenTitleTick=false,seenStop=false;
     int previousSamples=-1;
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+    unsigned menuLiveTicks=0;
+    int menuProgressSamples=0;
+#endif
     unsigned lastTitleFrames=0,lastTimer=0;
     for(unsigned tick=0;tick<1200;++tick){
 #if defined(JET2_SYNTHETIC_TITLE_VISUAL) || defined(JET2_SYNTHETIC_TITLE_MENU_INPUT)
@@ -212,6 +226,10 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
 #endif
 #ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
             if(!menu.complete()||!menu.pixels_complete())return fail(95,"menu input/material ownership/pixels incomplete");
+            if(menuLiveTicks!=JET2_TITLE_DEMO_TEST_DURATION||menuProgressSamples<=0)return fail(80,"menu ADX not live for every demo tick");
+            char detail[150];std::snprintf(detail,sizeof detail,
+                "JET2_TITLE_MENU_AUDIO CONTINUOUS: ticks=%u rate=48000 samples=%d, original destructor stopped",menuLiveTicks,menuProgressSamples);
+            jet2_core_log(detail);
 #endif
             if(!seenStop||HostFrameNumber()==firstFrame)return fail(72,"no real frames");
             jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RETIRED: timer zero, original title/mission/camera/manager destructors, ADX stopped");
@@ -248,6 +266,15 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY SETUP2: mission 0x5A and stage 0x10000, wait original music");
             }
         }
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+        if(seenMusicReady&&demo&&demo->timer>0&&audio->musicState!=2){
+            const auto snap=audio->musicAdxType>=0&&audio->musicAdxType<=1?audio_snapshot(audio->handles[audio->musicAdxType]):AudioSnapshot{};
+            char detail[220];std::snprintf(detail,sizeof detail,
+                "JET2_TITLE_MENU_AUDIO MISMATCH: tick=%u timer=%u music=%d song=%d stat=%d samples=%d rate=%d buffered=%d error=%d",
+                tick,demo->timer,audio->musicState,audio->currentSongId,snap.state,snap.samples,snap.rate,snap.buffered,snap.error);
+            jet2_core_log(detail);return fail(80,"menu ADX ceased while timer positive");
+        }
+#endif
         if(audio->musicState==1||audio->musicState==2){
             if(!seen2||audio->currentSongId!=0||audio->musicAdxType<0||audio->musicAdxType>1||
                !audio->handles[audio->musicAdxType])
@@ -255,6 +282,14 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
             // Il solo state2 è prodotto dalla vera soglia di UpdateStreamStates;
             // i sample progress e lo stat del decoder sono conferme indipendenti.
             const auto snap=audio_snapshot(audio->handles[audio->musicAdxType]);
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+            if(snap.error||(audio->musicState==2&&(snap.state<=0||snap.state>=5))){
+                char detail[220];std::snprintf(detail,sizeof detail,
+                    "JET2_TITLE_MENU_AUDIO MISMATCH: tick=%u timer=%u music=%d song=%d stat=%d samples=%d rate=%d buffered=%d error=%d",
+                    tick,demo?demo->timer:0,audio->musicState,audio->currentSongId,snap.state,snap.samples,snap.rate,snap.buffered,snap.error);
+                jet2_core_log(detail);
+            }
+#endif
             if(snap.error)return fail(79,"ADX decode");
             if(!seenMusicRequest){
                 seenMusicRequest=true;
@@ -262,6 +297,9 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
             }
             if(audio->musicState==2){
                 if(snap.state<=0||snap.state>=5)return fail(80,"music state without live stream");
+#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+                if(demo&&demo->timer>0){++menuLiveTicks;if(snap.rate==48000&&snap.samples>menuProgressSamples)menuProgressSamples=snap.samples;}
+#endif
                 if(!seenMusicReady){
                     seenMusicReady=true;
                     char line[140];std::snprintf(line,sizeof line,"JET2_SYNTHETIC_TITLE_DEMO_ENTRY ADX READY: state2 stat=%d buffered=%d",snap.state,snap.buffered);

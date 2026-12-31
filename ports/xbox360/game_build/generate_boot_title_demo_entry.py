@@ -13,17 +13,17 @@ MARKER=b"JET2_TITLE_DEMO_ENTRY_FIXTURE_V1\n"
 SAMPLES=480000
 RATE=48000
 
-def adx_diagnostic_silence():
+def adx_diagnostic_silence(samples=SAMPLES):
     # Stesso schema BE, ADX v3 non cifrato, di adx_stream_fixture.hpp.
     # Tutti i blocchi ADPCM hanno scale e nibble zero: silenzio diagnostico,
     # non un brano, non un'approssimazione della musica del gioco.
-    assert SAMPLES%32==0 and SAMPLES>=0x2000
+    assert samples%32==0 and samples>=0x2000
     header=bytearray(52)
-    struct.pack_into(">HH4BIIH",header,0,0x8000,48,3,18,4,2,RATE,SAMPLES,500)
+    struct.pack_into(">HH4BIIH",header,0,0x8000,48,3,18,4,2,RATE,samples,500)
     header[18]=3
     header[46:52]=b"(c)CRI"
     footer=struct.pack(">HH",0x8001,14)+bytes(14)
-    return bytes(header)+bytes((SAMPLES//32)*2*18)+footer
+    return bytes(header)+bytes((samples//32)*2*18)+footer
 
 def generate(base):
     generate_logo(base, full_cache=True)

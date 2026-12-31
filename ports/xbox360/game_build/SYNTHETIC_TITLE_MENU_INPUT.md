@@ -2,7 +2,7 @@
 
 ## Preparazione e motivazione
 
-Gate isolato: prima esecuzione PowerPC/Xenia B50 fallita sul primo ingresso Start; candidato di correzione in verifica host, nuova prova runtime pendente. Non
+Gate isolato: B50 fallita sul primo ingresso Start; B51 ha confermato i nove step e tutte le tre PPM, ma si è interrotta per fine anticipata del silenzio. Nuova prova runtime pendente. Non
 sostituisce il test replay neutro/di movimento né il test visivo del titolo.
 I sorgenti sono quelli del progetto originale adattato: CTitleScreen
 WaitOneSecond (61 tick), PlayAnimationForward, WaitForPress (state2,
@@ -28,8 +28,37 @@ game, ma una fixture inadatta al menu. I nuovi materiali distinti
 sono in layout LE, offset allineato e count1; la creazione originale
 alloca tre slot separati (CreateMaterial/StoreMaterial flags0).
 Il formato, gli hash e la missione sintetica preesistenti restano
-verificati. L'ADX rimane il silenzio inventato
-del precedente gate, nessuna musica/asset originale.
+verificati. L’ADX resta silenzio diagnostico inventato, nessuna musica/asset originale.
+
+## Esito B51 e durata indipendente del silenzio
+
+Run 52977571803, job 164031750635, commit 0f41f4a: nove step e
+fronti reali ai frame62..70, tre PPM con 27648 pixel controllati
+indipendentemente senza errori, palette originale 0→2→0. La prova
+completa è fallita con exit80 prima del rilascio, non è un PASS.
+Il vecchio ADX finito conteneva 480000 campioni (10 s); il log
+misura 130 intervalli di hitch per 10165,9 ms dopo ADX READY e
+prima dell'interruzione. Il mixer e i worker CRI avanzano in tempo reale
+anche mentre Xenia WARP rallenta i frame. Il controller audio può
+leggere state2 prima che l'ADX raggiunga EOF asincrona, coerente
+con fail80, mentre fail79 (errore decode) non è scattato. Lo stat
+terminale preciso non era registrato.
+
+Solo il menu usa ora 2880000 campioni (60 s) stereo 48000 Hz,
+ADX non cifrato senza loop, 3240070 byte CRC32 86668592, SHA256
+9975b5cd8d0c333c2e7f7b0b0b00b84eb14f9f99deb6bb10c61c3ad9872810b1.
+Genere, header e EOF identici al formato precedente; test host
+con decoder reale CRI verifica ogni campione zero e l'EOF. Il
+generatore originale conserva 480000 come default, e fixture
+demo, replay, movement, visual e relativi manifest sono identici
+byte per byte. Nessuna modifica di produzione a CRI o mixer.
+La prova target richiede state2 e ADX live in tutti i 180 tick
+positivi della demo, avanzamento campioni 48 kHz, poi stop
+originale e rilascio; in caso di mismatch riporta tick, timer,
+stato manager, song, stato decoder, campioni, rate, buffer ed errore.
+Marker obbligatorio CONTINUOUS oltre a PPM e release, exit0.
+La durata di 60 s è margine del test funzionale, non misura
+delle prestazioni reali di Xbox 360.
 
 ## Confine di input
 

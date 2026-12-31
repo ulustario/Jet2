@@ -4,13 +4,16 @@ import argparse
 import hashlib
 import json
 import struct
+import zlib
 from pathlib import Path
 from generate_boot_title import demo as base_demo, title_dat as base_title_dat
 from generate_boot_sequence import section, model, texture
-from generate_boot_title_demo_entry import generate as generate_entry
+from generate_boot_title_demo_entry import generate as generate_entry, adx_diagnostic_silence
 
 MARKER=b"JET2_TITLE_MENU_INPUT_FIXTURE_V1\n"
 DURATION=180
+SILENCE_RATE=48000
+SILENCE_SAMPLES=SILENCE_RATE*60
 MENU_INITIAL_COLORS=(0xFF224466,0xFF336699,0xFF4488CC)
 LANGUAGES=("Title","TitleE","TitleF","TitleG","TitleS")
 
@@ -71,7 +74,16 @@ def menu_demo():
 def generate(base):
     generate_entry(base)
     fixture=base/"fixture"
-    changes={"Media/Title/playdemo00.dat":(base_demo(),menu_demo())}
+    # B51: 130 logged hitches total 10.1659 seconds from ADX READY to
+    # EOF/state mismatch. 180 logical ticks on WARP can take >15s. Keep
+    # only the menu descendant's diagnostic stream alive for 60s; older
+    # title fixtures continue using their 10s byte-identical silence.
+    old_silence=adx_diagnostic_silence();menu_silence=adx_diagnostic_silence(SILENCE_SAMPLES)
+    audio_name="Media/Z_ADX/BGM/title.adx"
+    changes={"Media/Title/playdemo00.dat":(base_demo(),menu_demo()),
+             audio_name:(old_silence,menu_silence)}
+    diagnostic={"rate":SILENCE_RATE,"channels":2,"samples":SILENCE_SAMPLES,
+                "all_zero_pcm":True,"loop":False,"crc32":f"{zlib.crc32(menu_silence):08x}"}
     for lang in LANGUAGES:
         changes[f"Media/Title/{lang}.dat"]=(base_title_dat(),menu_title_dat())
     def digest(b):return {"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest()}
@@ -89,11 +101,13 @@ def generate(base):
                 manifest["files"][name]=files[name];dirty=True
         if "demo_frames" in manifest:
             manifest["demo_frames"]=DURATION;dirty=True
+        if audio_name in manifest.get("files",{}) and "adx_diagnostic" in manifest:
+            manifest["adx_diagnostic"]=diagnostic;dirty=True
         if dirty:path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
     with (fixture/"synthetic_title_menu_input.id").open("xb") as f:f.write(MARKER)
     manifest={"schema":1,"synthetic":True,"duration":DURATION,
               "goal":"original title state machine with scripted XAM boundary; no selection",
-              "menu_material_colors":MENU_INITIAL_COLORS,
+              "menu_material_colors":MENU_INITIAL_COLORS,"adx_diagnostic":diagnostic,
               "files":dict(files,**{"synthetic_title_menu_input.id":digest(MARKER)})}
     with (base/"synthetic_title_menu_input_manifest.json").open("x",encoding="utf-8") as f:
         f.write(json.dumps(manifest,indent=2,sort_keys=True)+"\n")

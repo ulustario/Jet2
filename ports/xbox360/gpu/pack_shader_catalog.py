@@ -33,6 +33,7 @@ def check_full_audit(generated, rows):
 
 # Identità guest del primo draw CStage, indipendente dall'ordine in shaderlist.h.
 STAGE_PIXEL_KEY=(1,0x71525aef38fb9ce4,0xbdb4bf81,1935)
+PROGRESS_VERTEX_KEY=(0,0xcacd664237aa095f,0x6e7d1362,5133)
 
 def write_scene_contract(repo,out,samples):
     # Le due sorgenti provengono dall'audit già verificato della lista
@@ -152,6 +153,7 @@ def main():
         if not args.limit:
             check_full_audit(generated,report["shaders"])
         stage_pixel=None
+        progress_vertex=None
         for row in report["shaders"]:
             if row["status"]!="xenos-pass":continue
             stage,index=row["stage"],row["index"]
@@ -178,6 +180,10 @@ def main():
                     if (u,t,s)!=(2,1,[0,255,255,255]):
                         raise ShaderError("CStage: attesi b1, t0 e s0")
                     stage_pixel=source
+                if source_key==PROGRESS_VERTEX_KEY:
+                    if (u,t,s)!=(1,0,[255,255,255,255]):
+                        raise ShaderError("CProgress: atteso solo b0, nessuna texture")
+                    progress_vertex=source
                 if source_key in keys:
                     if keys[source_key]!=sha(source):raise ShaderError("collisione source")
                     continue
@@ -205,6 +211,9 @@ def main():
             raise ShaderError("pixel shader CStage mancante nel catalogo Xenos")
         # Il probe XEX esistente prova ora il lookup che falliva nel primo draw.
         samples["ps"]=stage_pixel
+        if progress_vertex is None or PROGRESS_VERTEX_KEY not in keys:
+            raise ShaderError("vertex shader CProgress mancante nel catalogo Xenos")
+        samples["vs"]=progress_vertex
     extra_files=[]
     if args.include_present and not args.limit:
         write_scene_contract(args.repo.resolve(),args.out,scene_samples)

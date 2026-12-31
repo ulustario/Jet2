@@ -4,6 +4,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
 import json
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -18,8 +19,45 @@ def run(args,**kw):
         raise ShaderError((p.stderr or p.stdout or f"exit {p.returncode}").strip())
     return p.stdout
 
+# Programma effettivo selezionato da CModel::DrawPlain nel progress del titolo.
+# Leggere il sorgente originale dal gitlink, non copiare il microcodice qui.
+PROGRESS_ORIGINAL_PIN="c4180434eeacf7bfb69ad82a97c52793a5bdaa8d"
+PROGRESS_PROGRAM_PATH="src/JSRF/Effect/ModelShaders.cpp"
+def progress_program_words(source):
+    arrays=list(re.finditer(r"^DWORD\s+g_plainProgram0\[(\d+)\]\s*=\s*\{([^}]*)\};",source,re.MULTILINE))
+    if len(arrays)!=1:
+        raise ShaderError("g_plainProgram0: attesa una definizione originale")
+    match=arrays[0]
+    tokens=[t.strip() for t in match.group(2).split(",")]
+    if tokens and not tokens[-1]:tokens.pop()
+    if any(not re.fullmatch(r"(?:0x[0-9a-fA-F]+|[0-9]+)",t) for t in tokens):
+        raise ShaderError("g_plainProgram0: token numerico inatteso")
+    words=[int(t,16 if t.startswith("0x") else 10) for t in tokens]
+    if int(match.group(1))!=50 or len(words)!=50 or any(w>0xffffffff for w in words) or words[0]!=0x000c2078 or words[-1]!=0:
+        raise ShaderError("g_plainProgram0: lunghezza/header originali inattesi")
+    program_id=0xcbf29ce484222325
+    for w in words[1:49]:program_id=((program_id^w)*0x100000001b3)&0xffffffffffffffff
+    if program_id!=0x220b221d34e309f7:
+        raise ShaderError("g_plainProgram0: ID numerico originale inatteso")
+    return words
+
+def stage_progress_program(repo,tmp):
+    # Il gitlink e HEAD della submodule devono corrispondere al pin verificato.
+    sub=repo/"Jet2Decomp"
+    gitlink=run(["git","-C",repo,"ls-tree","HEAD","Jet2Decomp"]).split()
+    if gitlink!=["160000","commit",PROGRESS_ORIGINAL_PIN,"Jet2Decomp"] or run(["git","-C",sub,"rev-parse","HEAD"]).strip()!=PROGRESS_ORIGINAL_PIN:
+        raise ShaderError("gitlink Jet2Decomp non corrisponde al pin del programma progress")
+    source=run(["git","-C",sub,"show",f"HEAD:{PROGRESS_PROGRAM_PATH}"])
+    if (sub/PROGRESS_PROGRAM_PATH).read_text()!=source:
+        raise ShaderError("sorgente ModelShaders.cpp modificato rispetto al gitlink")
+    words=progress_program_words(source)
+    (tmp/"progress_vertex_program.inc").write_text(
+        "// Derivato dalla definizione originale g_plainProgram0, pin verificato.\n"
+        "static constexpr DWORD progressVertexProgram[]={"+",".join(f"0x{v:08x}" for v in words)+"};\n")
+
 def export_sources(repo,cxx,tmp,source_dir):
     host=repo/"host"
+    stage_progress_program(repo,tmp)
     source=(host/"shaders.cpp").read_text()
     # host.h contiene dipendenze del titolo che qui non servono; il
     # generatore effettivo è identico (solo include rimosso).

@@ -2212,6 +2212,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Cache DXC ufficiale
         uses: actions/cache/restore@v4
         with:
@@ -2224,7 +2226,7 @@ jobs:
           path: |
             ${{ runner.temp }}/shader-audit
             ${{ runner.temp }}/jet2-shader-pack
-          key: jet2-shaderpack-v2-xsdk6fc921-v4x077b5e-dxcf2213d-${{ hashFiles('host/shaders.cpp','host/shaderlist.h','host/device.cpp','ports/xbox360/gpu/compile_hlsl_xenos.py','ports/xbox360/gpu/audit_listed_shaders.py','ports/xbox360/gpu/pack_shader_catalog.py','ports/xbox360/gpu/shader_audit_export.cpp','ports/xbox360/gpu/shader_audit_windows.hpp') }}
+          key: jet2-shaderpack-v2-xsdk6fc921-v4x077b5e-dxcf2213d-${{ hashFiles('host/shaders.cpp','host/shaderlist.h','host/device.cpp','Jet2Decomp/src/JSRF/Effect/ModelShaders.cpp','ports/xbox360/gpu/compile_hlsl_xenos.py','ports/xbox360/gpu/audit_listed_shaders.py','ports/xbox360/gpu/pack_shader_catalog.py','ports/xbox360/gpu/shader_audit_export.cpp','ports/xbox360/gpu/shader_audit_windows.hpp') }}
       - name: Installa strumenti host e SDK fissato
         if: steps.shader-pack-cache.outputs.cache-hit != 'true'
         shell: bash

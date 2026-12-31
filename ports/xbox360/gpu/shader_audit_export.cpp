@@ -2,6 +2,7 @@
 #include "xd3d.h"
 #include "snow.h"
 #include "shaderlist.h"
+#include "progress_vertex_program.inc"
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -82,5 +83,24 @@ int main(int argc,char** argv) {
        ~stageCrc!=UINT32_C(0xbdb4bf81))
         throw std::runtime_error("CStage pixel source differs from observed guest lookup");
     save("ps",unsigned(LISTED_PIXEL_COUNT),stageSource);
+    // Primo draw progress di CPlayDemo, run 52955761641 job 163958334030: programma
+    // g_plainProgram0 (12 istruzioni) e mask 0x0007 osservata dal guest.
+    // Header generato dal gitlink originale, nessuna duplicazione del programma.
+    static_assert(std::size(progressVertexProgram)==50);
+    static_assert(progressVertexProgram[0]==0x000c2078);
+    const auto progressSource=ProgramVertexSource(progressVertexProgram+1,progressVertexProgram[0]>>16,0x0007);
+    std::uint64_t progressHash=UINT64_C(0xcbf29ce484222325);
+    std::uint32_t progressCrc=UINT32_C(0xffffffff);
+    for(char ch:progressSource) {
+        const auto b=std::uint8_t(ch);
+        progressHash=(progressHash^b)*UINT64_C(0x100000001b3);
+        progressCrc^=b;
+        for(unsigned j=0;j<8;++j)
+            progressCrc=(progressCrc>>1)^(progressCrc&1?UINT32_C(0xedb88320):0);
+    }
+    if(progressSource.size()!=5133||progressHash!=UINT64_C(0xcacd664237aa095f)||
+       ~progressCrc!=UINT32_C(0x6e7d1362))
+        throw std::runtime_error("CProgress vertex source differs from observed guest lookup");
+    save("vs",unsigned(std::size(LISTED_VERTICES)),progressSource);
     return inventory?0:6;
 }

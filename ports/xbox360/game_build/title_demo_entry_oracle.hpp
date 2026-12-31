@@ -103,6 +103,12 @@ inline bool owners_gone(){
         !g_lpActMan->GetAction(eACTID_TITLESCREEN);
 }
 } // namespace title_demo_entry
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+#ifndef JET2_SYNTHETIC_TITLE_MENU_INPUT
+#error "Story gate requires original menu input and palette"
+#endif
+#include "title_story_oracle.hpp"
+#endif
 
 // Contratto: 0 soltanto dopo termine naturale della demo, owner morti,
 // resource manager svuotato. Il caller rilascia poi i preload residui.
@@ -129,7 +135,12 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
 #endif
 #ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
     if(file->entries[0].cameras[0].frames!=jet2_title_menu_input::duration)return fail(94,"menu camera duration");
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+    if(!jet2_title_story::fixture_ready())return fail(98,"story fixture marker");
+    jet2_title_story::Selection selection;
+#else
     jet2_title_menu_input::Observation menu;
+#endif
 #endif
     // La coda originale di TITLE residente deve riutilizzare i puntatori.
     auto** models=title->models;auto** motions=title->motions;
@@ -157,6 +168,9 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
     int menuProgressSamples=0;
 #endif
     unsigned lastTitleFrames=0,lastTimer=0;
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+    bool seenDemoRetired=false;
+#endif
     for(unsigned tick=0;tick<1200;++tick){
 #if defined(JET2_SYNTHETIC_TITLE_VISUAL) || defined(JET2_SYNTHETIC_TITLE_MENU_INPUT)
         const auto beforeVisualFrame=HostFrameNumber();
@@ -199,7 +213,11 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
         // Il primo tick senza manager deve essere quello di uscita naturale.
         if(!mgr){
             if(!owners_gone()||!seen2||!seenMusicRequest||!seenMusicReady||!seenEntry||
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+               !seenReadyCamera||!seenTitleTick||!seenSamples||seenTimerZero||!seenDemoRetired||!selection.complete()||
+#else
                !seenReadyCamera||!seenTitleTick||!seenSamples||!seenTimerZero||
+#endif
                (seq->m_NextMethod!=eSEQUENCE_WaitEndTitle&&seq->m_NextMethod!=eSEQUENCE_SwitchAfterTitle))
                 return fail(68,"premature manager retirement");
             if(FileCheck(eFILETYPE_TITLE,0)||g_stageRegions.visuals||g_missionGeometry||g_graphSearch)
@@ -207,6 +225,15 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
 #ifdef JET2_SYNTHETIC_TITLE_REPLAY
             if(!replay.complete())return fail(87,"replay not complete");
 #endif
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+            // Con chosen=1 il destructor non ferma la musica. Non liberare
+            // le risorse demo: la sequenza originale New Game lo fa al 14.
+            if(HostFrameNumber()==firstFrame||!FileCheck(eFILETYPE_MISSIONBIN,0x5A)||
+               !FileCheck(eFILETYPE_MISSIONDAT,0x5A)||!FileCheck(eFILETYPE_STAGE1,0x10000)||!g_ResourceManager.m_lpFront)
+                return fail(99,"selected demo resource ownership before sequence14");
+            jet2_core_log("JET2_TITLE_STORY TITLE_RETIRED: real title/mission/camera/manager destructors, old resources left for sequence14");
+            return jet2_title_story::after_title_retired(seq,selection);
+#else
             // CTitleScreen::~ con chosen=0 chiama FadeOutMusic(0), non forzare lo stop.
             if(audio->musicState!=0||audio->currentSongId!=-1||
                audio_snapshot(audio->handles[0]).state!=0||audio_snapshot(audio->handles[1]).state!=0)
@@ -235,6 +262,7 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
             jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RETIRED: timer zero, original title/mission/camera/manager destructors, ADX stopped");
             jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY RELEASE: original resource manager drained; residual preloads remain with caller");
             return 0;
+#endif
         }
         if(seq->m_NextMethod!=eSEQUENCE_WaitEndTitle&&seq->m_NextMethod!=eSEQUENCE_SetMethodAfterTitle)
             return fail(73,"unexpected sequence");
@@ -250,8 +278,24 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY DEMO: real CPlayDemo, resident title retained");
             }
         }
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+        if(!demo&&mission){
+            // Il manager padre vede ancora CPlayDemo nel tick di DeleteDemoWhenReady;
+            // al tick dopo endTitleDemo elimina DM+missione. Il sibling resta vivo una volta.
+            if(seenDemoRetired||!selection.chosen||mission!=oldMission||camera||host||screen||
+               manager->execSwitchValue!=0x14||!manager->titleFileLoaded||!FileCheck(eFILETYPE_TITLE,0)||
+               !FileCheck(eFILETYPE_MISSIONBIN,0x5A)||!FileCheck(eFILETYPE_STAGE1,0x10000))
+                return fail(99,"unexpected selected demo retirement gap");
+            seenDemoRetired=true;
+            jet2_core_log("JET2_TITLE_STORY DEMO_RETIRED: one natural sibling mission tick before manager retirement");
+        }
+#endif
         if(mission){
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+            if((!demo&&!seenDemoRetired)||mission->missionId!=0x5A||mission->m_lpParent!=manager||
+#else
             if(!demo||mission->missionId!=0x5A||mission->m_lpParent!=manager||
+#endif
                (oldMission&&mission!=oldMission))
                 return fail(76,"actual mission identity");
             oldMission=mission;
@@ -266,6 +310,13 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 jet2_core_log("JET2_SYNTHETIC_TITLE_DEMO_ENTRY SETUP2: mission 0x5A and stage 0x10000, wait original music");
             }
         }
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+        // setMusic(30,0) avviene nello stesso Exec0 in cui chosen=1,
+        // prima che Selection osservi il nuovo stato dopo RunFrame.
+        if(selection.chosen){if(const auto* issue=selection.observe_cue(audio))return fail(100,issue);}
+        else if(!(selection.sent&&screen&&screen->chosen))
+        {
+#endif
 #ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
         if(seenMusicReady&&demo&&demo->timer>0&&audio->musicState!=2){
             const auto snap=audio->musicAdxType>=0&&audio->musicAdxType<=1?audio_snapshot(audio->handles[audio->musicAdxType]):AudioSnapshot{};
@@ -274,6 +325,7 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 tick,demo->timer,audio->musicState,audio->currentSongId,snap.state,snap.samples,snap.rate,snap.buffered,snap.error);
             jet2_core_log(detail);return fail(80,"menu ADX ceased while timer positive");
         }
+
 #endif
         if(audio->musicState==1||audio->musicState==2){
             if(!seen2||audio->currentSongId!=0||audio->musicAdxType<0||audio->musicAdxType>1||
@@ -310,6 +362,9 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
                 if(snap.rate==48000)previousSamples=snap.samples;
             }
         }
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+        } // Audio titolo fino alla vera selezione; poi cue30.
+#endif
         if(demo&&demo->index==1){
             if(!seenEntry){
                 if(!seen2||!seenMusicReady||!mission||mission->setupProgress!=3||
@@ -356,8 +411,20 @@ inline int check_title_demo_entry(CActSequence* seq,CMissionManager* manager){
             return fail(93,issue);
 #endif
 #ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+        if(const char* issue=selection.inspect(screen,beforeVisualFrame,beforeVisualSerial,demo?demo->timer:0))return fail(96,issue);
+        if(selection.chosen&&!selection.titleAudioVerified){
+            if(!demo||menuLiveTicks!=JET2_TITLE_DEMO_TEST_DURATION-demo->timer||menuProgressSamples<=0)
+                return fail(80,"title ADX not live through pre-selection ticks");
+            selection.titleAudioVerified=true;
+            char detail[150];std::snprintf(detail,sizeof detail,
+                "JET2_TITLE_STORY TITLE_AUDIO: continuous ticks=%u rate=48000 samples=%d before New Game",menuLiveTicks,menuProgressSamples);
+            jet2_core_log(detail);
+        }
+#else
         if(const char* issue=menu.inspect(screen))return fail(96,issue);
         if(const char* issue=menu.inspect_pixels(screen,beforeVisualFrame,beforeVisualSerial))return fail(97,issue);
+#endif
 #endif
         Sleep(1);
     }

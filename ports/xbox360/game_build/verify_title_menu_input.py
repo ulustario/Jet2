@@ -3,6 +3,8 @@
 import argparse
 import math
 import tempfile
+import subprocess
+import sys
 import re
 from pathlib import Path
 ROW=re.compile(r"JET2_TITLE_MENU_INPUT STEP phase=(\d+) frame=(\d+) state=(\d+) cursor=(\d+) "
@@ -128,6 +130,18 @@ def selftest():
             (d/FILES[i]).write_bytes(HEADER+img)
             pixel_lines.append(f"JET2_TITLE_MENU_INPUT PIXELS phase={i} cursor={cursor} frame={rows[(4,6,8)[i]][1]} serial={100+i} checked=9216 errors=0")
         verify_pixels(pixel_lines,rows,d)
+        # Verifica anche il vero entry point usato da Actions, non soltanto
+        # le funzioni chiamate direttamente dal selftest.
+        log=d/"synthetic-selftest.log"
+        log.write_text("\n".join(valid+pixel_lines)+"\n",encoding="utf-8")
+        cli=[sys.executable,str(Path(__file__).resolve()),"--log",str(log),"--dir",str(d)]
+        result=subprocess.run(cli,check=True,capture_output=True,text=True)
+        if "JET2_TITLE_MENU_INPUT_ORACLE PASS" not in result.stdout:raise AssertionError("CLI did not verify fixtures")
+        missing=subprocess.run(cli[:-2],capture_output=True,text=True)
+        if missing.returncode!=2 or "--log and --dir required" not in missing.stderr:raise AssertionError("CLI accepted missing --dir")
+        log.write_text("\n".join(valid[:-1]+pixel_lines)+"\n",encoding="utf-8")
+        invalid=subprocess.run(cli,capture_output=True,text=True)
+        if invalid.returncode==0 or "missing original material release" not in invalid.stderr:raise AssertionError("CLI accepted missing release")
         for bad in (pixel_lines[:-1], [pixel_lines[0],pixel_lines[1].replace("serial=101","serial=100"),pixel_lines[2]],
                     [pixel_lines[0],pixel_lines[1].replace("cursor=2","cursor=0"),pixel_lines[2]]):
             try:verify_pixels(bad,rows,d)
@@ -143,6 +157,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--selftest",action="store_true")
     p.add_argument("--log",type=Path)
+    p.add_argument("--dir",type=Path)
     args=p.parse_args()
     if args.selftest:selftest()
     else:

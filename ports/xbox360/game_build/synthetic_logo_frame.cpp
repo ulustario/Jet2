@@ -97,7 +97,11 @@ int finish(int code,const char* msg) {
         jet2_core_log("JET2_TITLE_VISUAL PASS: original animated title slot3, two poses, clean shutdown");
 #endif
 #ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
+#ifdef JET2_SYNTHETIC_TITLE_STORY
+        jet2_core_log("JET2_TITLE_STORY SHUTDOWN: original New Game return and final native lifecycle clean");
+#else
         jet2_core_log("JET2_TITLE_MENU_INPUT PASS: original pad edges, menu state/cursor, material release and clean shutdown");
+#endif
 #endif
 #ifdef JET2_SYNTHETIC_TITLE_REPLAY
         jet2_core_log("JET2_TITLE_REPLAY PASS: actual player replay, title lifecycle and clean shutdown");

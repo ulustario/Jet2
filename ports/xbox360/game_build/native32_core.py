@@ -2,6 +2,19 @@
 from native32_math import one
 
 def apply_core_fixups(rel, data):
+    if rel=="JSRF/Input/PadHost.cpp":
+        # DIJOYSTATE.rgbButtons sono dodici byte. PadState li espone come
+        # tre int: sull'Xbox originale LE i bit conservano il significato,
+        # ma su PPC BE la lettura diretta inverte i byte in ogni parola.
+        # Non cambiare il tracker (che usa i singoli byte), né assi/POV.
+        text=data.decode("latin-1").replace("\r\n","\n")
+        text=one(text,'#include "PadHost.hpp"','#include "PadHost.hpp"\n#include "native_pad_words.hpp"')
+        for name in ("c","b","a"):
+            text=one(text,f"int {name} = pad->buttons{name.upper()};",
+                f"UINT {name} = jet2::xbox360::LegacyPadWord(&pad->buttons{name.upper()});")
+        text=one(text,"((pad->buttonsB >> 16) & 0xFF)","((b >> 16) & 0xFF)")
+        text=one(text,"((pad->buttonsB >> 24) & 0xFF)","((b >> 24) & 0xFF)")
+        return text.encode("latin-1")
     if rel=="JSRF/Player/PlayerParams.cpp":
         # InitKeys rifiuta indirizzi non multipli di 16. Allineare le
         # definizioni evita copie e mantiene i punti originali per tutti i player.

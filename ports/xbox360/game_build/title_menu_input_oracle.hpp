@@ -13,6 +13,8 @@
 extern "C" void jet2_core_log(const char*);
 extern "C" int TitleMenuPadSet(unsigned);
 extern "C" unsigned TitleMenuPadReads();
+extern "C" unsigned TitleMenuPadButtons();
+extern "C" unsigned TitleMenuPadPacket();
 extern UINT g_materialRefs[0x1000];
 extern "C" bool Jet2ReadStageCapture(std::uint64_t,void*,size_t);
 extern "C" std::uint64_t Jet2StageCaptureSerial();
@@ -44,7 +46,7 @@ constexpr Step expected[]={
 struct Observation {
     unsigned phase=0,lastFrame=0,lastReads=0;
     CTitleScreen* owner=nullptr;
-    bool finished=false;
+    bool finished=false,primed=false;
     int materials[3]={-1,-1,-1};
     DWORD observedColors[3]{};
     bool materialRegistered=false;
@@ -89,7 +91,19 @@ struct Observation {
                g_inputs[0].pressedButtonMask)return "title menu changed after script";
             return nullptr;
         }
-        if(!phase&&screen->state<2)return nullptr;
+        if(!phase&&screen->state<2){
+            // PollDevices copia il DIJOYSTATE precedente nel tracker (ReadDevices),
+            // POI RefreshDevices chiama CGamepad::Poll. Un pacchetto XAM
+            // entra quindi nel gioco al tick successivo. Lo anticipiamo
+            // al frame61 naturale, senza anticipare lo stato del titolo.
+            if(screen->state==1&&screen->frameCount==61&&!primed){
+                if(g_inputs[0].downButtonMask||g_inputs[0].heldButtonMask||TitleMenuPadButtons()||TitleMenuPadPacket()||!TitleMenuPadSet(1))
+                    return "title menu physical Start prime";
+                primed=true;jet2_core_log("JET2_TITLE_MENU_INPUT PRIME: frame61 physical Start queued, tracker one tick behind");
+            }
+            return nullptr;
+        }
+        if(!primed)return "missing native tracker prime";
         const auto e=expected[phase];
         const auto& input=g_inputs[0];
         const unsigned readCount=TitleMenuPadReads();
@@ -99,6 +113,21 @@ struct Observation {
             phase,screen->frameCount,screen->state,screen->menuCursor,input.pressedButtonMask,input.heldButtonMask,
             input.releasedButtonMask,screen->menuFrames,screen->lastDirection,readCount);
         jet2_core_log(line);
+        // raw DIJOYSTATE traccia ANCHE il confine: Start fisico è byte8,
+        // A fisico è byte0 (mask4), le parole native PPC sono normalizzate
+        // solo in PadHost. XAM deve essere un pacchetto davanti al tracker.
+        const auto& pad=g_lpMusashi->controllers[0];
+        const auto* rawA=reinterpret_cast<const unsigned char*>(&pad.buttonsA);
+        const auto* rawC=reinterpret_cast<const unsigned char*>(&pad.buttonsC);
+        constexpr unsigned boundary[]={0,0x10,2,1};
+        const unsigned packet=TitleMenuPadPacket(),buttons=TitleMenuPadButtons();
+        char rawLine[230];std::snprintf(rawLine,sizeof rawLine,
+            "JET2_TITLE_MENU_INPUT RAW phase=%u frame=%u packet=%u boundary=%u trackerStart=%u trackerA=%u hat=%d down=%u armed=%u",
+            phase,screen->frameCount,packet,buttons,unsigned(rawC[0]),unsigned(rawA[0]),pad.hat,input.downButtonMask,input.armedButtonMask);
+        jet2_core_log(rawLine);
+        const int wantHat=e.held==0x2000?18000:e.held==0x1000?0:-1;
+        if(packet!=(phase<8?phase+1:8)||buttons!=boundary[e.next]||rawC[0]!=(e.held==1?0x80:0)||rawA[0]||pad.hat!=wantHat||input.armedButtonMask!=0xFFFFFFFFu)
+            return "original XAM/tracker one-tick raw packet or armed mask";
         constexpr unsigned stateFrames[]={0,0,1,0,1,0,1,0,1};
         if(screen->frameCount!=62+phase||screen->animFrame!=1.0f||screen->stateFrames!=stateFrames[phase]||
            screen->directionFrames!=0||screen->state!=e.state||screen->menuCursor!=e.cursor||screen->menuFrames!=e.menuFrames||
@@ -114,7 +143,8 @@ struct Observation {
               unsigned(observedColors[0]),unsigned(observedColors[1]),unsigned(observedColors[2]));
             jet2_core_log(palette);
         }
-        if(!TitleMenuPadSet(e.next))return "invalid XAM script action";
+        const unsigned next=phase+1<sizeof expected/sizeof expected[0]?expected[phase+1].next:0;
+        if(!TitleMenuPadSet(next))return "invalid next XAM packet";
         lastFrame=screen->frameCount;lastReads=readCount;
         finished=++phase==sizeof expected/sizeof expected[0];
         if(finished)jet2_core_log("JET2_TITLE_MENU_INPUT STATE: natural PressStart and menu cursor roundtrip, no selection");

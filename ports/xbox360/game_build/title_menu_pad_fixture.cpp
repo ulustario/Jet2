@@ -14,7 +14,7 @@ int TitleMenuPadSet(unsigned action){
     uint16_t buttons=0;
     switch(action){
     case 0:break;
-    case 1:buttons=INPUT_GAMEPAD_A;break;
+    case 1:buttons=INPUT_GAMEPAD_START;break;
     case 2:buttons=INPUT_GAMEPAD_DPAD_DOWN;break;
     case 3:buttons=INPUT_GAMEPAD_DPAD_UP;break;
     default:return 0;
@@ -23,6 +23,8 @@ int TitleMenuPadSet(unsigned action){
     return 1;
 }
 unsigned TitleMenuPadReads(){return reads;}
+unsigned TitleMenuPadButtons(){return pad.gamepad.buttons;}
+unsigned TitleMenuPadPacket(){return pad.packet_number;}
 uint32_t __wrap_XamInputGetState(uint32_t user,uint32_t,INPUT_STATE* state){
     if(user>=4||!state)return ERROR_INVALID_PARAMETER;
     std::memset(state,0,sizeof *state);

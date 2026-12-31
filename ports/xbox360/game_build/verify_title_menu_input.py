@@ -7,6 +7,10 @@ import re
 from pathlib import Path
 ROW=re.compile(r"JET2_TITLE_MENU_INPUT STEP phase=(\d+) frame=(\d+) state=(\d+) cursor=(\d+) "
                r"press=(\d+) held=(\d+) release=(\d+) menu=(\d+) direction=(\d+) reads=(\d+)")
+PRIME="JET2_TITLE_MENU_INPUT PRIME: frame61 physical Start queued, tracker one tick behind"
+RAW=re.compile(r"JET2_TITLE_MENU_INPUT RAW phase=(\d+) frame=(\d+) packet=(\d+) boundary=(\d+) trackerStart=(\d+) trackerA=(\d+) hat=(-?\d+) down=(\d+) armed=(\d+)")
+BOUNDARY=(16,0,16,0,2,0,1,0,0)
+HATS=(-1,-1,-1,-1,-1,18000,-1,0,-1)
 MATERIAL=re.compile(r"JET2_TITLE_MENU_INPUT MATERIAL phase=(\d+) cursor=(\d+) slots=(\d+),(\d+),(\d+) colors=([0-9a-f]{8}),([0-9a-f]{8}),([0-9a-f]{8})",re.I)
 RELEASE="JET2_TITLE_MENU_INPUT RELEASE: all three original material ownership slots retired"
 PIXELS=re.compile(r"JET2_TITLE_MENU_INPUT PIXELS phase=(\d+) cursor=(\d+) frame=(\d+) serial=(\d+) checked=(\d+) errors=(\d+)")
@@ -68,6 +72,13 @@ def verify(lines):
         if phase!=step or frame!=prev_frame+1 or reads<=prev_reads or tuple(data)!=expected:
             raise ValueError(f"wrong original state/input/cursor at phase {step}: {rows[step]}")
         prev_frame,prev_reads=frame,reads
+    if sum(PRIME in line for line in lines)!=1:raise ValueError("missing exact physical Start prime at frame61")
+    raw=[tuple(map(int,m.groups())) for line in lines if (m:=RAW.search(line))]
+    if len(raw)!=9:raise ValueError("missing actual XAM/raw tracker samples")
+    for i,(phase,frame,packet,boundary,start,a,hat,down,armed) in enumerate(raw):
+        held=EXPECT[i][3]
+        if (phase,frame,packet,boundary,start,a,hat,down,armed)!=(i,rows[i][1],min(i+1,8),BOUNDARY[i],128 if held==1 else 0,0,HATS[i],held,0xFFFFFFFF):
+            raise ValueError(f"physical packet/tracker latency mismatch at phase {i}: {raw[i]}")
     palette=[m.groups() for line in lines if (m:=MATERIAL.search(line))]
     if len(palette)!=6:raise ValueError("missing actual menu material samples")
     previous_slots=None
@@ -84,6 +95,9 @@ def verify(lines):
 def selftest():
     valid=[f"JET2_TITLE_MENU_INPUT STEP phase={i} frame={62+i} state={s} cursor={c} press={p} held={h} release={r} menu={m} direction={d} reads={100+i*3}"
            for i,(s,c,p,h,r,m,d) in enumerate(EXPECT)]
+    valid.append(PRIME)
+    for i,(_,_,_,held,*_) in enumerate(EXPECT):
+        valid.append(f"JET2_TITLE_MENU_INPUT RAW phase={i} frame={62+i} packet={min(i+1,8)} boundary={BOUNDARY[i]} trackerStart={128 if held==1 else 0} trackerA=0 hat={HATS[i]} down={held} armed=4294967295")
     for i,(_,cursor,*_) in enumerate(EXPECT[3:],3):
         colors=",".join(f"{(0xFFFFA000 if j==cursor else 0xFF646464):08x}" for j in range(3))
         valid.append(f"JET2_TITLE_MENU_INPUT MATERIAL phase={i} cursor={cursor} slots=2,3,7 colors={colors}")
@@ -93,7 +107,11 @@ def selftest():
                     valid[:1]+[valid[1].replace("press=1","press=0")]+valid[2:],
                     [re.sub(r"reads=\d+","reads=100",r) for r in valid],
                     [r.replace("slots=2,3,7","slots=2,2,7") for r in valid],
-                    [r.replace("ffffa000","ffffffff") for r in valid]):
+                    [r.replace("ffffa000","ffffffff") for r in valid],
+                    [r for r in valid if r!=PRIME],
+                    [r.replace("boundary=16","boundary=4096") for r in valid],
+                    [r.replace("trackerStart=128","trackerStart=0") for r in valid],
+                    [r.replace("armed=4294967295","armed=0") for r in valid]):
         try:verify(invalid)
         except ValueError:continue
         raise AssertionError("oracle accepted incorrect title input sequence")

@@ -2,11 +2,11 @@
 
 ## Preparazione e motivazione
 
-Gate isolato, integrato in un candidato trattenuto per una futura prova PowerPC/Xenia. Non
+Gate isolato: prima esecuzione PowerPC/Xenia B50 fallita sul primo ingresso Start; candidato di correzione in verifica host, nuova prova runtime pendente. Non
 sostituisce il test replay neutro/di movimento né il test visivo del titolo.
 I sorgenti sono quelli del progetto originale adattato: CTitleScreen
 WaitOneSecond (61 tick), PlayAnimationForward, WaitForPress (state2,
-A verso state3) e PulsePressStart (A verso state4); RunTitleMenu legge
+Start verso state3) e PulsePressStart (Start verso state4); RunTitleMenu legge
 i fronti/held in g_inputs, salta il cursore1 se saveExists è falso,
 e non conferma alcuna scelta se si preme solo su/giù.
 
@@ -42,11 +42,27 @@ Il pad0 risulta connesso neutro fin dal boot, necessario perché
 CreateControllerManager salva il connectedMask; nessun altro pad.
 Il test non scrive g_inputs, stato titolo, cursore, globals o timer.
 
-La fixture emette un pacchetto A, rilascio, A, rilascio, D-pad DOWN,
-rilascio, D-pad UP e rilascio. L'oracolo attende state2 realmente raggiunto
+La fixture emette un pacchetto Start fisico, rilascio, Start, rilascio, D-pad DOWN,
+rilascio, D-pad UP e rilascio. B50 su Xenia (run52975176421, job164023164256) aveva confermato fase0
+frame62 state2 ma fase1 frame63 ancora neutra (letture XAM 10144→10148,
+exit96), senza raggiungere la palette. Due problemi confermati nel sorgente:
+`CMGameInput8::PollDevices` esegue ReadDevices (copia DIJOYSTATE precedente
+nel tracker) prima di RefreshDevices/ReacquireDevice/CGamepad::Poll; il
+tracker conserva quindi un tick di latenza originale. Si anticipa il primo
+pacchetto XAM a frame61 naturale e ogni successivo un tick prima, senza
+modificare l'ordine del polling o scrivere nello stato di gioco. Le nove
+transizioni reali restano identiche frame62..70. Inoltre `PadState.buttonsA/B/C`
+sono viste di 12 byte rgbButtons: su PPC BE vanno ricostruite come parole
+LE nella sola lettura PadHost, senza toccare tracker/assi/POV. I trigger
+usano la parola B normalizzata. Start fisico (byte8) equivale al bit1
+previsto da WaitForPress; A fisico (byte0) equivale al bit4, non al bit1.
+Il log RAW verifica pacchetto XAM n+1, trackerStart/hat e down/armed; la
+fixture non forza stato, input o palette. Il test host verifica il vero
+PadHost con tutti i 12 byte, press/hold/release, due trigger e assi/POV.
+L'oracolo attende state2 realmente raggiunto
 dall'animazione (non HostTitleSkipPress o HostTitleChoice), esattamente al frame62 (61 tick WaitOneSecond + motion a due frame);
-poi ogni pacchetto cambia soltanto lo stato al confine XAM prima del prossimo
-RunFrame. Controlla dopo ogni tick fronti press/held/release, letture
+poi ogni pacchetto cambia soltanto lo stato al confine XAM, mantenendo
+la latenza originale di un tick. Controlla dopo ogni tick fronti press/held/release, letture
 effettive XAM, stato 2→3→4, stateFrames, directionFrames, menuFrames, ultimo movimento e cursor 0→2→0
 con saveExists=false. Deve restare state4, cursor0, chosen=false
 fino al termine naturale della demo. Controlla prima i tre handle
@@ -77,8 +93,9 @@ fisico o l'aspetto del menu reale.
    JET2_LOGO_TITLE_HANDOFF, JET2_SYNTHETIC_TITLE_DEMO_ENTRY e
    JET2_SYNTHETIC_TITLE_MENU_INPUT; senza REPLAY e senza MOVEMENT.
 2. Aggiungere `title_menu_pad_fixture.cpp` al target, link flags
-   `-Wl,--wrap=XamInputGetState -Wl,--wrap=XamInputSetState`, senza
-   modificare gli archivi originali condivisi. Mantenere V4X offscreen.
+   `-Wl,--wrap=XamInputGetState -Wl,--wrap=XamInputSetState`, limitati al
+   target prova. La normalizzazione byte PadHost è la correzione PPC
+   condivisa separata; niente modifiche desktop. Mantenere V4X offscreen.
 3. Guardare l'include title_menu_input_oracle.hpp e fixture_ready()
    in title_demo_entry_oracle.hpp; durata 180 solo sotto macro nuova
    (tutti e tre controlli entry.frames, timer iniziale e lastTimer);
@@ -98,6 +115,13 @@ fisico o l'aspetto del menu reale.
    le correzioni shader di state1/2, ma non prova da solo il menu.
 
 Host: parser prova soltanto formato demo/camera/preset e negativi;
-Il parser verifica anche i 15 materiali effettivi nei cinque file titolo, inclusi troncamenti, winding dei 7 modelli e frustum del titolo. Il test pad prova porta0, A/D-pad, cambio pacchetto, assenza altre porte
+Il parser verifica anche i 15 materiali effettivi nei cinque file titolo, inclusi troncamenti, winding dei 7 modelli e frustum del titolo. Il test pad prova porta0, Start/D-pad, cambio pacchetto, assenza altre porte
 e parametri invalidi; selftest oracolo respinge ordine/fronti/cursor
 errati, letture non progredenti, palette PPM errate/nere e seriali duplicati. Verifiche target/interfaccia da fare.
+
+Nota per il futuro gate movimento live: `host/xbox360/input.cpp::to_xpad`
+applica la deadzone/rimappatura legacy (`stickDead=20`, soglia iniziale .36)
+prima di CGamepad. Per un asse LY XAM 24576 si stima LY legacy 26214,
+DIJOYSTATE Y=-8000, magnitude PadHost circa .701523 e WORD circa45974,
+non il valore ricavato saltando l'adapter. Misurare i valori sul target e
+rispettare la latenza del tracker, senza cambiare la deadzone di produzione.

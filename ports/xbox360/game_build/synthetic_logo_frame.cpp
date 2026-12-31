@@ -95,6 +95,9 @@ int finish(int code,const char* msg) {
         jet2_core_log("JET2_LOGO_HANDOFF PASS: all natural logo states, five sustained screens, terminal black, title manager, clean shutdown");
 #ifdef JET2_SYNTHETIC_TITLE_REPLAY
         jet2_core_log("JET2_TITLE_REPLAY PASS: actual player replay, title lifecycle and clean shutdown");
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+        jet2_core_log("JET2_TITLE_MOVEMENT PASS: actual non-neutral input, player motion and clean shutdown");
+#endif
 #endif
 #elif defined(JET2_LOGO_SUSTAINED_COLD_CACHE)
         jet2_core_log("JET2_LOGO_COLD_CACHE PASS: original preload, builder, fade, sustained stable pixels, clean shutdown");

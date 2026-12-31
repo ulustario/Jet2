@@ -25,6 +25,10 @@ int main(int argc,char** argv){
     auto file=[&](const char* path){return read(root+"/"+path);};
     const auto marker=file("synthetic_title_replay.id");
     assert(std::string(marker.begin(),marker.end())=="JET2_TITLE_REPLAY_FIXTURE_V1\n");
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+    const auto movement=file("synthetic_title_movement.id");
+    assert(std::string(movement.begin(),movement.end())=="JET2_TITLE_MOVEMENT_FIXTURE_V1\n");
+#endif
     auto mission=file("Media/Mission/mssn0090.bin");MissionBinPlan plan{};
     assert(mission_bin_plan(mission.data(),mission.size(),plan));Bytes native(mission.size());
     assert(normalize_mission_bin(mission.data(),mission.size(),plan,native.data()));
@@ -50,7 +54,12 @@ int main(int argc,char** argv){
     assert(view.f32(52+16,coord)&&coord==0.f&&view.f32(52+20,coord)&&coord==-1.f);
     uint16_t records[8]{};assert(demo_input_to_native(demo.data()+104,16,records));
     assert(records[0]==8&&records[4]==(0x8000|12));
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+    assert(records[1]==0x7fff);
+    for(unsigned i=0;i<8;++i)if(i!=0&&i!=1&&i!=4)assert(!records[i]);
+#else
     for(unsigned i=0;i<8;++i)if(i!=0&&i!=4)assert(!records[i]);
+#endif
     assert(!demo_plan(demo.data(),demo.size()-1,d));
     bad=demo;bad[113]=0;assert(!demo_plan(bad.data(),bad.size(),d)); // missing terminal bit
     bad=demo;bad[104]=0;assert(!demo_plan(bad.data(),bad.size(),d)); // zero run length
@@ -62,6 +71,10 @@ int main(int argc,char** argv){
         assert(animation_sections(bytes.data(),bytes.size(),1,2,motions,ca));
         if(!i){assert(ta.data);for(auto id:{0x4C,0x55,0x56,0x105})assert(motions[id].data);}
         else assert(!ta.data);
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+        if(!i)for(auto id:{0x39,0x3A,0x3B,0x3C,0x3D,0x3E,0x41,0x42,0x43,0x44,0x4D,0x4E,0x4F,0x50,0x5D,0x5E})
+            assert(motions[id].data);
+#endif
         assert(!player_parameter_records(bytes.data(),bytes.size()-1,st,ta));
     }
     auto dat=file("Media/Player/Beat.dat");std::vector<PlayerDatRecord> rec;assert(player_dat_records(dat.data(),dat.size(),rec));
@@ -77,5 +90,9 @@ int main(int argc,char** argv){
             for(unsigned k=44;k<w.bytes;++k)assert(bytes[w.fileAt+k]==0);}
         assert(!bank::parse(bytes.data(),bytes.size()-1,waves,want,count));
     }
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+    std::puts("JET2_TITLE_MOVEMENT_FIXTURE_HOST PASS: native command, half-stick then neutral, synthetic skate/coast motions");
+#else
     std::puts("JET2_TITLE_REPLAY_FIXTURE_HOST PASS: native mission resource/CMD72, two neutral runs, player models/stats/motions, silent banks");
+#endif
 }

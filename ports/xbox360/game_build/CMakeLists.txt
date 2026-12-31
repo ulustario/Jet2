@@ -86,6 +86,10 @@ option(JET2_BUILD_SYNTHETIC_BOOT "Prova costruttore reale con font sintetico e b
 option(JET2_BUILD_LEGACY_INPUT_PROBE "Prova le classi input originali al confine XAM scriptato" OFF)
 option(JET2_BUILD_SYNTHETIC_SEQUENCE "Prova Init/ActSequence reale fino a StartBuildCache" OFF)
 option(JET2_BUILD_SYNTHETIC_TITLE_REPLAY "Prova replay CMD72 originale, input e teardown" OFF)
+option(JET2_BUILD_SYNTHETIC_TITLE_MOVEMENT "Prova movimento reale del replay CMD72" OFF)
+if(JET2_BUILD_SYNTHETIC_TITLE_MOVEMENT AND NOT JET2_BUILD_SYNTHETIC_BOOT)
+  message(FATAL_ERROR "Title movement richiede il backend offscreen del costruttore")
+endif()
 if(JET2_BUILD_SYNTHETIC_TITLE_REPLAY AND NOT JET2_BUILD_SYNTHETIC_BOOT)
   message(FATAL_ERROR "Title replay richiede il backend offscreen del costruttore")
 endif()
@@ -412,6 +416,31 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_cache.py" "${_replay_dir}/generate_boot_title_cache.py"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_handoff.py" "${_replay_dir}/verify_logo_handoff.py"
         DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_handoff.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_cache.py" "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_frame.py" jet2_360_synthetic_title_replay "${_replay_dir}/synthetic_title_replay_manifest.json"
+        VERBATIM)
+    endif()
+    if(JET2_BUILD_SYNTHETIC_TITLE_MOVEMENT)
+      # Gate separato: RunFrame originale e cattura della transizione del logo.
+      add_executable(jet2_360_synthetic_title_movement synthetic_logo_frame.cpp native_log.cpp)
+      target_compile_features(jet2_360_synthetic_title_movement PRIVATE cxx_std_17)
+      target_compile_definitions(jet2_360_synthetic_title_movement PRIVATE JET2_XBOX360_TARGET JET2_LOGO_SUSTAINED_COLD_CACHE JET2_LOGO_TITLE_HANDOFF JET2_SYNTHETIC_TITLE_DEMO_ENTRY JET2_SYNTHETIC_TITLE_REPLAY JET2_SYNTHETIC_TITLE_MOVEMENT "__stdcall=" "__cdecl=" "__fastcall=")
+      target_include_directories(jet2_360_synthetic_title_movement PRIVATE "${SOURCE}")
+      target_compile_options(jet2_360_synthetic_title_movement PRIVATE -ffunction-sections -fdata-sections)
+      target_link_libraries(jet2_360_synthetic_title_movement PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services jet2_360_host_renderer_boot jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
+      target_link_options(jet2_360_synthetic_title_movement PRIVATE -Wl,--gc-sections)
+      xsdk_add_xex(jet2_360_synthetic_title_movement NAME "Jet2 native synthetic title movement")
+      jet2_add_bootstrap_symbols(jet2_360_synthetic_title_movement)
+      set(_movement_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-title-movement")
+      add_custom_command(OUTPUT "${_movement_dir}/synthetic_title_movement_manifest.json"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_movement.py" --out "${_movement_dir}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_movement.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_replay.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_player_spawn.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_character_script.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_demo_entry.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_stage_floor.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_stage_visibility.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_logo_frame.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_cache.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_full_preload.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_preload_actors.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_preload.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_mission.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_sequence.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_font.py"
+        VERBATIM)
+      add_custom_target(jet2_360_synthetic_title_movement_bundle
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_title_movement.xex" "${_movement_dir}/jet2_360_synthetic_title_movement.xex"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_frame.py" "${_movement_dir}/verify_logo_frame.py"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_cache.py" "${_movement_dir}/generate_boot_title_cache.py"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_handoff.py" "${_movement_dir}/verify_logo_handoff.py"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/verify_title_movement.py" "${_movement_dir}/verify_title_movement.py"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/verify_title_movement.py" "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_handoff.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_cache.py" "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_frame.py" jet2_360_synthetic_title_movement "${_movement_dir}/synthetic_title_movement_manifest.json"
         VERBATIM)
     endif()
     if(JET2_BUILD_SYNTHETIC_SEQUENCE)

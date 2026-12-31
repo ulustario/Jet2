@@ -2,6 +2,9 @@
 // non cambia input o stato; il caller mantiene il gate ADX/title e teardown.
 #pragma once
 #include "player_spawn_oracle.hpp"
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+#include "title_movement_oracle.hpp"
+#endif
 namespace jet2_title_replay {
 constexpr eACTID inputID=eACTID_PLAYERINPUT_MIN;
 constexpr unsigned firstFrames=8,secondFrames=12;
@@ -11,7 +14,11 @@ inline bool fixture_ready(){
     FILE* f=std::fopen("game:/fixture/synthetic_title_replay.id","rb");
     if(!f)return false;
     bool ok=std::fread(actual,1,sizeof actual,f)==sizeof(expected)-1&&!std::ferror(f)&&!std::memcmp(actual,expected,sizeof(expected)-1);
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+    std::fclose(f);return ok&&jet2_title_movement::fixture_ready();
+#else
     std::fclose(f);return ok;
+#endif
 }
 inline bool empty_scene(){return jet2_spawn_fixture::emptyScene();}
 inline bool valid_preset(const PlayerStart* preset){
@@ -19,7 +26,11 @@ inline bool valid_preset(const PlayerStart* preset){
        preset->startPosition.x!=1.f||preset->startPosition.y!=0.f||preset->startPosition.z!=-1.f)return false;
     const auto* stream=reinterpret_cast<const InputRecord*>(preset->inputRecord);
     return stream[0].frames==firstFrames&&stream[1].frames==(0x8000|secondFrames)&&
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+        stream[0].stickMagnitude==jet2_title_movement::magnitude&&!stream[0].buttons&&!stream[0].stickAngle&&
+#else
         !stream[0].stickMagnitude&&!stream[0].buttons&&!stream[0].stickAngle&&
+#endif
         !stream[1].stickMagnitude&&!stream[1].buttons&&!stream[1].stickAngle;
 }
 inline bool native_command(const MissionBin* bin){
@@ -46,12 +57,20 @@ inline bool loaded(){
        FileGet(eFILETYPE_CURRENT_PLAYER,0,6,0)!=ch->binStats||FileGet(eFILETYPE_CURRENT_PLAYER,0,7,0)!=shared->tables)return false;
     for(int id:{0,1,5,9})if(!ch->models[id]||ch->models[id]!=FileGet(eFILETYPE_CURRENT_PLAYER,0,0,id))return false;
     for(int id:{0x4C,0x55,0x56,0x105})if(!shared->motions[id]||shared->motions[id]!=FileGet(eFILETYPE_CURRENT_PLAYER,0,4,id)||shared->motions[id]->bones!=18||shared->motions[id]->frames!=2)return false;
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+    for(int id:jet2_title_movement::motions)if(!shared->motions[id]||
+        shared->motions[id]!=FileGet(eFILETYPE_CURRENT_PLAYER,0,4,id)||
+        shared->motions[id]->bones!=18||shared->motions[id]->frames!=2)return false;
+#endif
     return true;
 }
 struct Observer{
     CPlayerInput* observedInput=nullptr; CPlayer* observedPlayer=nullptr;
     unsigned frames=0,lastRemaining=0,firstTicks=0,secondTicks=0;
     bool resource=false,first=false,second=false,terminal=false,defaultStats=false,retired=false;
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+    jet2_title_movement::Observation movement;
+#endif
     const int initialCurves=g_cubicCurveCount;
     const float* initialWeights=g_cubicWeights;
     bool setup2(const MissionBin* bin){
@@ -89,7 +108,14 @@ struct Observer{
         if(!jet2_spawn_fixture::finiteVector(p->position)||!jet2_spawn_fixture::finiteValue(p->verticalSpeed)||
            (frames&&!jet2_spawn_fixture::validPose(p->pose)))return "nonfinite actual replay physics/pose";
         const auto* stream=reinterpret_cast<const InputRecord*>(preset->inputRecord);
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+        if(input->lastInput.buttons||input->lastInput.stickAngle||input->buttonMask||input->stickAngle)
+            return "movement unexpected button/angle";
+        if(input->state==6&&(input->lastInput.stickMagnitude||input->stickMagnitude))
+            return "movement terminal input not neutral";
+#else
         if(input->lastInput.buttons||input->lastInput.stickMagnitude||input->lastInput.stickAngle||input->buttonMask||input->stickMagnitude||input->stickAngle)return "replay not neutral";
+#endif
         if(input->state==1){
             if(terminal||!(input->record==stream||input->record==stream+1))return "record outside native preset";
             if(input->atRecordStart){if(first||input->record!=stream)return "record restart";return nullptr;}
@@ -100,16 +126,26 @@ struct Observer{
                 if(second||!left||left>firstFrames||(!first&&left!=firstFrames)||(first&&left+1!=lastRemaining))return "first run count";
                 if(!first){first=true;jet2_core_log("JET2_TITLE_REPLAY RUN0: native preset record[0], frames=8, default stats");}
                 ++firstTicks;
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+                if(const auto* error=movement.inspect(input,p,0,firstTicks))return error;
+#endif
             }else{
                 if(!first||!left||left>secondFrames||(!second&&(lastRemaining!=1||firstTicks!=firstFrames||left!=secondFrames))||(second&&left+1!=lastRemaining))return "second run count";
                 if(!second){second=true;jet2_core_log("JET2_TITLE_REPLAY RUN1: native record pointer +1, frames=12");}
                 ++secondTicks;
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+                if(const auto* error=movement.inspect(input,p,1,secondTicks))return error;
+#endif
             }
             lastRemaining=left;
         }else if(input->state==6){
             if(!second||secondTicks!=secondFrames||input->record!=stream+1||input->recordFramesLeft)return "terminal replay count";
             if(!terminal){
                 if(lastRemaining!=1||!defaultStats||p->stats!=&g_defaultStats)return "terminal transition";
+#ifdef JET2_SYNTHETIC_TITLE_MOVEMENT
+                if(!movement.complete())return "movement incomplete trajectory";
+                jet2_core_log("JET2_TITLE_MOVEMENT TRAJECTORY: original acceleration, ground contact and release deceleration");
+#endif
                 terminal=true;jet2_core_log("JET2_TITLE_REPLAY TERMINAL: state1->6 after exact 8+12 native input ticks");
             }else if(p->stats!=p->characterStats)return "stock stats restore after replay";
         }else return "unexpected replay state";

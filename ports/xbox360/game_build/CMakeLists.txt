@@ -85,6 +85,10 @@ option(JET2_LINK_BOOTSTRAP "Link del main originale con i backend reali" OFF)
 option(JET2_BUILD_SYNTHETIC_BOOT "Prova costruttore reale con font sintetico e backend offscreen" OFF)
 option(JET2_BUILD_LEGACY_INPUT_PROBE "Prova le classi input originali al confine XAM scriptato" OFF)
 option(JET2_BUILD_SYNTHETIC_SEQUENCE "Prova Init/ActSequence reale fino a StartBuildCache" OFF)
+option(JET2_BUILD_SYNTHETIC_LOGO_COLD_CACHE "Prova logo sostenuto e cache originale fredda" OFF)
+if(JET2_BUILD_SYNTHETIC_LOGO_COLD_CACHE AND NOT JET2_BUILD_SYNTHETIC_BOOT)
+  message(FATAL_ERROR "Logo cold cache richiede il backend offscreen del costruttore")
+endif()
 option(JET2_BUILD_SYNTHETIC_LOGO_FRAME "Prova primo logo reale con RunFrame" OFF)
 if(JET2_BUILD_SYNTHETIC_LOGO_FRAME AND NOT JET2_BUILD_SYNTHETIC_BOOT)
   message(FATAL_ERROR "Logo frame richiede il backend offscreen del costruttore")
@@ -301,6 +305,29 @@ if(JET2_LINK_BOOTSTRAP OR JET2_BUILD_SYNTHETIC_BOOT)
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_logo_frame.xex" "${_logo_dir}/jet2_360_synthetic_logo_frame.xex"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_frame.py" "${_logo_dir}/verify_logo_frame.py"
         DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_frame.py" jet2_360_synthetic_logo_frame "${_logo_dir}/synthetic_logo_frame_manifest.json"
+        VERBATIM)
+    endif()
+    if(JET2_BUILD_SYNTHETIC_LOGO_COLD_CACHE)
+      # Gate separato: RunFrame originale e cattura della transizione del logo.
+      add_executable(jet2_360_synthetic_logo_cold_cache synthetic_logo_frame.cpp native_log.cpp)
+      target_compile_features(jet2_360_synthetic_logo_cold_cache PRIVATE cxx_std_17)
+      target_compile_definitions(jet2_360_synthetic_logo_cold_cache PRIVATE JET2_XBOX360_TARGET JET2_LOGO_SUSTAINED_COLD_CACHE "__stdcall=" "__cdecl=" "__fastcall=")
+      target_include_directories(jet2_360_synthetic_logo_cold_cache PRIVATE "${SOURCE}")
+      target_compile_options(jet2_360_synthetic_logo_cold_cache PRIVATE -ffunction-sections -fdata-sections)
+      target_link_libraries(jet2_360_synthetic_logo_cold_cache PRIVATE -Wl,--start-group jet2_game_bootstrap jet2_game_native_data jet2_game_renderer jet2_game_audio jet2_game_audio_cri jet2_game_core jet2_360_native_services jet2_360_host_renderer_boot jet2_360_gpu jet2_360_host_audio ${JET2_BOOTSTRAP_LIBRARIES} -Wl,--end-group)
+      target_link_options(jet2_360_synthetic_logo_cold_cache PRIVATE -Wl,--gc-sections)
+      xsdk_add_xex(jet2_360_synthetic_logo_cold_cache NAME "Jet2 native synthetic logo cold cache")
+      jet2_add_bootstrap_symbols(jet2_360_synthetic_logo_cold_cache)
+      set(_cold_dir "${CMAKE_CURRENT_BINARY_DIR}/synthetic-logo-cold-cache")
+      add_custom_command(OUTPUT "${_cold_dir}/synthetic_logo_frame_manifest.json"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_logo_frame.py" --out "${_cold_dir}" --full-cache
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_logo_frame.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_cache.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_full_preload.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_preload_actors.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_preload.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_mission.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_sequence.py" "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_font.py"
+        VERBATIM)
+      add_custom_target(jet2_360_synthetic_logo_cold_cache_bundle
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/jet2_360_synthetic_logo_cold_cache.xex" "${_cold_dir}/jet2_360_synthetic_logo_cold_cache.xex"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_frame.py" "${_cold_dir}/verify_logo_frame.py"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_cache.py" "${_cold_dir}/generate_boot_title_cache.py"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generate_boot_title_cache.py" "${CMAKE_CURRENT_SOURCE_DIR}/verify_logo_frame.py" jet2_360_synthetic_logo_cold_cache "${_cold_dir}/synthetic_logo_frame_manifest.json"
         VERBATIM)
     endif()
     if(JET2_BUILD_SYNTHETIC_SEQUENCE)

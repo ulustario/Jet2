@@ -13,9 +13,13 @@ def plain(i, color):
     h = bytearray(texture(i)[:32])
     return bytes(h) + struct.pack("<HHI", color, 0, 0)
 
-def generate(base):
+def generate(base, *, full_cache=False):
     # Il generatore Title rifiuta input non vuoto prima di qualsiasi modifica.
-    generate_title(base)
+    if full_cache:
+        from generate_boot_title_cache import generate as generate_cache
+        generate_cache(base)
+    else:
+        generate_title(base)
     fixture = base / "fixture"
     old = section([texture(6), texture(7)])
     new = section([plain(6, 0xF800), plain(7, 0x001F)])
@@ -45,4 +49,6 @@ def generate(base):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out",required=True,type=Path)
-    generate(p.parse_args().out.resolve())
+    p.add_argument("--full-cache", action="store_true", help="use all twelve preload groups and cold cache tables")
+    a=p.parse_args()
+    generate(a.out.resolve(),full_cache=a.full_cache)

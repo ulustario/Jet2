@@ -25,6 +25,8 @@ if (root/"generate_boot_stage_floor.py").exists():
     scripts.append("generate_boot_stage_floor.py")
 
 scripts.append("generate_boot_player_spawn.py")
+scripts.append("generate_boot_title.py")
+scripts.append("generate_boot_logo_frame.py")
 
 def run(script, destination):
     return subprocess.run([sys.executable,"-B",str(root/script),"--out",str(destination)],

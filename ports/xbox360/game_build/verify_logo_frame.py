@@ -41,12 +41,14 @@ def main():
     p.add_argument("--log",type=Path)
     p.add_argument("--dir",type=Path)
     p.add_argument("--selftest",action="store_true")
-    p.add_argument("--midfade-only",action="store_true")
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument("--midfade-only",action="store_true")
+    mode.add_argument("--cold-cache",action="store_true")
     args=p.parse_args()
     if args.selftest: selftest(); return
     if not args.log or not args.dir: p.error("--log and --dir required")
     s=args.log.read_text(encoding="utf-8",errors="replace")
-    matches=re.findall(r"JET2_LOGO_FRAME PIXELS (fade|sustained) alpha=(\d+) ja=([01]) serial=(\d+) checked=(\d+) errors=(\d+)",s)
+    matches=re.findall(r"JET2_LOGO_FRAME PIXELS (fade|sustained|stable) alpha=(\d+) ja=([01]) serial=(\d+) checked=(\d+) errors=(\d+)",s)
     # DbgPrint and stdout can repeat the identical row.
     records={}
     for name,*values in matches:
@@ -54,6 +56,7 @@ def main():
         if name in records and records[name]!=values: raise ValueError("conflicting guest observations")
         records[name]=values
     required={"fade"} if args.midfade_only else {"fade","sustained"}
+    if args.cold_cache: required.add("stable")
     if set(records)!=required: raise ValueError("missing or unexpected genuine fade/sustained observations")
     a,j,serial,n,e=records["fade"]
     if not (96<=a<=160 and serial>0 and e==0): raise ValueError("wrong fade")
@@ -61,6 +64,10 @@ def main():
         b,k,serial2,n2,e2=records["sustained"]
         if not (b==0 and j==k and serial<serial2 and e2==0):
             raise ValueError("wrong chronology / fade")
+    if args.cold_cache:
+        c,l,serial3,n3,e3=records["stable"]
+        if c or l!=j or serial3<=serial2 or e3:
+            raise ValueError("stable repeated frame chronology")
     for mode,(alpha,ja,_,guest_n,_) in records.items():
         n=check((args.dir/f"jet2_logo_{mode}.ppm").read_bytes(),alpha,bool(ja))
         if n!=guest_n: raise ValueError("guest/host pixel count mismatch")

@@ -6,6 +6,9 @@
 #include "title_menu_input_oracle.hpp"
 #include "JSRF/Files/FileManager.hpp"
 #include "JSRF/Files/SaveData.hpp"
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+#include "title_live_story_oracle.hpp"
+#endif
 namespace jet2_title_story {
 constexpr UINT missionId=0x10001,stageId=0x10000,waitFlag=0x1B1;
 inline bool fixture_ready(){
@@ -87,8 +90,8 @@ struct Selection {
             }
             return nullptr;
         }
-        const auto& input=g_inputs[0];
-        const auto& pad=g_lpMusashi->controllers[0];
+        const auto& input=g_inputs[JET2_TITLE_PAD_PORT];
+        const auto& pad=g_lpMusashi->controllers[JET2_TITLE_PAD_PORT];
         const auto* rawA=reinterpret_cast<const unsigned char*>(&pad.buttonsA);
         const auto* rawC=reinterpret_cast<const unsigned char*>(&pad.buttonsC);
         const unsigned packet=TitleMenuPadPacket(),buttons=TitleMenuPadButtons();
@@ -105,11 +108,14 @@ struct Selection {
             if(!screen||screen!=menu.owner||screen->state!=7||!screen->chosen||screen->menuCursor!=0||
                screen->frameCount!=menu.lastFrame+2||input.pressedButtonMask!=1||input.heldButtonMask!=1||
                input.downButtonMask!=1||input.armedButtonMask!=0xFFFFFFFFu||packet!=10||buttons||rawA[0]||rawC[0]!=0x80||pad.hat!=-1||
-               g_inputs[0].releasedButtonMask!=0||g_lpActMan->GetGlobal(eGLOBAL_TITLEMENUSELECTION)!=0||
+               g_inputs[JET2_TITLE_PAD_PORT].releasedButtonMask!=0||g_lpActMan->GetGlobal(eGLOBAL_TITLEMENUSELECTION)!=0||
                g_lpActMan->GetGlobal(eGLOBAL_NEXTSEQUENCEMETHOD)!=eSEQUENCE_PrepareHandleTitleMenuSelection||
                !audio||audio->currentSongId!=0x1E||(audio->musicState!=1&&audio->musicState!=2)||
-               g_activeController!=0||demoTimer<=60)return "original New Game selection/Start edge";
+               g_activeController!=JET2_TITLE_PAD_PORT||demoTimer<=60)return "original New Game selection/Start edge";
             chosen=true;selectionTimer=demoTimer;
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+            jet2_core_log("JET2_TITLE_LIVE SELECT_PHYSICAL: port=2 original New Game selection");
+#endif
             char line[190];std::snprintf(line,sizeof line,
                 "JET2_TITLE_STORY SELECT: native Start, state7 chosen=1, global New Game, silent ADX request30 frame=%u timer=%u",screen->frameCount,selectionTimer);
             jet2_core_log(line);
@@ -123,7 +129,7 @@ struct Selection {
                 return "original New Game Start release";
             released=true;jet2_core_log("JET2_TITLE_STORY SELECT_RELEASE: frame=73 packet=10 boundary=0 trackerStart=0 release=1");
         }
-        if(screen&&(screen!=menu.owner||!screen->chosen||(screen->state!=7&&screen->state!=9)||g_inputs[0].heldButtonMask))
+        if(screen&&(screen!=menu.owner||!screen->chosen||(screen->state!=7&&screen->state!=9)||g_inputs[JET2_TITLE_PAD_PORT].heldButtonMask))
             return "original selected title fade";
         return nullptr;
     }
@@ -138,8 +144,15 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
        seq->m_NextMethod!=eSEQUENCE_WaitEndTitle)return fail("title selection/retired owner at original sequence12");
     auto* fm=static_cast<FileManager*>(g_lpActMan->GetAction(eACTID_FILEMANAGER));
     if(!fm)return fail("file manager missing");
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+    bool seenReset=false,seenPress=false,seen2=false,seen3=false,seenGone=false,seenManagerGone=false;
+    if(!jet2_title_live::fixture_ready())return fail("live fixture marker");
+    jet2_title_live::Observation live;
+    unsigned goneTick=0;CMissionManager* owner=nullptr;CMission* missionOwner=nullptr;
+#else
     bool seenReset=false,seenPress=false,seen2=false,seen3=false,seenWait=false,seenExit=false,seenExit100=false,seenGone=false,seenManagerGone=false;
     unsigned waitTicks=0,goneTick=0;CMissionManager* owner=nullptr;CMission* missionOwner=nullptr;
+#endif
     auto* audio=static_cast<CTrtADXStreamManagerXbox*>(g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER));
     // La richiesta 0x1E va osservata al tick di selezione; il silenzio
     // diagnostico è finito, ma deve avere campioni in avanzamento prima della fine del test.
@@ -147,12 +160,19 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
     unsigned long first=HostTicks();const auto count=g_lpActMan->m_dwFrameCount;
     unsigned previous=~0u;
     for(unsigned i=0;i<1800;++i){
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+        live.before();
+#endif
         g_lpActMan->RunFrame();
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+        live.after();
+#endif
         if(g_lpActMan->m_bFatal||HostTicks()-first!=i+1||g_lpActMan->m_dwFrameCount-count!=i+1||
            g_lpActMan->GetAction(eACTID_ACTSEQUENCE)!=seq||g_lpActMan->GetAction(eACTID_FILEMANAGER)!=fm||
            g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER)!=audio||g_lpActMan->GetAction(eACTID_TITLESCREEN)||
            g_lpActMan->GetAction(eACTID_PLAYDEMO))return fail("original scheduler/owner");
         if(const auto* issue=selection.observe_cue(audio))return fail(issue);
+#ifndef JET2_SYNTHETIC_TITLE_LIVE
         // Solo WAIT→EXIT: nessuno script crea un personaggio o CPlayerInput.
         // Le funzioni FindPressed/Unplugged non dereferenziano controller4
         // senza quei proprietari; il futuro gate live deve verificarlo a parte.
@@ -160,6 +180,7 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
             if(g_lpActMan->GetAction(static_cast<eACTID>(id)))return fail("unexpected story player");
         for(unsigned id=eACTID_PLAYERINPUT_MIN;id<=eACTID_PLAYERINPUT_MAX;++id)
             if(g_lpActMan->GetAction(static_cast<eACTID>(id)))return fail("unexpected story player input");
+#endif
         unsigned state=seq->m_NextMethod;
         if(state!=previous){char line[90];std::snprintf(line,sizeof line,"JET2_TITLE_STORY SEQUENCE state=%u tick=%u",state,i+1);jet2_core_log(line);previous=state;}
         auto* mgr=static_cast<CMissionManager*>(g_lpActMan->GetAction(eACTID_MISSIONMANAGER));
@@ -187,11 +208,15 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
                    !FileCheck(eFILETYPE_MISSIONDAT,missionId)||!FileCheck(eFILETYPE_STAGE1,stageId)||!FileCheck(eFILETYPE_STAGE2,stageId)||!marks_loaded()||
                    registered(eFILETYPE_MISSIONBIN,missionId)!=1||registered(eFILETYPE_MISSIONDAT,missionId)!=1||registered(eFILETYPE_STAGE1,stageId)!=1)
                     return fail("actual setup2 and resource registration");
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+                if(!jet2_title_live::native_command(m))return fail("native live mission script/flags");
+#else
                 const auto* wait=static_cast<const Cmd*>(m->bin->nonblockingCmds.offset.p);
                 const auto* block=static_cast<const Cmd*>(m->bin->blockingCmds.offset.p);
                 const auto* exit=static_cast<const MissionExit*>(m->bin->missionExits.offset.p);
                 if(!wait||!block||!exit||m->bin->nonblockingCmds.count!=1||m->bin->blockingCmds.count!=1||m->bin->missionExits.count!=1||
                    wait->header.opcode!=CMD_WAIT||wait->args[0].i!=1||block->header.opcode!=CMD_EXITMISSION||block->args[0].i!=0||exit->opcode!=254)return fail("native story command tables");
+#endif
                 seen2=true;jet2_core_log("JET2_TITLE_STORY SETUP2: original mission BIN/DAT and stage groups, fixed chapter1 texture keys");
             }
             if(m->setupProgress==3&&!seen3){
@@ -199,6 +224,9 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
                    !marks_loaded())return fail("actual setup3");
                 seen3=true;jet2_core_log("JET2_TITLE_STORY SETUP3: real stage, geometry, route graph and object manager");
             }
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+            if(seen3){if(const auto* issue=live.inspect(m,i+1))return fail(issue);}
+#else
             if(m->pendingWaitCmd&&!seenWait){
                 if(!seen3||flags_set()||m->pendingWaitFrames!=60||m->pendingWaitCmd->header.opcode!=CMD_WAIT||m->nextSwitcherFunction!=0xF)return fail("original wait start");
                 seenWait=true;char line[100];std::snprintf(line,sizeof line,"JET2_TITLE_STORY WAIT: original CMD87 60 ticks tick=%u",i+1);jet2_core_log(line);
@@ -211,8 +239,13 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
                 }else return fail("wait overstayed");
             }
             if(seenExit&&m->nextSwitcherFunction==100&&!seenExit100){seenExit100=true;char line[100];std::snprintf(line,sizeof line,"JET2_TITLE_STORY EXIT100: original StartQuitExit tick=%u",i+1);jet2_core_log(line);}
+#endif
         }else if(missionOwner&&!seenGone){
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+            if(!live.complete()||i+1!=live.exit100Tick+1||g_lpActMan->GetGlobal(eGLOBAL_NEXTMISSIONDIGITS34)!=0xFFFFFFFF||g_stageRegions.visuals||g_missionGeometry||g_graphSearch||
+#else
             if(!seenExit100||g_lpActMan->GetGlobal(eGLOBAL_NEXTMISSIONDIGITS34)!=0xFFFFFFFF||g_stageRegions.visuals||g_missionGeometry||g_graphSearch||
+#endif
                FileCheck(eFILETYPE_MISSIONBIN,missionId)||FileCheck(eFILETYPE_MISSIONDAT,missionId)||FileCheck(eFILETYPE_STAGE1,stageId))return fail("original mission destructor");
             seenGone=true;goneTick=i+1;char line[140];std::snprintf(line,sizeof line,"JET2_TITLE_STORY MISSION_RETIRED: original EndQuitExit and resource release tick=%u",i+1);jet2_core_log(line);
         }
@@ -221,10 +254,18 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
             seenManagerGone=true;char line[110];std::snprintf(line,sizeof line,"JET2_TITLE_STORY MANAGER_RETIRED: next original tick=%u",i+1);jet2_core_log(line);
         }
         if(state==eSEQUENCE_Init){
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+            if(!seenGone||!seenManagerGone||!live.complete()||mgr||m||g_ResourceManager.m_lpFront||!marks_free()||!marks_match()||IsReadPending())return fail("original live story return/cleanup");
+#else
             if(!seenGone||!seenManagerGone||!seenExit100||waitTicks!=60||mgr||m||g_ResourceManager.m_lpFront||!marks_free()||!marks_match()||IsReadPending())return fail("original story return/cleanup");
+#endif
             if(!selection.cueSample)return fail("selected cue never advanced decoded samples");
             jet2_core_log("JET2_TITLE_STORY ADX RESULT: decoded selected silent cue advanced");
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+            jet2_core_log("JET2_TITLE_LIVE PASS: original New Game, physical2/logical4, real player physics/camera, clean quit and Init");
+#else
             jet2_core_log("JET2_TITLE_STORY PASS: original new game, chapter1 load, timed script, quit, resource release and return to Init");
+#endif
             return 0;
         }
         Sleep(1);

@@ -34,6 +34,10 @@ def check_full_audit(generated, rows):
 # Identità guest del primo draw CStage, indipendente dall'ordine in shaderlist.h.
 STAGE_PIXEL_KEY=(1,0x71525aef38fb9ce4,0xbdb4bf81,1935)
 PROGRESS_VERTEX_KEY=(0,0xcacd664237aa095f,0x6e7d1362,5133)
+LIVE_PLAYER_VERTEX_KEYS={
+    (0,0x8e83aa3e7e19bdbb,0x20e90cc9,7778),
+    (0,0xf7b07a16d7755556,0xb4f001cd,7451),
+}
 
 def write_scene_contract(repo,out,samples):
     # Le due sorgenti provengono dall'audit già verificato della lista
@@ -184,6 +188,8 @@ def main():
                     if (u,t,s)!=(1,0,[255,255,255,255]):
                         raise ShaderError("CProgress: atteso solo b0, nessuna texture")
                     progress_vertex=source
+                if source_key in LIVE_PLAYER_VERTEX_KEYS and (u,t,s)!=(1,0,[255,255,255,255]):
+                    raise ShaderError("CLayeredModel: atteso solo b0, nessuna texture")
                 if source_key in keys:
                     if keys[source_key]!=sha(source):raise ShaderError("collisione source")
                     continue
@@ -214,6 +220,8 @@ def main():
         if progress_vertex is None or PROGRESS_VERTEX_KEY not in keys:
             raise ShaderError("vertex shader CProgress mancante nel catalogo Xenos")
         samples["vs"]=progress_vertex
+        if not LIVE_PLAYER_VERTEX_KEYS.issubset(keys):
+            raise ShaderError("vertex shader CLayeredModel live mancante nel catalogo Xenos")
     extra_files=[]
     if args.include_present and not args.limit:
         write_scene_contract(args.repo.resolve(),args.out,scene_samples)

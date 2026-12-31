@@ -35,6 +35,7 @@ scripts.append("generate_boot_title_replay.py")
 scripts.append("generate_boot_title_visual.py")
 scripts.append("generate_boot_title_menu_input.py")
 scripts.append("generate_boot_title_story.py")
+scripts.append("generate_boot_title_live_story.py")
 
 def run(script, destination):
     return subprocess.run([sys.executable,"-B",str(root/script),"--out",str(destination)],

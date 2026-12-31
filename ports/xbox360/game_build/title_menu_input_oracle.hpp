@@ -19,6 +19,11 @@ extern UINT g_materialRefs[0x1000];
 extern "C" bool Jet2ReadStageCapture(std::uint64_t,void*,size_t);
 extern "C" std::uint64_t Jet2StageCaptureSerial();
 extern "C" unsigned long HostFrameNumber();
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+#define JET2_TITLE_PAD_PORT 2
+#else
+#define JET2_TITLE_PAD_PORT 0
+#endif
 namespace jet2_title_menu_input {
 constexpr unsigned duration=180;
 inline bool fixture_ready(){
@@ -81,14 +86,18 @@ struct Observation {
         if(owner&&owner!=screen)return "title menu owner replaced";
         owner=screen;
         if(screen->chosen||screen->saveExists)return "title menu selection/save must remain absent";
-        if(!g_inputs[0].connected)return "scripted pad0 did not reach actual Musashi";
+        if(!g_inputs[JET2_TITLE_PAD_PORT].connected)return "scripted pad0 did not reach actual Musashi";
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+        for(unsigned i=0;i<4;++i)if(i!=JET2_TITLE_PAD_PORT)
+#else
         for(unsigned i=1;i<4;++i)
+#endif
             if(g_inputs[i].connected||g_inputs[i].pressedButtonMask||g_inputs[i].heldButtonMask||
                g_inputs[i].releasedButtonMask)return "unexpected pad on other ports";
         if(const auto* issue=inspect_materials(screen))return issue;
         if(finished){
-            if(screen->state!=4||screen->menuCursor!=0||g_inputs[0].heldButtonMask||
-               g_inputs[0].pressedButtonMask)return "title menu changed after script";
+            if(screen->state!=4||screen->menuCursor!=0||g_inputs[JET2_TITLE_PAD_PORT].heldButtonMask||
+               g_inputs[JET2_TITLE_PAD_PORT].pressedButtonMask)return "title menu changed after script";
             return nullptr;
         }
         if(!phase&&screen->state<2){
@@ -97,7 +106,7 @@ struct Observation {
             // entra quindi nel gioco al tick successivo. Lo anticipiamo
             // al frame61 naturale, senza anticipare lo stato del titolo.
             if(screen->state==1&&screen->frameCount==61&&!primed){
-                if(g_inputs[0].downButtonMask||g_inputs[0].heldButtonMask||TitleMenuPadButtons()||TitleMenuPadPacket()||!TitleMenuPadSet(1))
+                if(g_inputs[JET2_TITLE_PAD_PORT].downButtonMask||g_inputs[JET2_TITLE_PAD_PORT].heldButtonMask||TitleMenuPadButtons()||TitleMenuPadPacket()||!TitleMenuPadSet(1))
                     return "title menu physical Start prime";
                 primed=true;jet2_core_log("JET2_TITLE_MENU_INPUT PRIME: frame61 physical Start queued, tracker one tick behind");
             }
@@ -105,7 +114,7 @@ struct Observation {
         }
         if(!primed)return "missing native tracker prime";
         const auto e=expected[phase];
-        const auto& input=g_inputs[0];
+        const auto& input=g_inputs[JET2_TITLE_PAD_PORT];
         const unsigned readCount=TitleMenuPadReads();
         char line[270];
         std::snprintf(line,sizeof line,
@@ -116,7 +125,7 @@ struct Observation {
         // raw DIJOYSTATE traccia ANCHE il confine: Start fisico è byte8,
         // A fisico è byte0 (mask4), le parole native PPC sono normalizzate
         // solo in PadHost. XAM deve essere un pacchetto davanti al tracker.
-        const auto& pad=g_lpMusashi->controllers[0];
+        const auto& pad=g_lpMusashi->controllers[JET2_TITLE_PAD_PORT];
         const auto* rawA=reinterpret_cast<const unsigned char*>(&pad.buttonsA);
         const auto* rawC=reinterpret_cast<const unsigned char*>(&pad.buttonsC);
         constexpr unsigned boundary[]={0,0x10,2,1};

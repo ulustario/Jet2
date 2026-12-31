@@ -3,6 +3,7 @@
 #include "snow.h"
 #include "shaderlist.h"
 #include "progress_vertex_program.inc"
+#include "live_player_vertex_programs.inc"
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -102,5 +103,22 @@ int main(int argc,char** argv) {
        ~progressCrc!=UINT32_C(0x6e7d1362))
         throw std::runtime_error("CProgress vertex source differs from observed guest lookup");
     save("vs",unsigned(std::size(LISTED_VERTICES)),progressSource);
+    // La variante live CMD72 usa la mesh pesata 0x1218 (attributi 0..5);
+    // DrawPartsByMaterial sceglie esattamente il row[0][8] dal materiale
+    // sentinel FFFFFF, quindi outline scaled row0. Non aggiungere altri
+    // programmi finché una scelta effettiva non è derivabile dal sorgente.
+    auto player=[&](unsigned index,const DWORD* words,unsigned count,uint64_t fnv,uint32_t crc,size_t bytes){
+        if((((words[0]>>16)*4)+2)!=count)throw std::runtime_error("player program length");
+        const auto source=ProgramVertexSource(words+1,words[0]>>16,0x003f);
+        uint64_t hash=UINT64_C(0xcbf29ce484222325);uint32_t checksum=UINT32_C(0xffffffff);
+        for(unsigned char ch:source){hash=(hash^ch)*UINT64_C(0x100000001b3);checksum^=ch;
+            for(unsigned j=0;j<8;++j)checksum=(checksum>>1)^(checksum&1?UINT32_C(0xedb88320):0);}
+        if(source.size()!=bytes||hash!=fnv||~checksum!=crc)throw std::runtime_error("live player source mismatch");
+        save("vs",index,source);
+    };
+    static_assert(std::size(g_layeredProgram08)==138&&g_layeredProgram08[0]==0x00222078);
+    static_assert(std::size(g_scaledProgram0)==126&&g_scaledProgram0[0]==0x001f2078);
+    player(unsigned(std::size(LISTED_VERTICES))+1,g_layeredProgram08,std::size(g_layeredProgram08),UINT64_C(0x8e83aa3e7e19bdbb),UINT32_C(0x20e90cc9),7778);
+    player(unsigned(std::size(LISTED_VERTICES))+2,g_scaledProgram0,std::size(g_scaledProgram0),UINT64_C(0xf7b07a16d7755556),UINT32_C(0xb4f001cd),7451);
     return inventory?0:6;
 }

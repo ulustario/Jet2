@@ -98,7 +98,11 @@ int finish(int code,const char* msg) {
 #endif
 #ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
 #ifdef JET2_SYNTHETIC_TITLE_STORY
+#ifdef JET2_SYNTHETIC_TITLE_LIVE
+        jet2_core_log("JET2_TITLE_LIVE SHUTDOWN: original live story return and final native lifecycle clean");
+#else
         jet2_core_log("JET2_TITLE_STORY SHUTDOWN: original New Game return and final native lifecycle clean");
+#endif
 #else
         jet2_core_log("JET2_TITLE_MENU_INPUT PASS: original pad edges, menu state/cursor, material release and clean shutdown");
 #endif

@@ -61,20 +61,13 @@ inline bool title_demo_entry_fixture_ready() {
     if(!f)return false;
     unsigned char header[52]{};
     bool valid=std::fread(header,1,sizeof header,f)==sizeof header;
-#ifdef JET2_SYNTHETIC_TITLE_MENU_INPUT
-    // Il gate menu ha 180 tick e tre letture PPM reali; a 11.5 FPS WARP
-    // la fixture da 10 s finiva prima del distruttore del titolo.
-    // 60 s finite: 2,880,000 sample/channel, 48 kHz stereo, ADX v3.
+    // Tutti i gate CPlayDemo richiedono ADX live sino al teardown stock.
+    // B51/B53: 10 s finivano prima del distruttore con WARP. Buffer
+    // diagnostico 60 s finito, stereo 48 kHz, ADX v3, senza loop.
     const unsigned char expected[]={0x80,0,0,48,3,18,4,2,0,0,0xBB,0x80,0,0x2B,0xF2,0,1,0xF4,3};
     valid=valid&&!std::memcmp(header,expected,sizeof expected)&&
         !std::memcmp(header+46,"(c)CRI",6)&&std::fseek(f,0,SEEK_END)==0&&std::ftell(f)==3240070;
     for(unsigned i=20;i<46;++i)if(header[i])valid=false;
-#else
-    const unsigned char expected[]={0x80,0,0,48,3,18,4,2,0,0,0xBB,0x80,0,7,0x53,0,1,0xF4,3};
-    // samples=480000 (0x75300), stereo 48 kHz, ADX v3 non cifrato.
-    valid=valid&&!std::memcmp(header,expected,sizeof expected)&&
-        !std::memcmp(header+46,"(c)CRI",6)&&std::fseek(f,0,SEEK_END)==0&&std::ftell(f)==540070;
-#endif
     std::fclose(f);return valid;
 }
 namespace title_demo_entry {

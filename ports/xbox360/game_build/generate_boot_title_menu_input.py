@@ -74,10 +74,9 @@ def menu_demo():
 def generate(base):
     generate_entry(base)
     fixture=base/"fixture"
-    # B51: 130 logged hitches total 10.1659 seconds from ADX READY to
-    # EOF/state mismatch. 180 logical ticks on WARP can take >15s. Keep
-    # only the menu descendant's diagnostic stream alive for 60s; older
-    # title fixtures continue using their 10s byte-identical silence.
+    # B51/B53: EOF del silenzio da 10 s prima del teardown originale
+    # con WARP. Il generatore base ora usa anch'esso 60 s; conserviamo
+    # la fixture/menu e manifest già verificati byte per byte.
     old_silence=adx_diagnostic_silence();menu_silence=adx_diagnostic_silence(SILENCE_SAMPLES)
     audio_name="Media/Z_ADX/BGM/title.adx"
     changes={"Media/Title/playdemo00.dat":(base_demo(),menu_demo()),

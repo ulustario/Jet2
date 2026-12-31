@@ -21,7 +21,7 @@ prova guest di tali gate.
 3. CPlayDemo::Exec0Default, mentre waiting/loading, osserva IsMissionLoaded
    (setupProgress>=2) e chiama setMusic(0,0). Il mapping reale della musica id0
    è D:/Media/Z_ADX/BGM/title.adx. In questa fixture il file ha **solo
-   silenzio diagnostico**, 48000 Hz stereo, 10 s, ADX v3, tutti frame zero.
+   silenzio diagnostico**, 48000 Hz stereo, 60 s, ADX v3, tutti frame zero.
    Nessun brano, registrazione, hook o note riprodotti. 
    CTrtADXStreamManagerXbox::UpdateStreamStates transita a musicState2 quando
    ADXT_GetNumSmplObuf(handle,0)>=0x2000 e ADXT_GetStat non è 0 o5.
@@ -49,8 +49,11 @@ CTitleScreenHost/CTitleScreen con parent exact e models/motions nativi.
 Nessun claim gameplay o title menu completo; questa fixture non spawna un
 player. La scena dura 60 frame, sufficienti alla prova della prima entry,
 non alla pressione Start/Menu (WaitOneSecond è 60 frame e la demo può
-terminare prima del menu). L'audio diagnostico 10 s è previsto per il gate,
-non inteso per riproduzione musicale/loop infinito.
+terminare prima del menu). Il silenzio diagnostico finito da 60 s è dimensionato per il mixer reale
+anche con WARP lento. B53 titlevisual: 150 hitch (10184,6 ms) da ADX READY
+fino a FAIL80 dopo entrambe le catture PPM corrette; la vecchia fixture
+10 s raggiungeva EOF prima del teardown originale. Nessun loop infinito;
+restano obbligatori ADX live, progresso e stop originale.
 
 Per teardown: la demo breve può scadere naturalmente (timer→0 cancella
 missione/camera, poi demo e manager); non usare skip e non far avanzare
@@ -95,10 +98,10 @@ Con GCC `-std=c99 -O1 -g -Wall -Wextra -Werror -Wno-unknown-pragmas -fno-builtin
 -fdata-sections -I<staged>`, aggiungere `-Wl,--gc-sections -lm`. 
 `ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1`.
 Risultato reale:
-`JET2_TITLE_DEMO_ADX_FIXTURE_HOST PASS: actual ADX decode 480000 x2 silent samples, 48k stereo, EOF`.
+`JET2_TITLE_DEMO_ADX_FIXTURE_HOST PASS: actual ADX decode 2880000 x2 silent samples, 48k stereo, EOF` con `-DJET2_ADX_SILENCE_SAMPLES=2880000`.
 Sul raw originale non materializzato UBSan rileva signed-shift nella lettura
 footer; la trasformazione endian esistente risolve il difetto. Non modificato
-il codec per questo test. Il bundle aggiunge 540103 byte, quasi interamente
+il codec per questo test. Il bundle aggiunge 3240103 byte, quasi interamente
 silenzio diagnostico; nessun asset musicale/commerciale.
 PPC/Xenia e il vero stream/sequence CPlayDemo sono ancora da verificare.
 

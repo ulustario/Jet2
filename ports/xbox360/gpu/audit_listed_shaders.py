@@ -41,6 +41,30 @@ def progress_program_words(source):
         raise ShaderError("g_plainProgram0: ID numerico originale inatteso")
     return words
 
+# Programmi effettivamente selezionati da CLayeredModel::DrawPartsByMaterial
+# per il materiale neutro sentinel FFFFFF (row[0][8]) e dal suo outline.
+# Identità del gitlink già controllata in stage_progress_program.
+LIVE_PLAYER_PROGRAMS=(
+    ("g_layeredProgram08",138,0x00222078,0x044ad2dbcaf5a29a),
+    ("g_scaledProgram0",126,0x001f2078,0xc9725b178834be76),
+)
+def live_player_program_words(source,name,count,header,program_id):
+    pattern=rf"^DWORD\s+{name}\[(\d+)\]\s*=\s*\{{([^}}]*)\}};"
+    arrays=list(re.finditer(pattern,source,re.MULTILINE))
+    if len(arrays)!=1:raise ShaderError(f"{name}: definizione originale non univoca")
+    tokens=[t.strip() for t in arrays[0][2].split(",")]
+    if tokens and not tokens[-1]:tokens.pop()
+    if any(not re.fullmatch(r"(?:0x[0-9a-fA-F]+|[0-9]+)",t) for t in tokens):
+        raise ShaderError(f"{name}: token originale inatteso")
+    words=[int(t,16 if t.startswith("0x") else 10) for t in tokens]
+    if int(arrays[0][1])!=count or len(words)!=count or words[0]!=header or words[-1]!=0 or any(w>0xffffffff for w in words):
+        raise ShaderError(f"{name}: dimensione/header originali inattesi")
+    if (header>>16)*4+2!=count:raise ShaderError(f"{name}: lunghezza istruzioni inattesa")
+    digest=0xcbf29ce484222325
+    for w in words[1:-1]:digest=((digest^w)*0x100000001b3)&0xffffffffffffffff
+    if digest!=program_id:raise ShaderError(f"{name}: ID numerico originale inatteso")
+    return words
+
 def stage_progress_program(repo,tmp):
     # Il gitlink e HEAD della submodule devono corrispondere al pin verificato.
     sub=repo/"Jet2Decomp"
@@ -54,6 +78,11 @@ def stage_progress_program(repo,tmp):
     (tmp/"progress_vertex_program.inc").write_text(
         "// Derivato dalla definizione originale g_plainProgram0, pin verificato.\n"
         "static constexpr DWORD progressVertexProgram[]={"+",".join(f"0x{v:08x}" for v in words)+"};\n")
+    lines=["// Derivati dalle definizioni originali CLayeredModel, pin verificato."]
+    for spec in LIVE_PLAYER_PROGRAMS:
+        name=spec[0];values=live_player_program_words(source,*spec)
+        lines.append("static constexpr DWORD "+name+"[]={"+",".join(f"0x{v:08x}" for v in values)+"};")
+    (tmp/"live_player_vertex_programs.inc").write_text("\n".join(lines)+"\n")
 
 def export_sources(repo,cxx,tmp,source_dir):
     host=repo/"host"

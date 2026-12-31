@@ -78,4 +78,21 @@ static DWORD *Native32MissingTexCoords(DWORD *dest, DWORD flags, unsigned sets) 
     outline=one(outline,"\tfor (i = 0; i < mesh->vertexCount; i++) {",
       "\tfor (i = 0; i < mesh->vertexCount; i++) {\n"
       "\t\tsource = (const float *)(mesh->vertices + (size_t)i * mesh->stride);")
-    return src[:a]+helper+"\n"+outline+src[b:]
+    src=src[:a]+helper+"\n"+outline+src[b:]
+    # Il backup CPU rimane numerico nativo. Serializziamo solo le lane
+    # PBYTE4 dopo la copia/conversione nel buffer grafico, prima di Unlock.
+    funcs = {name:(a,b) for name,a,b in functions(src)}
+    for name,layout in (("CBufferEntryList::MakeEntryFromMesh","layout"),
+                        ("CBufferEntryList::MakeOutlineEntry","format")):
+        a,b=funcs[name]
+        body=src[a:b]
+        line=next(line for line in body.splitlines() if "buffer->UnlockVertices();" in line)
+        indent=line[:len(line)-len(line.lstrip())]
+        body=one(body,line,
+            indent+"if (res >= 0 && mesh->vertices != NULL && !jet2::xbox360::serialize_model_bone_indices(\n"
+            +indent+"        data, mesh->vertexCount, buffer->GetBufferProperty(2), "+layout+")) res = 0x80070057;\n"+line)
+        if name.endswith("MakeEntryFromMesh"):
+            body=one(body,"if (flags & 0x200) {","if (res >= 0 && (flags & 0x200)) {")
+        src=src[:a]+body+src[b:]
+        funcs = {name:(a,b) for name,a,b in functions(src)}
+    return '#include "native_model_bone_upload.hpp"\n'+src

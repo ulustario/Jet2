@@ -44,14 +44,15 @@ leggere state2 prima che l'ADX raggiunga EOF asincrona, coerente
 con fail80, mentre fail79 (errore decode) non è scattato. Lo stat
 terminale preciso non era registrato.
 
-Solo il menu usa ora 2880000 campioni (60 s) stereo 48000 Hz,
+Da B52 il menu usa 2880000 campioni (60 s) stereo 48000 Hz,
 ADX non cifrato senza loop, 3240070 byte CRC32 86668592, SHA256
 9975b5cd8d0c333c2e7f7b0b0b00b84eb14f9f99deb6bb10c61c3ad9872810b1.
 Genere, header e EOF identici al formato precedente; test host
-con decoder reale CRI verifica ogni campione zero e l'EOF. Il
-generatore originale conserva 480000 come default, e fixture
-demo, replay, movement, visual e relativi manifest sono identici
-byte per byte. Nessuna modifica di produzione a CRI o mixer.
+con decoder reale CRI verifica ogni campione zero e l'EOF. B53 ha confermato il medesimo EOF anticipato da 10 s anche nel gate
+visual, dopo entrambe le immagini corrette. Il generatore base usa ora
+60 s anche per demo, replay, movement e visual; tutti richiedono il
+teardown originale senza EOF prematuro. Menu/story già a 60 s restano
+byte-identici. Nessuna modifica di produzione a CRI o mixer.
 La prova target richiede state2 e ADX live in tutti i 180 tick
 positivi della demo, avanzamento campioni 48 kHz, poi stop
 originale e rilascio; in caso di mismatch riporta tick, timer,

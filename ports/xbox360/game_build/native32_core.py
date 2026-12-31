@@ -2,18 +2,47 @@
 from native32_math import one
 
 def apply_core_fixups(rel, data):
-    if rel=="JSRF/Input/PadHost.cpp":
-        # DIJOYSTATE.rgbButtons sono dodici byte. PadState li espone come
-        # tre int: sull'Xbox originale LE i bit conservano il significato,
-        # ma su PPC BE la lettura diretta inverte i byte in ogni parola.
-        # Non cambiare il tracker (che usa i singoli byte), né assi/POV.
+    if rel=="JSRF/Mission/CMission.cpp":
         text=data.decode("latin-1").replace("\r\n","\n")
-        text=one(text,'#include "PadHost.hpp"','#include "PadHost.hpp"\n#include "native_pad_words.hpp"')
-        for name in ("c","b","a"):
-            text=one(text,f"int {name} = pad->buttons{name.upper()};",
-                f"UINT {name} = jet2::xbox360::LegacyPadWord(&pad->buttons{name.upper()});")
-        text=one(text,"((pad->buttonsB >> 16) & 0xFF)","((b >> 16) & 0xFF)")
-        text=one(text,"((pad->buttonsB >> 24) & 0xFF)","((b >> 24) & 0xFF)")
+        text=one(text,'#include "CMission.hpp"','#include "CMission.hpp"\n#include "native_pad_select.hpp"')
+        # Le due query di pausa leggono un indice logico diretto, non la
+        # tabella g_padIndices del player. Il risultato è sempre porta fisica.
+        text=one(text,"if (state != NULL && state->controller != -1 && state->state == 0\n\t\t\t&& (g_inputs[state->controller].pressedButtonMask & 1) && g_inputs[state->controller].connected != 0) {\n\t\t\t*out = state->controller;\n\t\t\tif (*out == 4) {\n\t\t\t\t*out = g_activeController;\n\t\t\t}\n\t\t\treturn TRUE;\n\t\t}",
+            "if (state != NULL && state->state == 0) {\n\t\t\tconst Inputs* input = jet2::xbox360::SelectLogicalPad(g_inputs, g_activeControllerInput, state->controller);\n\t\t\tconst int port = jet2::xbox360::ResolvePhysicalPort(static_cast<UINT>(state->controller), g_activeController);\n\t\t\tif (input && port >= 0 && (input->pressedButtonMask & 1) && input->connected != 0) {\n\t\t\t\t*out = static_cast<UINT>(port);\n\t\t\t\treturn TRUE;\n\t\t\t}\n\t\t}")
+        text=one(text,"if (state != NULL && state->controller != -1) {\n\t\t\tCMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);\n\t\t\tif (mission != NULL\n\t\t\t\t&& (state->state == 0 || state->state == 7 || (state->state == 0xB && mission->bin->multipleControllers != 0))\n\t\t\t\t&& g_inputs[state->controller].connected == 0) {\n\t\t\t\t*out = state->controller;\n\t\t\t\tif (*out == 4) {\n\t\t\t\t\t*out = g_activeController;\n\t\t\t\t}\n\t\t\t\treturn TRUE;\n\t\t\t}\n\t\t}",
+            "if (state != NULL) {\n\t\t\tCMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);\n\t\t\tconst Inputs* input = jet2::xbox360::SelectLogicalPad(g_inputs, g_activeControllerInput, state->controller);\n\t\t\tconst int port = jet2::xbox360::ResolvePhysicalPort(static_cast<UINT>(state->controller), g_activeController);\n\t\t\tif (mission != NULL && input && port >= 0\n\t\t\t\t&& (state->state == 0 || state->state == 7 || (state->state == 0xB && mission->bin->multipleControllers != 0))\n\t\t\t\t&& input->connected == 0) {\n\t\t\t\t*out = static_cast<UINT>(port);\n\t\t\t\treturn TRUE;\n\t\t\t}\n\t\t}")
+        return text.encode("latin-1")
+    if rel in ("JSRF/Input/CPlayerInput.cpp","JSRF/Input/PadHost.cpp","JSRF/Input/PlayerRumble.cpp","JSRF/Input/Rumble.cpp"):
+        text=data.decode("latin-1").replace("\r\n","\n")
+        # Il pad logico 4 rappresenta g_activeControllerInput. La collocazione
+        # immediatamente successiva a g_inputs[4] era propria del linker VC7.
+        if rel=="JSRF/Input/CPlayerInput.cpp":
+            text=one(text,'#include "PadHost.hpp"','#include "PadHost.hpp"\n#include "native_pad_select.hpp"')
+            text=one(text,"if (this->controller != -1) {\n\t\t\t\t\tPlayerCamera * camera =",
+                "if (const Inputs* padInput = jet2::xbox360::SelectPlayerPad(g_inputs, g_activeControllerInput, g_padIndices, this->controller)) {\n\t\t\t\t\tPlayerCamera * camera =")
+            text=one(text,"\t\t\t\t\tUINT pad = g_padIndices[this->controller];\n","")
+            if text.count("g_inputs[pad].")!=9:
+                raise RuntimeError("Percorso pad originale inatteso")
+            text=text.replace("g_inputs[pad].","padInput->")
+        elif rel=="JSRF/Input/PadHost.cpp":
+            text=one(text,'#include "PadHost.hpp"','#include "PadHost.hpp"\n#include "native_pad_select.hpp"\n#include "native_pad_words.hpp"')
+            # Le tre parole rappresentano byte DIJOYSTATE little endian.
+            # Preservare la correzione B51 e aggiornare lo snapshot logico4.
+            for name in ("c","b","a"):
+                text=one(text,f"int {name} = pad->buttons{name.upper()};",
+                    f"UINT {name} = jet2::xbox360::LegacyPadWord(&pad->buttons{name.upper()});")
+            text=one(text,"((pad->buttonsB >> 16) & 0xFF)","((b >> 16) & 0xFF)")
+            text=one(text,"((pad->buttonsB >> 24) & 0xFF)","((b >> 24) & 0xFF)")
+            text=one(text,"g_activeControllerInput = g_inputs[g_activeController];",
+                "g_activeControllerInput = jet2::xbox360::SnapshotActivePad(g_inputs, g_activeController);")
+        elif rel=="JSRF/Input/PlayerRumble.cpp":
+            text=one(text,'#include "../Sound/TrtSoundXbox.hpp"','#include "../Sound/TrtSoundXbox.hpp"\n#include "native_pad_select.hpp"')
+            text=one(text,"if (state->controller != -1) {\n\t\tg_rumble.Start(g_padIndices[state->controller], 0, NULL);",
+                "if (const int logical = jet2::xbox360::MapPlayerPad(g_padIndices, state->controller); logical >= 0) {\n\t\tg_rumble.Start(static_cast<UINT>(logical), 0, NULL);")
+        else:
+            text=one(text,'#include "../../MUSASHI/dinput.h"','#include "../../MUSASHI/dinput.h"\n#include "native_pad_select.hpp"')
+            text=one(text,"if (controller == 4) {\n\t\t\tcontroller = g_activeController;\n\t\t}",
+                "const int physical = jet2::xbox360::SelectRumblePort(controller, g_activeController);\n\t\tif (physical < 0) return;\n\t\tcontroller = static_cast<UINT>(physical);")
         return text.encode("latin-1")
     if rel=="JSRF/Player/PlayerParams.cpp":
         # InitKeys rifiuta indirizzi non multipli di 16. Allineare le

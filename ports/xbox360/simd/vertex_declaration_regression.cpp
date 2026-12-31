@@ -1,5 +1,6 @@
 // Usa il parser e fetch originali host estratti dal preparatore.
 #include "vertex_declaration_fetch.hpp"
+#include "../game_build/include/native_model_bone_upload.hpp"
 #include "../gpu/xenos_render_state.hpp"
 #include <cassert>
 #include <cmath>
@@ -66,6 +67,47 @@ extern "C" int jet2_vertex_declaration_regression(){
     uint32_t malformed[]={reg(0x99,0),0xffffffff};assert(!fvf::parse_vertex_declaration(malformed,2,invalid));
     uint32_t constantOverflow[]={0x820000ff,0,0,0,0,0xffffffff};assert(!fvf::parse_vertex_declaration(constantOverflow,6,invalid));
     uint32_t tessellator[]={0x60000000,0xffffffff};assert(!fvf::parse_vertex_declaration(tessellator,2,invalid));
+    // 0x1218: XYZ, peso, PBYTE4, normale, due UV dal layout originale.
+    // Due matrici distinte devono essere raggiunte da v2.x/v2.y, NON 0/0.
+    const uint32_t weighted[]={0x20000000,reg(0x32,0),reg(0x12,1),reg(0x44,2),
+        reg(0x32,3),reg(0x22,4),reg(0x22,5),0xffffffff};
+    assert(fvf::parse_vertex_declaration(weighted,sizeof weighted/4,d));
+    uint8_t native[2][48]{},upload[2][48]{};
+    for(unsigned i=0;i<2;++i){
+        put(native[i],3.0f);put(native[i]+12,0.5f);
+        put(native[i]+16,i==0?uint32_t(0x00000100):uint32_t(0x00000902));
+        put(native[i]+24,1.0f);put(native[i]+32,0.25f);put(native[i]+40,0.75f);
+    }
+    memcpy(upload,native,sizeof native);
+    assert(serialize_model_bone_indices(upload,2,48,0x1218));
+    assert(upload[0][16]==0&&upload[0][17]==1&&upload[0][18]==0&&upload[0][19]==0);
+    assert(upload[1][16]==2&&upload[1][17]==9&&upload[1][18]==0&&upload[1][19]==0);
+    for(unsigned i=0;i<2;++i){
+        assert(memcmp(upload[i],native[i],16)==0&&memcmp(upload[i]+20,native[i]+20,28)==0);
+        uint32_t cpu;memcpy(&cpu,native[i]+16,4);
+        assert(cpu==(i==0?0x00000100:0x00000902));
+    }
+    streams[0]={&upload[0][0],sizeof upload,48};streams[1]={};
+    assert(fvf::expand_vertex_declaration(d,streams,0,2,&out[0][0],48,info));
+    near(out[0][8],0);near(out[0][9],1/255.0f);
+    near(out[1][8],2/255.0f);near(out[1][9],9/255.0f);
+    assert(std::floor(out[0][8]*1024)==0&&std::floor(out[0][9]*1024)==4);
+    assert(std::floor(out[1][8]*1024)==8&&std::floor(out[1][9]*1024)==36);
+    assert(!serialize_model_bone_indices(upload,2,19,0x1218));
+    assert(!serialize_model_bone_indices(upload,SIZE_MAX,48,0x1218));
+    assert(serialize_model_bone_indices(nullptr,0,48,0x1218));
+    memcpy(upload,native,sizeof native);
+    // I tipi PBYTE4 non ossei restano raw: batch 0x1206, shadow 0x1116,
+    // altri layout 0x1216/0x100A/0x100C non verificati. Su PPC un DWORD
+    // nativo non simmetrico dimostra che non si scambiano le loro lane.
+    for(auto flags:{0x112u,0x1206u,0x1116u,0x1216u,0x100au,0x100cu}){
+        assert(serialize_model_bone_indices(upload,2,48,flags));
+        assert(memcmp(upload,native,sizeof native)==0);
+    }
+    // Outline 0x1048 ha la stessa lane al byte 16, senza cambiare D3DCOLOR.
+    assert(serialize_model_bone_indices(upload,1,24,0x1048));
+    assert(upload[0][16]==0&&upload[0][17]==1&&memcmp(upload[0]+20,native[0]+20,4)==0);
+    std::puts("MODEL BONE LANES PASS: native CPU values, GPU 0/1 and 2/9, outline, procedural PBYTE4 preserved");
     std::puts("VERTEX DECLARATION PASS: real host parser, multi-stream packed/short/byte/float, constants, Vulkan layout");
     return 0;
 }

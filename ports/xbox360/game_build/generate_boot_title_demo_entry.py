@@ -10,7 +10,7 @@ from generate_boot_mission import stage_bin
 from generate_boot_stage_floor import floor_stage_bin
 
 MARKER=b"JET2_TITLE_DEMO_ENTRY_FIXTURE_V1\n"
-SAMPLES=480000
+SAMPLES=2880000 # 60 s finite: WARP e audio avanzano con clock distinti
 RATE=48000
 
 def adx_diagnostic_silence(samples=SAMPLES):

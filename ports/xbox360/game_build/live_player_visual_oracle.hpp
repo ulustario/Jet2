@@ -11,6 +11,9 @@
 #include "MUSASHI/MGameGL.hpp"
 #include "MUSASHI/MMath.hpp"
 #include "live_player_visual_mask.hpp"
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_FLOOR
+#include "live_floor_oracle.hpp"
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,7 +24,11 @@ inline bool fixture_ready(){
     constexpr char expected[]="JET2_TITLE_LIVE_VISUAL_FIXTURE_V1\n";
     char actual[sizeof expected]{};FILE* f=std::fopen("game:/fixture/synthetic_title_live_visual.id","rb");
     if(!f)return false;const bool ok=std::fread(actual,1,sizeof actual,f)==sizeof(expected)-1&&!std::memcmp(actual,expected,sizeof(expected)-1)&&!std::ferror(f);
+    #ifdef JET2_SYNTHETIC_TITLE_LIVE_FLOOR
+    std::fclose(f);return ok&&jet2_live_floor::fixture_ready();
+#else
     std::fclose(f);return ok;
+#endif
 }
 inline const CFadeManager* global_fade(){
     return g_lpActMan?static_cast<const CFadeManager*>(g_lpActMan->GetAction(eACTID_FADEMANAGER)):nullptr;
@@ -70,6 +77,10 @@ inline bool capture(PlayerCamera* camera,CPlayer* player,std::uint64_t serial,un
         }
         const bool observed=observe(camera,player,raw);
         ok=ok&&observed;
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_FLOOR
+        const bool floor=jet2_live_floor::observe(camera,player,raw,serial,frame);
+        ok=ok&&floor;
+#endif
     }
     std::free(raw);
     if(ok){char line[160];std::snprintf(line,sizeof line,"JET2_LIVE_VISUAL CAPTURE: actual original frame=%lu serial=%llu",frame,static_cast<unsigned long long>(serial));jet2_core_log(line);}

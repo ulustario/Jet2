@@ -4,6 +4,9 @@
 #include "player_spawn_oracle.hpp"
 #include "live_stage_visibility_oracle.hpp"
 #include "native_pad_select.hpp"
+#ifdef JET2_SYNTHETIC_TITLE_OBJECTIVE
+#include "title_objective_oracle.hpp"
+#endif
 #ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
 #include "live_player_visual_oracle.hpp"
 #endif
@@ -28,6 +31,8 @@ inline bool fixture_ready(){
     bool ok=std::fread(actual,1,sizeof actual,f)==sizeof(expected)-1&&!std::memcmp(actual,expected,sizeof(expected)-1)&&!std::ferror(f);
 #ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
     std::fclose(f);return ok&&jet2_live_visual::fixture_ready();
+#elif defined(JET2_SYNTHETIC_TITLE_OBJECTIVE)
+    std::fclose(f);return ok&&jet2_title_objective::fixture_ready();
 #else
     std::fclose(f);return ok;
 #endif
@@ -35,6 +40,18 @@ inline bool fixture_ready(){
 inline unsigned registered(eFILETYPE type){unsigned n=0;for(auto* r=g_ResourceManager.m_lpFront;r;r=r->lpNext)if(r->resType==type&&r->dwResId==0)++n;return n;}
 inline bool flags(unsigned completed){for(unsigned i=0;i<8;++i)if(flag(firstFlag+i)!=(i<completed))return false;return true;}
 inline bool native_command(CMission* m){
+#ifdef JET2_SYNTHETIC_TITLE_OBJECTIVE
+    if(!m||!m->bin||m->bin->missionFlags[4]!=0x62A||m->bin->multipleControllers||m->bin->coordinates.count!=1||m->bin->nonblockingCmds.count!=10||m->bin->blockingCmds.count!=1||m->bin->missionExits.count!=1||m->bin->planeRegions.count!=1||m->bin->listenerCmds.count!=1)return false;
+    auto* cmds=static_cast<const Cmd*>(m->bin->nonblockingCmds.offset.p);
+    auto* block=static_cast<const Cmd*>(m->bin->blockingCmds.offset.p);
+    auto* exit=static_cast<const MissionExit*>(m->bin->missionExits.offset.p);
+    auto* listener=static_cast<const Cmd*>(m->bin->listenerCmds.offset.p);
+    constexpr int codes[]={44,52,92,72,87,93,77,87,58,66};
+    constexpr int args[]={0,0,0,0,1,0,0,1,0,0};
+    if(!cmds||!block||!exit||!listener||block->header.opcode!=CMD_EXITMISSION||block->args[0].i||exit->opcode!=254||listener->header.opcode!=CMD_LISTENPLAYERPASSEDPLANE||listener->args[0].i||listener->args[2].i)return false;
+    for(unsigned i=0;i<10;++i)if(cmds[i].header.opcode!=codes[i]||cmds[i].args[0].i!=args[i])return false;
+    for(unsigned i=1;i<6;++i)if(cmds[3].args[i].i)return false;
+#else
     if(!m||!m->bin||m->bin->missionFlags[4]!=0x62A||m->bin->multipleControllers||m->bin->coordinates.count!=1||m->bin->nonblockingCmds.count!=8||m->bin->blockingCmds.count!=1||m->bin->missionExits.count!=1)return false;
     auto* cmds=static_cast<const Cmd*>(m->bin->nonblockingCmds.offset.p);
     auto* block=static_cast<const Cmd*>(m->bin->blockingCmds.offset.p);
@@ -44,6 +61,7 @@ inline bool native_command(CMission* m){
     if(!cmds||!block||!exit||block->header.opcode!=CMD_EXITMISSION||block->args[0].i||exit->opcode!=254)return false;
     for(unsigned i=0;i<8;++i)if(cmds[i].header.opcode!=codes[i]||cmds[i].args[0].i!=args[i])return false;
     for(unsigned i=1;i<6;++i)if(cmds[2].args[i].i)return false;
+#endif
     return true;
 }
 inline bool loaded(FileManager* fm,CTrtSoundXbox* sound){
@@ -208,7 +226,12 @@ struct Observation {
         if(samples==28){if(pressEndSpeed<.1f||pressEndZ<-.5f||p->speedForwards>=pressEndSpeed-.01f||pos.z<=pressEndZ+.1f)return "live trajectory incomplete";jet2_core_log("JET2_TITLE_LIVE MOVEMENT: 12 physical axis ticks and 16 release ticks, original acceleration and coast");}
         return nullptr;
     }
+#ifdef JET2_SYNTHETIC_TITLE_OBJECTIVE
+    jet2_title_objective::Observation objective;
+    const char* inspect_live(CMission* m,unsigned tick){
+#else
     const char* inspect(CMission* m,unsigned tick){
+#endif
         auto* fm=static_cast<FileManager*>(g_lpActMan->GetAction(eACTID_FILEMANAGER));auto* sound=static_cast<CTrtSoundXbox*>(g_lpActMan->GetAction(eACTID_SOUNDMANAGER));auto* slots=static_cast<CPlayerSlots*>(g_lpActMan->GetAction(eACTID_PLAYERSLOTS));
         if(!fm||!sound||!slots||!m)return "live owner";
         const auto* cmds=static_cast<const Cmd*>(m->bin->nonblockingCmds.offset.p);
@@ -221,7 +244,11 @@ struct Observation {
         unsigned elapsed=tick-startTick;
         if(elapsed<120){
             bool live=elapsed<60;
+#ifdef JET2_SYNTHETIC_TITLE_OBJECTIVE
+            if(!flags(live?3:5)||m->hasPendingLoaderCmd||m->pendingWaitCmd!=&cmds[live?4:7]||m->pendingWaitFrames!=(live?60:120)-int(elapsed)||!loaded(fm,sound))return "live objective script flags/countdown/resource";
+#else
             if(!flags(live?3:5)||m->hasPendingLoaderCmd||m->pendingWaitCmd!=&cmds[live?3:5]||m->pendingWaitFrames!=(live?60:120)-int(elapsed)||!loaded(fm,sound))return "live script flags/countdown/resource";
+#endif
             if(live)return actor(m,slots,fm);
             if(elapsed==60&&(!seenDraw||samples!=28||!contacts||blinkMask!=3))return "incomplete live render/input/physics";
 #ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
@@ -237,7 +264,20 @@ struct Observation {
         }else if(m->nextSwitcherFunction==100&&!exit100Tick){exit100Tick=tick;char line[100];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE EXIT100: original StartQuitExit tick=%u",tick);jet2_core_log(line);}
         return nullptr;
     }
-#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+#ifdef JET2_SYNTHETIC_TITLE_OBJECTIVE
+    bool objectiveReported=false;
+    const char* inspect(CMission* m,unsigned tick){
+        if(const auto* issue=inspect_live(m,tick))return issue;
+        auto* player=child==eACTID_NOTINDEXED?nullptr:static_cast<CPlayer*>(g_lpActMan->GetAction(child));
+        if(const auto* issue=objective.inspect(m,player,samples,tick))return issue;
+        if(exit100Tick&&!objectiveReported){
+            if(!objective.complete())return "objective incomplete before original exit";
+            objectiveReported=true;jet2_core_log("JET2_OBJECTIVE PASS: original CMD92, listener1, CMD93, live motion and quit");
+        }
+        return nullptr;
+    }
+    bool complete()const{return seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1&&objective.complete()&&objectiveReported;}
+#elif defined(JET2_SYNTHETIC_TITLE_LIVE_VISUAL)
     bool complete()const{return seenVisual&&seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1;}
 #else
     bool complete()const{return seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1;}

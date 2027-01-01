@@ -4,6 +4,9 @@
 #include "player_spawn_oracle.hpp"
 #include "live_stage_visibility_oracle.hpp"
 #include "native_pad_select.hpp"
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+#include "live_player_visual_oracle.hpp"
+#endif
 extern UINT g_objectCount;
 extern "C" int TitleLivePadStick(int);
 extern "C" int TitleLivePadRawLY();
@@ -23,7 +26,11 @@ inline bool fixture_ready(){
     char actual[sizeof expected]{};
     FILE* f=std::fopen("game:/fixture/synthetic_title_live_story.id","rb");if(!f)return false;
     bool ok=std::fread(actual,1,sizeof actual,f)==sizeof(expected)-1&&!std::memcmp(actual,expected,sizeof(expected)-1)&&!std::ferror(f);
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+    std::fclose(f);return ok&&jet2_live_visual::fixture_ready();
+#else
     std::fclose(f);return ok;
+#endif
 }
 inline unsigned registered(eFILETYPE type){unsigned n=0;for(auto* r=g_ResourceManager.m_lpFront;r;r=r->lpNext)if(r->resType==type&&r->dwResId==0)++n;return n;}
 inline bool flags(unsigned completed){for(unsigned i=0;i<8;++i)if(flag(firstFlag+i)!=(i<completed))return false;return true;}
@@ -126,6 +133,9 @@ struct Observation {
             if(!model||p->modelIndex!=0||!model->matrices||model->matrixCount!=18||model->drawMode!=5||model->shaderIndex!=0||model->stage23Key!=0x102||!model->wholeMesh||model->wholeMesh->partCount!=1)
                 return "original layered model draw state";
             if(!jet2_live_stage::visible_camera_and_player(c,p))return "camera/player region";
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+            if(!jet2_live_visual::capture(c,p,Jet2StageCaptureSerial(),beforeFrame))return "original live player pixel oracle";
+#endif
             seenDraw=true;char line[200];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE DRAW: camera viewport0 visible model=%d, stock object delta=%u frame=%lu after=%lu serial=%llu",p->modelIndex,g_objectCount-beforeObjects,beforeFrame,HostFrameNumber(),static_cast<unsigned long long>(Jet2StageCaptureSerial()));jet2_core_log(line);
         }
         const auto& pad=g_inputs[physical];const auto* snapshot=jet2::xbox360::SelectLogicalPad(g_inputs,g_activeControllerInput,logical);

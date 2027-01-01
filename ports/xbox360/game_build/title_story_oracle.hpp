@@ -9,6 +9,9 @@
 #ifdef JET2_SYNTHETIC_TITLE_LIVE
 #include "title_live_story_oracle.hpp"
 #endif
+#ifdef JET2_SYNTHETIC_TITLE_RECONNECT
+#include "title_reconnect_oracle.hpp"
+#endif
 namespace jet2_title_story {
 constexpr UINT missionId=0x10001,stageId=0x10000,waitFlag=0x1B1;
 inline bool fixture_ready(){
@@ -115,6 +118,8 @@ struct Selection {
             chosen=true;selectionTimer=demoTimer;
 #ifdef JET2_SYNTHETIC_TITLE_LIVE
             jet2_core_log("JET2_TITLE_LIVE SELECT_PHYSICAL: port=2 original New Game selection");
+#elif defined(JET2_SYNTHETIC_TITLE_RECONNECT)
+            jet2_core_log("JET2_RECONNECT SELECT_PHYSICAL: port=2 original New Game selection");
 #endif
             char line[190];std::snprintf(line,sizeof line,
                 "JET2_TITLE_STORY SELECT: native Start, state7 chosen=1, global New Game, silent ADX request30 frame=%u timer=%u",screen->frameCount,selectionTimer);
@@ -152,6 +157,10 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
 #else
     bool seenReset=false,seenPress=false,seen2=false,seen3=false,seenWait=false,seenExit=false,seenExit100=false,seenGone=false,seenManagerGone=false;
     unsigned waitTicks=0,goneTick=0;CMissionManager* owner=nullptr;CMission* missionOwner=nullptr;
+#ifdef JET2_SYNTHETIC_TITLE_RECONNECT
+    if(!jet2_title_reconnect::fixture_ready())return fail("reconnect fixture marker");
+    jet2_title_reconnect::Observation reconnect;
+#endif
 #endif
     auto* audio=static_cast<CTrtADXStreamManagerXbox*>(g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER));
     // La richiesta 0x1E va osservata al tick di selezione; il silenzio
@@ -217,6 +226,9 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
                 if(!wait||!block||!exit||m->bin->nonblockingCmds.count!=1||m->bin->blockingCmds.count!=1||m->bin->missionExits.count!=1||
                    wait->header.opcode!=CMD_WAIT||wait->args[0].i!=1||block->header.opcode!=CMD_EXITMISSION||block->args[0].i!=0||exit->opcode!=254)return fail("native story command tables");
 #endif
+                #ifdef JET2_SYNTHETIC_TITLE_RECONNECT
+                if(!jet2_title_reconnect::commands(m))return fail("reconnect EF/resource");
+#endif
                 seen2=true;jet2_core_log("JET2_TITLE_STORY SETUP2: original mission BIN/DAT and stage groups, fixed chapter1 texture keys");
             }
             if(m->setupProgress==3&&!seen3){
@@ -227,6 +239,9 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
 #ifdef JET2_SYNTHETIC_TITLE_LIVE
             if(seen3){if(const auto* issue=live.inspect(m,i+1))return fail(issue);}
 #else
+            #ifdef JET2_SYNTHETIC_TITLE_RECONNECT
+            if(seen3){if(const auto* issue=reconnect.inspect(m,i+1))return fail(issue);}
+#endif
             if(m->pendingWaitCmd&&!seenWait){
                 if(!seen3||flags_set()||m->pendingWaitFrames!=60||m->pendingWaitCmd->header.opcode!=CMD_WAIT||m->nextSwitcherFunction!=0xF)return fail("original wait start");
                 seenWait=true;char line[100];std::snprintf(line,sizeof line,"JET2_TITLE_STORY WAIT: original CMD87 60 ticks tick=%u",i+1);jet2_core_log(line);
@@ -258,6 +273,10 @@ inline int after_title_retired(CActSequence* seq,Selection& selection){
             if(!seenGone||!seenManagerGone||!live.complete()||mgr||m||g_ResourceManager.m_lpFront||!marks_free()||!marks_match()||IsReadPending())return fail("original live story return/cleanup");
 #else
             if(!seenGone||!seenManagerGone||!seenExit100||waitTicks!=60||mgr||m||g_ResourceManager.m_lpFront||!marks_free()||!marks_match()||IsReadPending())return fail("original story return/cleanup");
+#endif
+            #ifdef JET2_SYNTHETIC_TITLE_RECONNECT
+            if(!reconnect.complete()||FileCheck(eFILETYPE_SPRNORM,0))return fail("reconnect final owner cleanup");
+            jet2_core_log("JET2_RECONNECT PASS: original physical2 disconnect/message/reconnect/fresh Start and mission resume");
 #endif
             if(!selection.cueSample)return fail("selected cue never advanced decoded samples");
             jet2_core_log("JET2_TITLE_STORY ADX RESULT: decoded selected silent cue advanced");

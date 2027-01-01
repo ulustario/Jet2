@@ -73,6 +73,9 @@ struct Observation {
     unsigned long beforeFrame=0;
     uint64_t beforeSerial=0;
     bool tracing=false;unsigned traceFrames=0;
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+    bool visualTracing=false,seenVisual=false;unsigned visualFrames=0;
+#endif
     bool beforeCamera=false,seenDraw=false,seenLoad=false,seenRemove=false,seenFree=false,charPending=false,miscPending=false;
     bool primed=false,primeObserved=false;
     unsigned blinkMask=0;
@@ -86,8 +89,22 @@ struct Observation {
         beforeCamera=c!=nullptr;if(c){beforeYaw=c->viewYaw;beforeKept=c->hasKeptYaw;}
         tracing=beforeCamera&&!seenDraw&&traceFrames<4;
         if(tracing){++traceFrames;char line[110];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE TRACE_BEGIN: original camera RunFrame frame=%lu",beforeFrame);jet2_core_log(line);Jet2TitleVisualTrace(true);}
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+        // Il primo draw B56 avviene durante la dissolvenza stock. Manteniamo
+        // quel draw e l'input invariati; fotografiamo il primo frame successivo
+        // già completamente libero da entrambe le dissolvenze.
+        visualTracing=beforeCamera&&seenDraw&&!seenVisual&&!visualFrames&&jet2_live_visual::fade_clear(c);
+        if(visualTracing){++visualFrames;char line[120];std::snprintf(line,sizeof line,"JET2_LIVE_VISUAL TRACE_BEGIN: original camera RunFrame frame=%lu",beforeFrame);jet2_core_log(line);Jet2TitleVisualTrace(true);}
+#endif
     }
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+    void after(){
+        if(tracing){Jet2TitleVisualTrace(false);char line[140];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE TRACE_END: original camera RunFrame frame=%lu after=%lu serial=%llu",beforeFrame,HostFrameNumber(),static_cast<unsigned long long>(Jet2StageCaptureSerial()));jet2_core_log(line);}
+        if(visualTracing){Jet2TitleVisualTrace(false);char line[140];std::snprintf(line,sizeof line,"JET2_LIVE_VISUAL TRACE_END: original camera RunFrame frame=%lu after=%lu serial=%llu",beforeFrame,HostFrameNumber(),static_cast<unsigned long long>(Jet2StageCaptureSerial()));jet2_core_log(line);}
+    }
+#else
     void after(){if(tracing){Jet2TitleVisualTrace(false);char line[140];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE TRACE_END: original camera RunFrame frame=%lu after=%lu serial=%llu",beforeFrame,HostFrameNumber(),static_cast<unsigned long long>(Jet2StageCaptureSerial()));jet2_core_log(line);}}
+#endif
     const char* actor(CMission* m,CPlayerSlots* slots,FileManager* fm){
         auto* in=static_cast<CPlayerInput*>(g_lpActMan->GetAction(inputID));
         if(!in)return child==eACTID_NOTINDEXED&&emptyScene()?nullptr:"missing live input";
@@ -133,11 +150,21 @@ struct Observation {
             if(!model||p->modelIndex!=0||!model->matrices||model->matrixCount!=18||model->drawMode!=5||model->shaderIndex!=0||model->stage23Key!=0x102||!model->wholeMesh||model->wholeMesh->partCount!=1)
                 return "original layered model draw state";
             if(!jet2_live_stage::visible_camera_and_player(c,p))return "camera/player region";
-#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
-            if(!jet2_live_visual::capture(c,p,Jet2StageCaptureSerial(),beforeFrame))return "original live player pixel oracle";
-#endif
             seenDraw=true;char line[200];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE DRAW: camera viewport0 visible model=%d, stock object delta=%u frame=%lu after=%lu serial=%llu",p->modelIndex,g_objectCount-beforeObjects,beforeFrame,HostFrameNumber(),static_cast<unsigned long long>(Jet2StageCaptureSerial()));jet2_core_log(line);
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+            const auto* fade=jet2_live_visual::global_fade();
+            if(!fade)return "missing stock fade manager";
+            std::snprintf(line,sizeof line,"JET2_LIVE_VISUAL FIRST_FADE global=%08x over=%d camera=%08x frame=%lu",unsigned(fade->m_dwCurrentColour),int(fade->m_bFadeOver),unsigned(c->overlay),beforeFrame);jet2_core_log(line);
+#endif
         }
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+        if(visualTracing&&!seenVisual){
+            if(!beforeCamera||HostFrameNumber()!=beforeFrame+1||Jet2StageCaptureSerial()<=beforeSerial||!p->modelVisible||g_objectCount<=beforeObjects||!jet2_live_stage::visible_camera_and_player(c,p)||!jet2_live_visual::fade_clear(c))return "natural clear live player frame";
+            char line[200];std::snprintf(line,sizeof line,"JET2_LIVE_VISUAL CLEAR_FADE global=00000000 over=1 camera=00000000 frame=%lu actor=%u",beforeFrame,unsigned(p->frameCounter));jet2_core_log(line);
+            if(!jet2_live_visual::capture(c,p,Jet2StageCaptureSerial(),beforeFrame))return "original live player pixel oracle";
+            seenVisual=true;std::snprintf(line,sizeof line,"JET2_LIVE_VISUAL DRAW: camera viewport0 visible model=%d, stock object delta=%u frame=%lu after=%lu serial=%llu",p->modelIndex,g_objectCount-beforeObjects,beforeFrame,HostFrameNumber(),static_cast<unsigned long long>(Jet2StageCaptureSerial()));jet2_core_log(line);
+        }
+#endif
         const auto& pad=g_inputs[physical];const auto* snapshot=jet2::xbox360::SelectLogicalPad(g_inputs,g_activeControllerInput,logical);
         if(!snapshot||snapshot!=&g_activeControllerInput||!pad.connected||std::memcmp(snapshot,&pad,sizeof pad)||g_inputs[0].connected||g_inputs[1].connected||g_inputs[3].connected||pad.heldButtonMask||pad.pressedButtonMask||pad.downButtonMask)return "live physical2 snapshot or neutral buttons";
         const int boundary=TitleLivePadRawLY(),tracker=g_lpMusashi->controllers[physical].lStickY;
@@ -197,6 +224,9 @@ struct Observation {
             if(!flags(live?3:5)||m->hasPendingLoaderCmd||m->pendingWaitCmd!=&cmds[live?3:5]||m->pendingWaitFrames!=(live?60:120)-int(elapsed)||!loaded(fm,sound))return "live script flags/countdown/resource";
             if(live)return actor(m,slots,fm);
             if(elapsed==60&&(!seenDraw||samples!=28||!contacts||blinkMask!=3))return "incomplete live render/input/physics";
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+            if(elapsed==60&&!seenVisual)return "no naturally clear visual frame before original actor removal";
+#endif
             if(!seenRemove&&emptyScene()){
                 if(g_cubicCurveCount!=initialCurves||g_cubicWeights!=initialWeights)return "live curve cleanup";
                 seenRemove=true;char line[130];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE REMOVE: CMD77 after 60 ticks, original player/input/camera retired tick=%u",tick);jet2_core_log(line);
@@ -207,6 +237,10 @@ struct Observation {
         }else if(m->nextSwitcherFunction==100&&!exit100Tick){exit100Tick=tick;char line[100];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE EXIT100: original StartQuitExit tick=%u",tick);jet2_core_log(line);}
         return nullptr;
     }
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
+    bool complete()const{return seenVisual&&seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1;}
+#else
     bool complete()const{return seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1;}
+#endif
 };
 }

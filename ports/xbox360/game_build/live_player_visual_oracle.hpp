@@ -1,6 +1,7 @@
 #pragma once
 // Sola osservazione del frame stock appena completato (camera unica, no boost).
 #include "JSRF/Event/Action.hpp"
+#include "JSRF/Event/CFadeManager.hpp"
 #include "MUSASHI/MeshDescription.hpp"
 #include "MUSASHI/CBufferEntryList.hpp"
 #include "JSRF/Event/PlayerCamera.hpp"
@@ -22,8 +23,18 @@ inline bool fixture_ready(){
     if(!f)return false;const bool ok=std::fread(actual,1,sizeof actual,f)==sizeof(expected)-1&&!std::memcmp(actual,expected,sizeof(expected)-1)&&!std::ferror(f);
     std::fclose(f);return ok;
 }
+inline const CFadeManager* global_fade(){
+    return g_lpActMan?static_cast<const CFadeManager*>(g_lpActMan->GetAction(eACTID_FADEMANAGER)):nullptr;
+}
+inline bool fade_clear(const PlayerCamera* camera){
+    const auto* fade=global_fade();
+    if(!fade||!camera||!fade->m_bFadeOver||fade->m_dwCurrentColour||!camera->fadeDone||camera->overlay)return false;
+    for(unsigned i=0;i<4;++i)
+        if(fade->m_fColour[i]||fade->m_fEndColour[i]||camera->fadeColour[i]||camera->fadeTarget[i])return false;
+    return true;
+}
 inline bool observe(PlayerCamera* camera,CPlayer* player,const uint8_t* pixels){
-    if(!camera||!player||camera->getParentAction()!=player||player->cameraActID!=camera->m_ActID||
+    if(!fade_clear(camera)||!player||camera->getParentAction()!=player||player->cameraActID!=camera->m_ActID||
        player->modelIndex!=0||!player->modelVisible||player->invisible||player->opacity<1||
        camera->eyeDistance<15||player->boostTimer>0||!g_pMGameGLInterface)return false;
     CLayeredModel* model=player->model(0);

@@ -19,7 +19,7 @@ extern UINT g_materialRefs[0x1000];
 extern "C" bool Jet2ReadStageCapture(std::uint64_t,void*,size_t);
 extern "C" std::uint64_t Jet2StageCaptureSerial();
 extern "C" unsigned long HostFrameNumber();
-#ifdef JET2_SYNTHETIC_TITLE_LIVE
+#if defined(JET2_SYNTHETIC_TITLE_LIVE) || defined(JET2_SYNTHETIC_TITLE_RECONNECT)
 #define JET2_TITLE_PAD_PORT 2
 #else
 #define JET2_TITLE_PAD_PORT 0
@@ -87,7 +87,7 @@ struct Observation {
         owner=screen;
         if(screen->chosen||screen->saveExists)return "title menu selection/save must remain absent";
         if(!g_inputs[JET2_TITLE_PAD_PORT].connected)return "scripted pad0 did not reach actual Musashi";
-#ifdef JET2_SYNTHETIC_TITLE_LIVE
+#if defined(JET2_SYNTHETIC_TITLE_LIVE) || defined(JET2_SYNTHETIC_TITLE_RECONNECT)
         for(unsigned i=0;i<4;++i)if(i!=JET2_TITLE_PAD_PORT)
 #else
         for(unsigned i=1;i<4;++i)

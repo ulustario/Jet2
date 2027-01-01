@@ -146,6 +146,43 @@ static bool check_loaded_index(unsigned i) {
     }
     case 8:case 9:{
         auto* s=static_cast<StageBin*>(FileGet(eFILETYPE_STAGE1,0x10000,0,0));
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_SORTED
+        // La fixture ordinata estende i due set, senza cambiare la proprietà
+        // delle risorse: al primo caricamento il gruppo 1 è ancora assente.
+        if(!s||s->modelCnt!=4||!s->models||!s->modelSets||!s->fileBuf||
+           s->fileBuf->modelSetStarts[0]!=0||s->fileBuf->modelSetStarts[1]!=1||
+           s->fileBuf->modelSetStarts[2]!=2)return false;
+        int slots[4]{};
+        for(unsigned group=0;group<2;++group){
+            const auto& set=s->modelSets[group];
+            const bool loaded=group==0||i==9;
+            if(bool(s->IsGroupLoaded(group))!=loaded)return false;
+            if(!loaded){
+                if(set.list||set.handle)return false;
+                for(unsigned id=group;id<4;id+=2){
+                    // Il costruttore inizializza model e refs, non partTextures.
+                    if(s->models[id].model||s->models[id].refs!=0||
+                       g_textureSlots.getTexIndex(0xD2000001+id)>=0)return false;
+                }
+                continue;
+            }
+            if(!set.list||!set.handle||set.list->count!=2||
+               set.list->models[0]!=group||set.list->models[1]!=group+2)return false;
+            for(unsigned id=group;id<4;id+=2){
+                const auto& m=s->models[id];const DWORD k=0xD2000001+id;
+                if(m.refs!=1||m.kind!=1||m.lighting||!model(m.model)||
+                   !m.partTextures||m.partTextures[0]!=1||m.partTextures[1]!=k||
+                   m.model->partTextures!=m.partTextures||!texture(k))return false;
+                slots[id]=g_textureSlots.getTexIndex(k);
+                if(m.model->GetPartTexture(0)!=slots[id])return false;
+            }
+            if(slots[group]==slots[group+2]||
+               s->models[group].model==s->models[group+2].model)return false;
+        }
+        if(i==9)for(unsigned a=0;a<4;++a)for(unsigned b=a+1;b<4;++b)
+            if(slots[a]==slots[b]||s->models[a].model==s->models[b].model)return false;
+        return true;
+#else
         if(!s||s->modelCnt!=2||!s->models||!s->modelSets||!s->fileBuf||
            s->fileBuf->modelSetStarts[1]!=1||s->fileBuf->modelSetStarts[2]!=2||
            !s->IsGroupLoaded(0)||!model(s->models[0].model))return false;
@@ -156,6 +193,7 @@ static bool check_loaded_index(unsigned i) {
         return s->IsGroupLoaded(1)&&s->modelSets[1].list&&s->modelSets[1].handle&&
             s->modelSets[1].list->count==1&&s->modelSets[1].list->models[0]==1&&
             s->models[1].refs>0&&model(s->models[1].model);
+#endif
     }
     case 10:{
         auto* tag=static_cast<TagImageFile*>(FileGet(eFILETYPE_MARKPRESSORTEX,0,0,0));

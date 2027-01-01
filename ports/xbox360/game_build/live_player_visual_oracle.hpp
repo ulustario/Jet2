@@ -13,6 +13,9 @@
 #include "live_player_visual_mask.hpp"
 #ifdef JET2_SYNTHETIC_TITLE_LIVE_FLOOR
 #include "live_floor_oracle.hpp"
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_SORTED
+#include "live_sorted_oracle.hpp"
+#endif
 #endif
 #include <cstdio>
 #include <cstdlib>
@@ -25,7 +28,11 @@ inline bool fixture_ready(){
     char actual[sizeof expected]{};FILE* f=std::fopen("game:/fixture/synthetic_title_live_visual.id","rb");
     if(!f)return false;const bool ok=std::fread(actual,1,sizeof actual,f)==sizeof(expected)-1&&!std::memcmp(actual,expected,sizeof(expected)-1)&&!std::ferror(f);
     #ifdef JET2_SYNTHETIC_TITLE_LIVE_FLOOR
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_SORTED
+    std::fclose(f);return ok&&jet2_live_floor::fixture_ready()&&jet2_live_sorted::fixture_ready();
+#else
     std::fclose(f);return ok&&jet2_live_floor::fixture_ready();
+#endif
 #else
     std::fclose(f);return ok;
 #endif
@@ -80,6 +87,10 @@ inline bool capture(PlayerCamera* camera,CPlayer* player,std::uint64_t serial,un
 #ifdef JET2_SYNTHETIC_TITLE_LIVE_FLOOR
         const bool floor=jet2_live_floor::observe(camera,player,raw,serial,frame);
         ok=ok&&floor;
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_SORTED
+        const bool sorted=jet2_live_sorted::observe(camera,raw,serial,frame);
+        ok=ok&&sorted;
+#endif
 #endif
     }
     std::free(raw);

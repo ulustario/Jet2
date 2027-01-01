@@ -19,7 +19,11 @@ inline bool fixture_ready(){
 inline bool loaded(){
     auto* mission=static_cast<CMission*>(g_lpActMan->GetAction(eACTID_MISSION));
     auto* stage=mission?static_cast<StageBin*>(mission->stageFile):nullptr;
+#ifdef JET2_SYNTHETIC_TITLE_LIVE_SORTED
+    if(!stage||!stage->models||stage->modelCnt!=4)return false;
+#else
     if(!stage||!stage->models||stage->modelCnt!=2)return false;
+#endif
     int slots[2]{};
     for(unsigned i=0;i<2;++i){
         const unsigned key=0xD2000001+i;auto& m=stage->models[i];

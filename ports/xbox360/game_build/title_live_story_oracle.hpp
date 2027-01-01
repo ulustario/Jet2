@@ -14,6 +14,9 @@ extern UINT g_objectCount;
 extern "C" int TitleLivePadStick(int);
 extern "C" int TitleLivePadRawLY();
 extern "C" void Jet2TitleVisualTrace(bool);
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+#include "title_grind_oracle.hpp"
+#endif
 namespace jet2_title_live {
 constexpr unsigned firstFlag=0x1B0,bodyKey=0xD1000014,ribbonKey=0xD1000015,miscKey=0xD1000016;
 constexpr unsigned physical=2,logical=4;
@@ -33,6 +36,8 @@ inline bool fixture_ready(){
     std::fclose(f);return ok&&jet2_live_visual::fixture_ready();
 #elif defined(JET2_SYNTHETIC_TITLE_OBJECTIVE)
     std::fclose(f);return ok&&jet2_title_objective::fixture_ready();
+#elif defined(JET2_SYNTHETIC_TITLE_GRIND)
+    std::fclose(f);return ok&&jet2_title_grind::fixture_ready();
 #else
     std::fclose(f);return ok;
 #endif
@@ -78,6 +83,9 @@ inline bool loaded(FileManager* fm,CTrtSoundXbox* sound){
     for(int id:{0x39,0x3A,0x3B,0x3C,0x3D,0x3E,0x41,0x42,0x43,0x44,0x4C,0x4D,0x4E,0x4F,0x50,0x55,0x56,0x5D,0x5E,0x105}){
         auto* motion=shared->motions[id];if(!motion||motion!=FileGet(eFILETYPE_CURRENT_PLAYER,6,4,id)||motion->bones!=18||motion->frames!=2)return false;
     }
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+    for(int id:{0xD9,0xDA,0xDB,0xDC,0xE0,0xE1,0xE2,0xE3}){auto* motion=shared->motions[id];if(!motion||motion!=FileGet(eFILETYPE_CURRENT_PLAYER,6,4,id)||motion->bones!=18||motion->frames!=2)return false;}
+#endif
     return true;
 }
 inline bool released(FileManager* fm,CTrtSoundXbox* sound){
@@ -85,6 +93,9 @@ inline bool released(FileManager* fm,CTrtSoundXbox* sound){
         !fm->miscFiles&&!fm->miscFilesLoading&&!FileCheck(eFILETYPE_MISC,0)&&g_textureSlots.getTexIndex(bodyKey)<0&&g_textureSlots.getTexIndex(ribbonKey)<0&&g_textureSlots.getTexIndex(miscKey)<0;
 }
 struct Observation {
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+    jet2_title_grind::Observation grind;bool grindReported=false;
+#endif
     unsigned initialCurves=g_cubicCurveCount;
     const float* initialWeights=g_cubicWeights;
     unsigned beforeObjects=0,beforeYaw=0,beforeKept=0;
@@ -162,6 +173,9 @@ struct Observation {
         blinkMask|=part==2?2:1;
         const auto pos=p->position;
         if(!finiteVector(pos)||!finiteValue(p->speedForwards)||!jet2_spawn_fixture::validPose(p->pose)||!p->colliderSphere1||p->colliderSphere1->partCnt!=1||!p->colliderSphere1->parts||!finiteValue(p->groundY)||!finiteValue(p->verticalSpeed)||p->dashTimer||p->boostTimer)return "live pose/physics";
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+        if(p->movementState!=MOVESTATE_GRIND)
+#endif
         if(p->onGround){if(p->groundObjectId!=-1||p->surfaceFlags!=0x41||!finiteVector(p->groundPoint)||std::abs(p->groundPoint.y)>.001f||std::abs(p->groundPoint.x)>8.f||std::abs(p->groundPoint.z)>8.f)return "stock live ground";++contacts;}
         if(!seenDraw&&tracing&&beforeCamera&&!g_lpActMan->m_bDrawProfilingInfo&&HostFrameNumber()>beforeFrame&&Jet2StageCaptureSerial()>beforeSerial&&p->modelVisible&&g_objectCount>beforeObjects){
             auto* model=p->model(0);
@@ -189,6 +203,9 @@ struct Observation {
         const unsigned packet=TitleMenuPadPacket();
         if(!primed){
             if(boundary||tracker||pad.lStickMagnitude||in->lastInput.stickMagnitude||std::abs(p->speedForwards)>.001f)return "live neutral warmup";
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+            if(p->movementState==MOVESTATE_GRIND||p->railOnStage||p->score||p->position.z>-.98f||p->position.z<-1.02f)return "grind neutral negative";
+#endif
             if(p->onGround&&seenDraw&&beforeCamera&&++neutralTicks>=3){
                 if(packet!=10||!TitleLivePadStick(24576))return "live XAM stick queue";
                 primed=true;previousSpeed=p->speedForwards;previousX=pos.x;previousZ=pos.z;
@@ -203,6 +220,9 @@ struct Observation {
             char line[150];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE BASE: frame=%u speed=%d x=%d z=%d",unsigned(p->frameCounter),int(previousSpeed*1000000.f),int(previousX*1000000.f),int(previousZ*1000000.f));jet2_core_log(line);
             return nullptr;
         }
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+        return grind.inspect(p,in,pad,packet,boundary,tracker,beforeYaw,beforeKept);
+#else
         if(samples>=28)return (boundary||tracker||pad.lStickMagnitude||in->lastInput.stickMagnitude)?"live stick not released":nullptr;
         const bool active=samples<12;
         const int wantBoundary=samples<11?24576:0;
@@ -225,6 +245,7 @@ struct Observation {
         if(samples==12){pressEndSpeed=p->speedForwards;pressEndZ=pos.z;}
         if(samples==28){if(pressEndSpeed<.1f||pressEndZ<-.5f||p->speedForwards>=pressEndSpeed-.01f||pos.z<=pressEndZ+.1f)return "live trajectory incomplete";jet2_core_log("JET2_TITLE_LIVE MOVEMENT: 12 physical axis ticks and 16 release ticks, original acceleration and coast");}
         return nullptr;
+#endif
     }
 #ifdef JET2_SYNTHETIC_TITLE_OBJECTIVE
     jet2_title_objective::Observation objective;
@@ -250,7 +271,11 @@ struct Observation {
             if(!flags(live?3:5)||m->hasPendingLoaderCmd||m->pendingWaitCmd!=&cmds[live?3:5]||m->pendingWaitFrames!=(live?60:120)-int(elapsed)||!loaded(fm,sound))return "live script flags/countdown/resource";
 #endif
             if(live)return actor(m,slots,fm);
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+            if(elapsed==60&&(!seenDraw||!grind.complete()||!contacts||blinkMask!=3))return "incomplete original grind before CMD77";
+#else
             if(elapsed==60&&(!seenDraw||samples!=28||!contacts||blinkMask!=3))return "incomplete live render/input/physics";
+#endif
 #ifdef JET2_SYNTHETIC_TITLE_LIVE_VISUAL
             if(elapsed==60&&!seenVisual)return "no naturally clear visual frame before original actor removal";
 #endif
@@ -261,7 +286,13 @@ struct Observation {
         }else if(!seenFree){
             if(elapsed!=120||!seenRemove||!emptyScene()||!flags(8)||m->pendingWaitCmd||m->hasPendingLoaderCmd||IsReadPending()||!released(fm,sound)||m->nextSwitcherFunction!=99||!m->currentBlockingCmd||m->currentBlockingCmd->header.opcode!=CMD_EXITMISSION)return "live CMD58/66 free/Exit254";
             seenFree=true;exitTick=tick;char line[130];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE FREE: second 60 ticks, CMD58/66, resources released and Exit254 dispatched tick=%u",tick);jet2_core_log(line);
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+        }else if(m->nextSwitcherFunction==100&&!exit100Tick){exit100Tick=tick;char line[100];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE EXIT100: original StartQuitExit tick=%u",tick);jet2_core_log(line);
+            if(!grind.complete())return "grind incomplete at stock exit";grindReported=true;jet2_core_log("JET2_GRIND PASS: actual input, owned rail traversal, original CMD77 and resource retirement");
+        }
+#else
         }else if(m->nextSwitcherFunction==100&&!exit100Tick){exit100Tick=tick;char line[100];std::snprintf(line,sizeof line,"JET2_TITLE_LIVE EXIT100: original StartQuitExit tick=%u",tick);jet2_core_log(line);}
+#endif
         return nullptr;
     }
 #ifdef JET2_SYNTHETIC_TITLE_OBJECTIVE
@@ -277,6 +308,8 @@ struct Observation {
         return nullptr;
     }
     bool complete()const{return seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1&&objective.complete()&&objectiveReported;}
+#elif defined(JET2_SYNTHETIC_TITLE_GRIND)
+    bool complete()const{return seenLoad&&seenDraw&&seenRemove&&seenFree&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1&&grind.complete()&&grindReported&&grind.retired();}
 #elif defined(JET2_SYNTHETIC_TITLE_LIVE_VISUAL)
     bool complete()const{return seenVisual&&seenLoad&&seenDraw&&seenRemove&&seenFree&&samples==28&&contacts&&blinkMask==3&&exitTick==startTick+120&&exit100Tick==exitTick+1;}
 #else

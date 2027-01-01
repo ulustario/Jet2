@@ -103,6 +103,9 @@ int finish(int code,const char* msg) {
 #ifdef JET2_SYNTHETIC_TITLE_OBJECTIVE
         jet2_core_log("JET2_OBJECTIVE SHUTDOWN: original story returned and native lifecycle clean");
 #endif
+#ifdef JET2_SYNTHETIC_TITLE_GRIND
+        jet2_core_log("JET2_GRIND SHUTDOWN: original rail registration retired and native lifecycle clean");
+#endif
 #elif defined(JET2_SYNTHETIC_TITLE_RECONNECT)
         jet2_core_log("JET2_TITLE_STORY SHUTDOWN: original New Game return and final native lifecycle clean");
         jet2_core_log("JET2_RECONNECT SHUTDOWN: original mission return and native lifecycle clean");
